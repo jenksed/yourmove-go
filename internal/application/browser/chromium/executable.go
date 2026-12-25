@@ -132,6 +132,18 @@ func managedRuntimeExecutable(home string) string {
 // launches, so UI availability claims match the real launch path.
 func ResolveExecutable() (string, error) { return executable() }
 
+func ManagedRuntimeAvailable() bool {
+	home := os.Getenv("YOURMOVE_BROWSER_HOME")
+	if home == "" {
+		userHome, err := os.UserHomeDir()
+		if err != nil {
+			return false
+		}
+		home = filepath.Join(userHome, "Library", "Application Support", "YourMove", "BrowserRuntime")
+	}
+	return managedRuntimeExecutable(home) != ""
+}
+
 // Only match full, interactive browser executables. In particular, do not pick
 // chromium_headless_shell, which cannot show an application for human review.
 func cachedPlaywrightChromium(cache string) string {

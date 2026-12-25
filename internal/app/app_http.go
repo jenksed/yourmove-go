@@ -50,6 +50,8 @@ func newMux(app *App) http.Handler {
 	mux.HandleFunc("POST /jobs/delete", app.deleteSelectedJobs)
 	mux.Handle("/app/", http.StripPrefix("/app/", app.serveFrontendAssets()))
 	mux.HandleFunc("GET /api/opportunities", app.opportunitiesAPI)
+	mux.HandleFunc("GET /api/browser/runtime", app.browserRuntimeStatusAPI)
+	mux.HandleFunc("POST /api/browser/runtime/install", app.browserRuntimeInstallAPI)
 	mux.HandleFunc("GET /api/jobs/{id}/follow-ups", app.applicationFollowUpsAPI)
 	mux.HandleFunc("POST /api/jobs/{id}/interviews", app.createApplicationInterviewAPI)
 	mux.HandleFunc("POST /api/jobs/{id}/interviews/{interviewID}", app.updateApplicationInterviewAPI)

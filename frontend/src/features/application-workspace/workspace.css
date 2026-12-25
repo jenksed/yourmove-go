@@ -1095,3 +1095,6 @@
 .workspace-activity-questions .workspace-materials-grid dd { font-size: 13px; }
 .workspace-activity-questions .workspace-attention { font-size: 13px; }
 .workspace-activity-questions .breadcrumbs { margin-bottom: 8px; }
+
+.apply-browser-setup { margin-block: 0 1rem; }
+.apply-browser-setup progress { display: block; width: 100%; margin: .75rem 0; accent-color: var(--accent); }

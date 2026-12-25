@@ -1,0 +1,29 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+
+	"github.com/jenksed/yourmove-go/internal/application/browser/chromium"
+)
+
+func (a *App) browserRuntimeStatusAPI(w http.ResponseWriter, r *http.Request) {
+	state := chromium.BrowserProvisionState()
+	if chromium.ManagedRuntimeAvailable() {
+		state.Phase = "ready"
+		state.Message = "YourMove browser is ready."
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(state)
+}
+func (a *App) browserRuntimeInstallAPI(w http.ResponseWriter, r *http.Request) {
+	if err := chromium.StartBrowserProvision(context.Background()); err != nil {
+		writeResumeError(w, http.StatusConflict, err.Error())
+		return
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.WriteHeader(http.StatusAccepted)
+	_ = json.NewEncoder(w).Encode(chromium.BrowserProvisionState())
+}
