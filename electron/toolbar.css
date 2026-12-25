@@ -1,0 +1,19 @@
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; color: #252d2a; font: 13px/1.3 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+.bar { height: 54px; display: flex; align-items: center; gap: 9px; padding: 0 12px; background: #f4f2ed; border-bottom: 1px solid #d8d5ce; }
+button { height: 31px; min-width: 32px; border: 1px solid #d4d1c9; border-radius: 8px; background: #fff; color: inherit; font: inherit; cursor: pointer; }
+button:hover:not(:disabled) { background: #ebe9e3; }
+button:disabled { opacity: .42; cursor: default; }
+.fielddesk { min-width: 88px; padding: 0 12px; border: 0; background: #23483c; color: #fff; font-weight: 650; }
+.fielddesk:hover { background: #2e5a4c !important; }
+.navigation { display: flex; gap: 4px; }
+.address-form { display: flex; min-width: 180px; flex: 1; gap: 6px; }
+.address-form input { width: 100%; height: 33px; padding: 0 12px; border: 1px solid #d4d1c9; border-radius: 9px; outline: none; background: #fff; color: inherit; font: inherit; }
+.address-form input:focus { border-color: #36715c; box-shadow: 0 0 0 2px #36715c22; }
+.address-form button { padding: 0 12px; }
+.context { min-width: 168px; max-width: 310px; display: flex; flex-direction: column; overflow: hidden; padding-left: 8px; border-left: 1px solid #d8d5ce; }
+.context-label { color: #737974; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.context-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.status { position: absolute; top: 54px; z-index: 5; width: 100%; padding: 7px 12px; background: #fff2e7; color: #743b14; box-shadow: 0 2px 5px #0002; }
+.status[hidden] { display: none; }
+@media (max-width: 1000px) { .context { min-width: 120px; max-width: 190px; } .bar { gap: 6px; padding: 0 8px; } }

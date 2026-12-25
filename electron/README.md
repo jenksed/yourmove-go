@@ -1,0 +1,54 @@
+# YourMove Electron experiment
+
+This is an alternative desktop shell around the existing Go application and built React frontend. It keeps the Wails candidate untouched. The Electron window runs the real local YourMove server and displays employer-controlled pages in a separate Chromium `WebContentsView`.
+
+## Launch on this Mac
+
+Requirements: Go 1.27+, Node 24+, pnpm 10+, and macOS. From this directory:
+
+```sh
+npm install
+pnpm --dir ../frontend install --frozen-lockfile
+npm start
+```
+
+`npm start` builds the existing Vite frontend and Go backend, then opens the Electron app. In development, the app uses `electron/.data/synthetic/`; it does not touch the Wails workspace. Packaged builds default to the separate `YourMove Electron` application-support directory. You can choose a different workspace with `--data-dir=/absolute/path` or `YOURMOVE_DATA_DIR=/absolute/path`.
+
+To prepare an unsigned local macOS `.app` folder:
+
+```sh
+npm run package:mac
+```
+
+The result is under `electron/release/mac-arm64/YourMove Electron.app`. It is a local candidate, not signed, notarized, or ready for distribution. Launch it with Finder or the executable inside `Contents/MacOS`.
+
+The launch helper removes `ELECTRON_RUN_AS_NODE` from the Electron child environment. This shell variable is set in some coding environments and otherwise makes Electron load its main file as plain Node.
+
+## Browser behavior
+
+- Fielddesk uses the real Go HTTP app at an ephemeral `127.0.0.1` port.
+- Opening an existing `/jobs/{id}` opportunity in Fielddesk opens that saved URL in the embedded browser and labels the association from the Go workspace API.
+- The app-owned toolbar provides back, forward, reload, editable destination, and return to Fielddesk. Enter an unassociated address directly for normal browsing.
+- The employer view uses `persist:yourmove-employer`, separate from the Fielddesk view. It has Node integration off, context isolation on, sandboxing on, normal web security/certificate checks, no preload, and denied permission requests. New windows are redirected into the embedded view when their destination is HTTP(S).
+- Returning to Fielddesk hides the employer view. Electron's session partition keeps ordinary browser profile data across app restarts; unsaved form values are not claimed to persist.
+
+## Controlled form fixture
+
+Run the fixture in another terminal:
+
+```sh
+node fixtures/form/server.mjs
+```
+
+Then enter `http://127.0.0.1:4174/form` in the toolbar. It has long synthetic posting text, a text input, textarea, checkbox, and a client-only review button that never submits to an employer.
+
+## Current boundaries
+
+- Existing opportunity, career evidence, previous writing, documents, submissions, and other Go/React screens remain available in Fielddesk.
+- Existing Wails-only native Go callbacks (system browser open, native resume picker, native export dialog, updater lifecycle) are not yet wired to Electron. Standard HTML file selection and download routes are still available through Chromium.
+- Existing Go Capture/Fill currently targets the configured external Chromium/Playwright runtime. The embedded Electron `WebContentsView` has not been connected to that transport. Do not treat the browser page or an opportunity association as Capture or Fill authority.
+- No applicant info was used in the qualification run. Do not log into employer sites, upload a real résumé, accept consent, solve CAPTCHA, or submit an application as part of this experiment.
+
+## Runtime and updates
+
+This experiment pins Electron `45.8.2`, which bundles Chromium `156.0.8078.159` and Node `24.24.0` (stable release on December 17, 2026; see [Electron releases](https://releases.electronjs.org/?channel=stable)). Review the Electron security and release feeds before any personal use; update the pinned Electron patch regularly, rebuild the `.app`, and repeat the local shell and browser fixture checks. Do not leave a stale Chromium runtime in normal use.

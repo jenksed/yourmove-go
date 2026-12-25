@@ -1,0 +1,296 @@
+const { app, BrowserWindow, WebContentsView, ipcMain, session } = require("electron");
+const { spawn } = require("node:child_process");
+const { existsSync } = require("node:fs");
+const path = require("node:path");
+
+app.setName("YourMove Electron");
+
+const toolbarHeight = 54;
+const sidebarWidth = 404;
+const compactContextCSS = `
+  .fielddesk-sidebar { display: none !important; }
+  .app-shell { display: block !important; min-width: 0 !important; }
+  .app-main { display: block !important; min-width: 0 !important; min-height: auto !important; }
+  .topbar { display: none !important; }
+  .page-container { width: 100% !important; min-width: 0 !important; padding: 18px 14px 38px !important; }
+  .main-footer { display: none !important; }
+`;
+const dataDirArg = process.argv.find((arg) => arg.startsWith("--data-dir="));
+const dataDir = dataDirArg?.slice("--data-dir=".length) ||
+  process.env.YOURMOVE_DATA_DIR || (app.isPackaged
+    ? path.join(app.getPath("userData"), "workspace")
+    : path.join(__dirname, ".data", "synthetic"));
+
+let backend;
+let backendURL;
+let mainWindow;
+let appView;
+let employerView;
+let toolbarView;
+let employerViewAttached = false;
+let activeOpportunity = null;
+let browserVisible = false;
+let serverStopping = false;
+
+function safeWebURL(raw) {
+  try {
+    const value = new URL(raw.includes("://") ? raw : `https://${raw}`);
+    if (!["http:", "https:"].includes(value.protocol) || value.username || value.password) return null;
+    return value.href;
+  } catch {
+    return null;
+  }
+}
+
+function sendToolbarState(extra = {}) {
+  if (!toolbarView || toolbarView.webContents.isDestroyed()) return;
+  const location = employerView?.webContents.getURL() || "";
+  const state = {
+    url: location,
+    canGoBack: Boolean(employerView?.webContents.navigationHistory.canGoBack()),
+    canGoForward: Boolean(employerView?.webContents.navigationHistory.canGoForward()),
+    browserVisible,
+    opportunity: activeOpportunity,
+    ...extra,
+  };
+  toolbarView.webContents.send("toolbar:state", state);
+}
+
+function layout() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  const { width, height } = mainWindow.getContentBounds();
+  toolbarView.setBounds({ x: 0, y: 0, width, height: toolbarHeight });
+  appView.setBounds({
+    x: 0,
+    y: toolbarHeight,
+    width: browserVisible ? Math.min(sidebarWidth, Math.max(320, width - 500)) : width,
+    height: Math.max(100, height - toolbarHeight),
+  });
+  if (employerViewAttached) {
+    employerView.setBounds({
+      x: Math.min(sidebarWidth, Math.max(320, width - 500)),
+      y: toolbarHeight,
+      width: Math.max(0, width - Math.min(sidebarWidth, Math.max(320, width - 500))),
+      height: Math.max(100, height - toolbarHeight),
+    });
+  }
+  console.log(`[layout] content=${width}x${height} browser=${browserVisible}`);
+}
+
+function setBrowserVisible(visible) {
+  if (mainWindow && employerView && visible !== employerViewAttached) {
+    if (visible) mainWindow.contentView.addChildView(employerView);
+    else mainWindow.contentView.removeChildView(employerView);
+    employerViewAttached = visible;
+  }
+  browserVisible = visible;
+  if (visible && appView && !appView.webContents.isDestroyed()) {
+    void appView.webContents.insertCSS(compactContextCSS).catch(() => {});
+  }
+  layout();
+  sendToolbarState();
+}
+
+async function startBackend() {
+  const binaryPath = app.isPackaged
+    ? path.join(process.resourcesPath, "backend", "yourmove-backend")
+    : path.join(__dirname, "dist-bin", "yourmove-backend");
+  if (!existsSync(binaryPath)) throw new Error(`YourMove backend is missing: ${binaryPath}. Run npm run build first.`);
+
+  return new Promise((resolve, reject) => {
+    let output = "";
+    backend = spawn(binaryPath, [], {
+      cwd: app.getPath("userData"),
+      env: { ...process.env, YOURMOVE_DATA_DIR: dataDir, YOURMOVE_HTTP_PORT: "0" },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    backend.stdout.setEncoding("utf8");
+    backend.stdout.on("data", (chunk) => {
+      output += chunk;
+      const match = output.match(/Open http:\/\/(127\.0\.0\.1:\d+)/);
+      if (match) {
+        backendURL = `http://${match[1]}`;
+        resolve(backendURL);
+      }
+    });
+    backend.stderr.on("data", (chunk) => process.stderr.write(`[yourmove] ${chunk}`));
+    backend.once("error", reject);
+    backend.once("exit", (code, signal) => {
+      if (!serverStopping && code !== 0) {
+        const failure = new Error(`YourMove backend exited (${signal || code}) before startup completed: ${output}`);
+        reject(failure);
+        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("toolbar:error", failure.message);
+      }
+    });
+  });
+}
+
+async function fetchOpportunity(id) {
+  if (!/^\d+$/.test(String(id))) return null;
+  const response = await fetch(`${backendURL}/api/jobs/${id}/workspace`, { cache: "no-store" });
+  if (!response.ok) return null;
+  const snapshot = await response.json();
+  const job = snapshot.job;
+  if (!job || Number(job.id) !== Number(id)) return null;
+  const postingURL = safeWebURL(job.url);
+  if (!postingURL) return null;
+  return { id: Number(job.id), title: job.displayTitle || job.title || job.companyOrHost || "Saved opportunity", url: postingURL };
+}
+
+async function openOpportunityFromAppURL(rawURL) {
+  if (!backendURL) return;
+  let url;
+  try { url = new URL(rawURL); } catch { return; }
+  if (url.origin !== backendURL) return;
+  const match = url.pathname.match(/^\/jobs\/(\d+)\/?$/);
+  if (!match) return;
+  setBrowserVisible(true);
+  const next = await fetchOpportunity(match[1]);
+  if (!next) {
+    sendToolbarState({ error: "Could not load the saved opportunity destination." });
+    return;
+  }
+  if (activeOpportunity?.id === next.id && employerView.webContents.getURL() === next.url) {
+    sendToolbarState();
+    return;
+  }
+  activeOpportunity = next;
+  sendToolbarState({ url: next.url });
+  try { await employerView.webContents.loadURL(next.url); }
+  catch (error) { sendToolbarState({ error: `Could not open saved posting: ${error.message}` }); }
+}
+
+function navigateEmployer(rawURL) {
+  const target = safeWebURL(String(rawURL || "").trim());
+  if (!target) {
+    sendToolbarState({ error: "Enter a valid HTTP or HTTPS address." });
+    return;
+  }
+  setBrowserVisible(true);
+  employerView.webContents.loadURL(target).catch((error) => {
+    sendToolbarState({ error: `Navigation failed: ${error.message}` });
+  });
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1440,
+    height: 900,
+    minWidth: 860,
+    minHeight: 560,
+    title: "YourMove",
+    backgroundColor: "#f4f2ed",
+    show: false,
+  });
+
+  toolbarView = new WebContentsView({
+    webPreferences: {
+      preload: path.join(__dirname, "preload.cjs"),
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+    },
+  });
+  appView = new WebContentsView({
+    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  const employerSession = session.fromPartition("persist:yourmove-employer");
+  employerView = new WebContentsView({
+    webPreferences: {
+      session: employerSession,
+      contextIsolation: true,
+      nodeIntegration: false,
+      sandbox: true,
+      webSecurity: true,
+    },
+  });
+
+  mainWindow.contentView.addChildView(toolbarView);
+  mainWindow.contentView.addChildView(appView);
+  layout();
+
+  toolbarView.webContents.loadFile(path.join(__dirname, "toolbar.html"));
+  appView.webContents.loadURL(`${backendURL}/jobs`);
+  employerView.webContents.on("did-navigate", (_event, url) => sendToolbarState({ url }));
+  employerView.webContents.on("did-navigate-in-page", (_event, url) => sendToolbarState({ url }));
+  employerView.webContents.on("page-title-updated", (_event, title) => sendToolbarState({ title }));
+  employerView.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
+    if (isMainFrame && code !== -3) sendToolbarState({ error: `Page load failed (${code}): ${description}`, url });
+  });
+  employerView.webContents.setWindowOpenHandler(({ url }) => {
+    const target = safeWebURL(url);
+    if (target) navigateEmployer(target);
+    return { action: "deny" };
+  });
+  employerSession.setPermissionRequestHandler((_contents, _permission, callback) => callback(false));
+
+  appView.webContents.on("did-navigate", (_event, url) => { void openOpportunityFromAppURL(url); });
+  appView.webContents.on("did-navigate-in-page", (_event, url) => { void openOpportunityFromAppURL(url); });
+  appView.webContents.on("did-finish-load", () => {
+    if (browserVisible) void appView.webContents.insertCSS(compactContextCSS).catch(() => {});
+  });
+  appView.webContents.setWindowOpenHandler(({ url }) => {
+    if (url.startsWith(`${backendURL}/`)) return { action: "allow" };
+    const target = safeWebURL(url);
+    if (target) navigateEmployer(target);
+    return { action: "deny" };
+  });
+  appView.webContents.on("will-navigate", (event, url) => {
+    if (!url.startsWith(`${backendURL}/`)) {
+      event.preventDefault();
+      const target = safeWebURL(url);
+      if (target) navigateEmployer(target);
+    }
+  });
+  mainWindow.on("resize", layout);
+  mainWindow.on("closed", () => { mainWindow = null; });
+  mainWindow.once("ready-to-show", () => mainWindow.show());
+  appView.webContents.once("did-finish-load", () => mainWindow.show());
+}
+
+ipcMain.on("toolbar:command", (event, command, value) => {
+  if (event.sender !== toolbarView?.webContents) return;
+  switch (command) {
+    case "navigate": navigateEmployer(value); break;
+    case "back": if (employerView.webContents.navigationHistory.canGoBack()) employerView.webContents.navigationHistory.goBack(); break;
+    case "forward": if (employerView.webContents.navigationHistory.canGoForward()) employerView.webContents.navigationHistory.goForward(); break;
+    case "reload": employerView.webContents.reload(); break;
+    case "fielddesk":
+      activeOpportunity = null;
+      setBrowserVisible(false);
+      appView.webContents.loadURL(`${backendURL}/jobs`);
+      break;
+    case "open-current-opportunity": void openOpportunityFromAppURL(appView.webContents.getURL()); break;
+    default: break;
+  }
+});
+
+ipcMain.on("toolbar:ready", (event) => {
+  if (event.sender === toolbarView?.webContents) sendToolbarState();
+});
+
+app.whenReady().then(async () => {
+  try {
+    await startBackend();
+    createWindow();
+  } catch (error) {
+    console.error(error);
+    app.quit();
+  }
+});
+
+app.on("activate", () => {
+  if (BrowserWindow.getAllWindows().length === 0 && backendURL) createWindow();
+});
+
+app.on("before-quit", () => {
+  serverStopping = true;
+  if (!backend || backend.killed) return;
+  backend.kill("SIGTERM");
+  const timer = setTimeout(() => backend?.kill("SIGKILL"), 5000);
+  timer.unref();
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});

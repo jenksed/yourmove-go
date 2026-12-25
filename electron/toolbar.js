@@ -1,0 +1,30 @@
+const api = window.yourmoveBrowser;
+const address = document.querySelector("#address");
+const opportunity = document.querySelector("#opportunity");
+const status = document.querySelector("#status");
+const back = document.querySelector("#back");
+const forward = document.querySelector("#forward");
+
+address.addEventListener("focus", () => address.select());
+
+document.querySelector("#address-form").addEventListener("submit", (event) => {
+  event.preventDefault();
+  api.command("navigate", address.value);
+});
+document.querySelector("#fielddesk").addEventListener("click", () => api.command("fielddesk"));
+back.addEventListener("click", () => api.command("back"));
+forward.addEventListener("click", () => api.command("forward"));
+document.querySelector("#reload").addEventListener("click", () => api.command("reload"));
+
+api.onState((state) => {
+  if (document.activeElement !== address) address.value = state.url || "";
+  back.disabled = !state.canGoBack;
+  forward.disabled = !state.canGoForward;
+  opportunity.textContent = state.opportunity
+    ? `${state.opportunity.id} · ${state.opportunity.title}`
+    : (state.browserVisible ? "Unassociated browsing" : "Choose one in Fielddesk");
+  opportunity.title = state.opportunity?.url || "";
+  status.textContent = state.error || "";
+  status.hidden = !state.error;
+});
+api.ready();

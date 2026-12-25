@@ -1,0 +1,27 @@
+{
+  "name": "yourmove-electron",
+  "version": "0.1.0",
+  "private": true,
+  "description": "YourMove desktop shell experiment with an embedded Chromium workspace",
+  "main": "main.cjs",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && node scripts/launch.mjs",
+    "dev": "npm run build && node scripts/launch.mjs",
+    "package:mac": "npm run build && electron-builder --mac dir"
+  },
+  "devDependencies": {
+    "electron": "45.8.2",
+    "electron-builder": "^26.9.0"
+  },
+  "build": {
+    "appId": "run.yourmove.desktop.electron",
+    "productName": "YourMove Electron",
+    "directories": { "output": "release" },
+    "files": ["main.cjs", "preload.cjs", "toolbar.html", "toolbar.js", "toolbar.css", "package.json"],
+    "extraResources": [
+      { "from": "dist-bin/yourmove-backend", "to": "backend/yourmove-backend" }
+    ],
+    "mac": { "target": [{ "target": "dir", "arch": ["arm64"] }] }
+  }
+}

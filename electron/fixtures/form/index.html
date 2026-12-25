@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Synthetic employer form</title>
+    <style>
+      :root { color-scheme: light; font: 16px/1.5 system-ui, sans-serif; color: #1f2e29; background: #f7f8f6; }
+      body { margin: 0; }
+      header { padding: 32px max(24px, calc((100vw - 760px) / 2)); background: #21493b; color: white; }
+      main { max-width: 760px; margin: 0 auto; padding: 24px; }
+      .spacer { min-height: 640px; padding-top: 24px; color: #68756e; }
+      form { display: grid; gap: 18px; padding: 24px; border: 1px solid #c7d1cb; border-radius: 14px; background: white; }
+      label { display: grid; gap: 6px; font-weight: 650; }
+      input[type="text"], textarea { width: 100%; box-sizing: border-box; border: 1px solid #aab6af; border-radius: 7px; padding: 10px; font: inherit; }
+      textarea { min-height: 112px; resize: vertical; }
+      .check { display: flex; align-items: center; gap: 10px; font-weight: 500; }
+      button { justify-self: start; border: 0; border-radius: 8px; padding: 10px 16px; background: #285b47; color: white; font: inherit; cursor: pointer; }
+      output { display: block; min-height: 24px; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <header><strong>Controlled browser fixture</strong><br />Synthetic application form — no employer submission</header>
+    <main>
+      <h1>Product Operations Associate</h1>
+      <p>This local fixture verifies ordinary Chromium navigation and form interaction.</p>
+      <section class="spacer">Scroll checkpoint. The form is below this synthetic posting content.</section>
+      <form id="application" autocomplete="off">
+        <label>Full name<input name="name" type="text" placeholder="Synthetic Candidate" /></label>
+        <label>Why are you interested?<textarea name="interest" placeholder="Write a synthetic response"></textarea></label>
+        <label class="check"><input name="reviewed" type="checkbox" /> I reviewed this synthetic application</label>
+        <button type="submit">Review synthetic form</button>
+        <output aria-live="polite"></output>
+      </form>
+    </main>
+    <script>
+      document.querySelector("#application").addEventListener("submit", (event) => {
+        event.preventDefault();
+        const data = new FormData(event.currentTarget);
+        document.querySelector("output").textContent =
+          `Local review only: ${data.get("name") || "(blank)"}; reviewed=${data.has("reviewed")}`;
+      });
+    </script>
+  </body>
+</html>

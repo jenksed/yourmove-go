@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YourMove Browser Controls</title>
+    <link rel="stylesheet" href="toolbar.css" />
+  </head>
+  <body>
+    <header class="bar">
+      <button id="fielddesk" class="fielddesk" title="Return to Fielddesk">YourMove</button>
+      <div class="navigation" aria-label="Browser navigation">
+        <button id="back" aria-label="Back" title="Back">←</button>
+        <button id="forward" aria-label="Forward" title="Forward">→</button>
+        <button id="reload" aria-label="Reload" title="Reload">↻</button>
+      </div>
+      <form id="address-form" class="address-form">
+        <input id="address" type="text" inputmode="url" aria-label="Current destination" placeholder="Enter a website address" autocomplete="url" spellcheck="false" />
+        <button type="submit" title="Go">Go</button>
+      </form>
+      <div class="context">
+        <span class="context-label">Opportunity</span>
+        <span id="opportunity" class="context-value">Choose one in Fielddesk</span>
+      </div>
+    </header>
+    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <script src="toolbar.js"></script>
+  </body>
+</html>

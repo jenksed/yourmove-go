@@ -39,3 +39,8 @@ frontend/dist/
 
 # Exclusively owned transient Windows resource used by release/windows/prepare.py.
 /yourmove_packaging_windows_amd64.syso
+
+electron/node_modules/
+electron/dist-bin/
+electron/release/
+electron/.data/
