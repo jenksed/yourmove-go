@@ -119,6 +119,9 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 			port, err := strconv.Atoi(strings.TrimSpace(first))
 			if err == nil && port > 0 && port < 65536 {
 				s.port = port
+				if err := navigateInitialTarget(ctx, port, landing); err != nil {
+					return nil, errors.Join(fmt.Errorf("navigate managed browser to application: %w", err), s.Close())
+				}
 				return s, nil
 			}
 		}
@@ -128,6 +131,59 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 		case <-deadline.C:
 			return nil, errors.Join(errors.New("Chromium did not expose a debugging port; verify it can launch"), s.Close())
 		case <-tick.C:
+		}
+	}
+}
+
+// Chrome for Testing builds may expose their debugging endpoint before honoring
+// the startup URL argument. Navigate the initial page explicitly over CDP so
+// the browser is ready at the saved application destination on every build.
+func navigateInitialTarget(ctx context.Context, port int, destination string) error {
+	deadline, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	for {
+		req, err := http.NewRequestWithContext(deadline, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/json/list", port), nil)
+		if err != nil {
+			return err
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err == nil {
+			var targets []target
+			decodeErr := json.NewDecoder(io.LimitReader(resp.Body, 128<<10)).Decode(&targets)
+			_ = resp.Body.Close()
+			if decodeErr == nil {
+				for _, candidate := range targets {
+					if candidate.Type != "page" {
+						continue
+					}
+					u, parseErr := url.Parse(candidate.WebSocketURL)
+					if parseErr != nil || u.Scheme != "ws" || (u.Host != fmt.Sprintf("127.0.0.1:%d", port) && u.Host != fmt.Sprintf("localhost:%d", port)) || !strings.HasPrefix(u.Path, "/devtools/page/") {
+						continue
+					}
+					u.Host = fmt.Sprintf("127.0.0.1:%d", port)
+					ws, dialErr := dialCDP(deadline, u.String())
+					if dialErr != nil {
+						return dialErr
+					}
+					var result struct {
+						ErrorText string `json:"errorText"`
+					}
+					navErr := cdpCall(deadline, ws, 1, "Page.navigate", map[string]any{"url": destination}, &result)
+					_ = ws.Close(websocket.StatusNormalClosure, "")
+					if navErr != nil {
+						return navErr
+					}
+					if result.ErrorText != "" {
+						return errors.New(result.ErrorText)
+					}
+					return nil
+				}
+			}
+		}
+		select {
+		case <-deadline.Done():
+			return fmt.Errorf("initial page target unavailable: %w", deadline.Err())
+		case <-time.After(50 * time.Millisecond):
 		}
 	}
 }
