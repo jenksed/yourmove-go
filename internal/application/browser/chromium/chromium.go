@@ -57,7 +57,7 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 		return nil, err
 	}
 	dir, persistent := "", false
-	if os.Getenv("YOURMOVE_BROWSER_HOME") != "" {
+	if os.Getenv("YOURMOVE_BROWSER_HOME") != "" || ManagedRuntimeAvailable() {
 		home, e := os.UserHomeDir()
 		if e != nil {
 			return nil, e
@@ -93,6 +93,14 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 		u, _ := url.Parse(posting)
 		u.Path = strings.TrimSuffix(u.Path, "/") + "/apply"
 		landing = u.String()
+	}
+	if persistent {
+		if saved, e := os.ReadFile(filepath.Join(dir, "last-page")); e == nil {
+			candidate := strings.TrimSpace(string(saved))
+			if browser.OwnsPostingURL(posting, candidate) {
+				landing = candidate
+			}
+		}
 	}
 	args := launchArguments(dir, landing)
 	if headless {
@@ -266,6 +274,9 @@ func (s *Session) Close() error {
 	}
 	s.closed = true
 	if s.cmd != nil && s.cmd.Process != nil {
+		if s.persistent {
+			s.rememberCurrentPage()
+		}
 		_ = s.cmd.Process.Kill()
 		_ = s.cmd.Wait()
 	}
@@ -273,6 +284,31 @@ func (s *Session) Close() error {
 		return nil
 	}
 	return os.RemoveAll(s.dir)
+}
+
+func (s *Session) rememberCurrentPage() {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	t, err := s.target(ctx)
+	if err != nil {
+		return
+	}
+	ws, err := dialCDP(ctx, t.WebSocketURL)
+	if err != nil {
+		return
+	}
+	defer ws.Close(websocket.StatusNormalClosure, "")
+	var value struct {
+		Result struct {
+			Value string `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpCall(ctx, ws, 1, "Runtime.evaluate", map[string]any{"expression": "location.href", "returnByValue": true, "silent": true}, &value); err != nil {
+		return
+	}
+	if browser.OwnsPostingURL(s.postingURL, value.Result.Value) {
+		_ = os.WriteFile(filepath.Join(s.dir, "last-page"), []byte(value.Result.Value), 0600)
+	}
 }
 
 type target struct {
