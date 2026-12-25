@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/jenksed/yourmove-go/internal/application/schema"
 )
@@ -40,6 +41,13 @@ func prepareNativeWorkflowFixture(t *testing.T, root string) error {
 	if err := a.saveJob(Job{URL: testAshbyPosting, Host: "jobs.ashbyhq.com", Title: "Synthetic native workflow", Company: "Fixture only"}); err != nil {
 		return err
 	}
+	resume, err := a.importResume("Synthetic platform resume.pdf", strings.NewReader("%PDF-1.4\nSynthetic fixture resume: database operations, platform support, and careful incident follow-through."))
+	if err != nil {
+		return err
+	}
+	if err := a.assignResume(1, resume.ID); err != nil {
+		return err
+	}
 	if err := a.saveCandidateProfile(CandidateProfile{
 		FirstName: "Alex", LastName: "Fixture", Email: "alex@example.test",
 		LinkedIn: "https://www.linkedin.com/in/native-fixture", GitHub: "https://github.com/native-fixture",
@@ -58,6 +66,17 @@ func prepareNativeWorkflowFixture(t *testing.T, root string) error {
 		return err
 	}
 	if _, err := a.db.Exec(`INSERT INTO cover_letters(job_id,body,provider,model,master_resume_id,master_sha256,role_resume_id,role_sha256,job_description_sha256,created_at) VALUES(1,'Synthetic saved letter','fixture','none',1,'master',1,'role','job','now')`); err != nil {
+		return err
+	}
+	now := time.Now().UTC().Format(time.RFC3339)
+	interviewAt := time.Now().AddDate(0, 0, 4).In(time.Local).Format("2006-01-02T15:04")
+	if _, err := a.db.Exec(`INSERT INTO submissions(job_id,resume_id,submitted_at,resume_name,token,notes) VALUES(1,?,?,?,'synthetic-fixture-submission','Synthetic fixture only; no employer submission occurred')`, resume.ID, now, resume.Name); err != nil {
+		return err
+	}
+	if _, err := a.db.Exec(`INSERT INTO application_interviews(job_id,submission_id,title,starts_at,created_at,updated_at) VALUES(1,1,'Synthetic technical conversation',?,?,?)`, interviewAt, now, now); err != nil {
+		return err
+	}
+	if _, err := a.db.Exec(`INSERT INTO application_actions(job_id,submission_id,title,due_date,created_at,updated_at) VALUES(1,1,'Prepare questions for the team',?, ?, ?)`, time.Now().AddDate(0, 0, 3).Format(time.DateOnly), now, now); err != nil {
 		return err
 	}
 	target := filepath.Join(root, "jobs.db")
