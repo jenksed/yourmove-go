@@ -96,6 +96,12 @@ func (a *App) opportunitiesAPI(w http.ResponseWriter, r *http.Request) {
 			writeOpportunityError(w, http.StatusInternalServerError, "Unable to load application progress")
 			return
 		}
+		interviews, actions, err := a.opportunityFollowUps()
+		if err != nil {
+			log.Printf("load opportunity follow-ups: %v", err)
+			writeOpportunityError(w, http.StatusInternalServerError, "Unable to load upcoming interviews and next actions")
+			return
+		}
 		out := make([]opportunityJobJSON, 0, len(jobs))
 		for _, job := range jobs {
 			out = append(out, toOpportunityJSON(job))
@@ -108,6 +114,7 @@ func (a *App) opportunitiesAPI(w http.ResponseWriter, r *http.Request) {
 			"applied": page.Applied, "recordedToday": recorded,
 			"queueTotal": page.QueueTotal(), "recordedPercent": page.RecordedPercent(),
 			"next": page.Next, "desktop": a.openPosting != nil,
+			"upcomingInterviews": interviews, "outstandingActions": actions,
 		})
 		return
 	}

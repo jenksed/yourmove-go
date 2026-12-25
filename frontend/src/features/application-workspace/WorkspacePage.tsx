@@ -18,6 +18,7 @@ import {
 import { CoverLetterSection } from "./CoverLetterSection";
 import { ContinuationSection } from "./ContinuationSection";
 import { SubmissionSection } from "./SubmissionSection";
+import { ApplicationFollowUpsSection } from "./ApplicationFollowUpsSection";
 import { WritingSection } from "./WritingSection";
 import { discoverQuestions } from "./writingApi";
 
@@ -1024,6 +1025,7 @@ export function WorkspacePage(): React.JSX.Element {
 
               <div hidden={activity !== "apply" && activity !== "applied"} id="history">
                 {snapshot.job.id > 0 && <SubmissionSection jobId={snapshot.job.id} onRecorded={completionRecorded} onCorrected={correctionApplied} />}
+                {snapshot.job.id > 0 && <ApplicationFollowUpsSection jobId={snapshot.job.id} />}
                 <a className="button button-secondary" href="/jobs">Back to Opportunities</a>
               </div>
 

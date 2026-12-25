@@ -213,6 +213,13 @@ func (a *App) correctSubmission(jobID int64) (int64, error) {
 		}
 		return 0, err
 	}
+	correctedAt := time.Now().UTC().Format(time.RFC3339)
+	if _, err := tx.Exec(`UPDATE application_interviews SET submission_corrected=1,updated_at=? WHERE submission_id=? AND job_id=?`, correctedAt, latest, jobID); err != nil {
+		return 0, err
+	}
+	if _, err := tx.Exec(`UPDATE application_actions SET submission_corrected=1,updated_at=? WHERE submission_id=? AND job_id=?`, correctedAt, latest, jobID); err != nil {
+		return 0, err
+	}
 	if _, err := tx.Exec(`DELETE FROM submissions WHERE id=?`, latest); err != nil {
 		return 0, err
 	}

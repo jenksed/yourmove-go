@@ -97,6 +97,8 @@ export interface ContinuationSaved {
 
 export interface ContinuationSubmission {
   id: number;
+  resumeId: number;
+  resumeReady: boolean;
   submittedAt: string;
   resumeName: string;
   resumeSha256: string;

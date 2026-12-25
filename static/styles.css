@@ -186,7 +186,7 @@ small,.small-muted{font-size:12px;line-height:1.55;color:var(--color-muted)}
 .list-toolbar{display:flex;align-items:end;gap:10px;padding:0 24px 22px;border-bottom:1px solid var(--color-border)}.search-field{flex:1}.select-field{width:165px}
 .job-row{display:flex;justify-content:space-between;align-items:center;gap:25px;padding:21px 24px;border-bottom:1px solid var(--color-border)}.job-row:last-child{border-bottom:0}
 .job-row:hover{background:var(--color-surface-muted)}.job-row-body{min-width:0;flex:1}.job-row-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:7px}
-.company-label{font-size:11px;text-transform:uppercase;letter-spacing:.075em;color:var(--color-muted);font-weight:760}
+.company-label{font-size:12px;color:var(--color-muted);font-weight:650}
 .job-row h3{font-size:15px;margin:0 0 5px;overflow-wrap:anywhere}.job-title{text-decoration:none;color:var(--color-text);font-weight:700}.job-title:hover{color:var(--color-primary);text-decoration:underline}
 .job-row-detail{color:var(--color-muted);font-size:12px;margin:0;overflow-wrap:anywhere}.dot-sep{margin:0 5px;color:var(--color-border-strong)}
 .job-row-actions{display:flex;align-items:center;gap:17px;flex-shrink:0}.row-secondary{font-size:12px}.row-primary{min-height:36px;font-size:12px;padding:7px 11px}

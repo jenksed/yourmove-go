@@ -51,7 +51,19 @@ export interface OpportunitiesResponse {
   queueTotal: number;
   recordedPercent: number;
   next: NextOpportunity | null;
+  upcomingInterviews: OpportunityFollowUp[];
+  outstandingActions: OpportunityFollowUp[];
   desktop: boolean;
+}
+
+export interface OpportunityFollowUp {
+  id: number;
+  jobId: number;
+  title: string;
+  company: string;
+  detail: string;
+  when: string;
+  href: string;
 }
 
 export interface BatchItem {

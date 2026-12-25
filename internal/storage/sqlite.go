@@ -140,6 +140,38 @@ func initJobsSchema(db *sql.DB) error {
 	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS submissions_by_job ON submissions(job_id,id DESC)`); err != nil {
 		return fmt.Errorf("index job submissions: %w", err)
 	}
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS application_interviews (
+		id INTEGER PRIMARY KEY,
+		job_id INTEGER NOT NULL REFERENCES jobs(id),
+		submission_id INTEGER NOT NULL,
+		title TEXT NOT NULL,
+		starts_at TEXT NOT NULL,
+		completed INTEGER NOT NULL DEFAULT 0,
+		submission_corrected INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	)`); err != nil {
+		return fmt.Errorf("create application interviews: %w", err)
+	}
+	if _, err := db.Exec(`CREATE INDEX IF NOT EXISTS application_interviews_upcoming ON application_interviews(completed,starts_at)`); err != nil {
+		return fmt.Errorf("index upcoming application interviews: %w", err)
+	}
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS application_actions (
+		id INTEGER PRIMARY KEY,
+		job_id INTEGER NOT NULL REFERENCES jobs(id),
+		submission_id INTEGER NOT NULL,
+		title TEXT NOT NULL,
+		due_date TEXT NOT NULL DEFAULT '',
+		completed INTEGER NOT NULL DEFAULT 0,
+		submission_corrected INTEGER NOT NULL DEFAULT 0,
+		created_at TEXT NOT NULL,
+		updated_at TEXT NOT NULL
+	)`); err != nil {
+		return fmt.Errorf("create application actions: %w", err)
+	}
+	if _, err := db.Exec(`CREATE UNIQUE INDEX IF NOT EXISTS one_open_application_action ON application_actions(job_id,submission_id) WHERE completed=0`); err != nil {
+		return fmt.Errorf("index open application actions: %w", err)
+	}
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS submission_reviews (
 		token TEXT PRIMARY KEY,
 		job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,

@@ -12,6 +12,7 @@ import {
   openPosting,
   reconcileBulkInput,
   type BatchResult,
+  type OpportunityFollowUp,
   type OpportunitiesResponse,
   type OpportunityJob,
 } from "./api";
@@ -19,6 +20,56 @@ import {
 type StageFilter = "active" | "all" | "review" | "ready" | "applied" | "closed";
 type AttentionFilter = "focus" | "saved" | "history";
 type SortKey = "priority" | "newest" | "company";
+
+function formatFollowUpWhen(value: string, hasTime: boolean): string {
+  if (value === "") return "No due date";
+  const parsed = new Date(hasTime ? value : `${value}T12:00:00`);
+  if (Number.isNaN(parsed.valueOf())) return value;
+  return parsed.toLocaleString(undefined, hasTime
+    ? { dateStyle: "medium", timeStyle: "short" }
+    : { dateStyle: "medium" });
+}
+
+function FollowUpList({
+  label,
+  rows,
+  empty,
+  hasTime,
+}: {
+  label: string;
+  rows: OpportunityFollowUp[];
+  empty: string;
+  hasTime: boolean;
+}): React.JSX.Element {
+  const now = new Date();
+  const headingId = `follow-up-${label.toLowerCase().replace(/\s+/g, "-")}`;
+  return (
+    <section className="opportunity-follow-up-group" aria-labelledby={headingId}>
+      <h2 id={headingId}>{label}</h2>
+      {rows.length === 0 ? (
+        <p className="opportunity-follow-up-empty">{empty}</p>
+      ) : (
+        <ul className="opportunity-follow-up-list">
+          {rows.map((row) => {
+            const when = formatFollowUpWhen(row.when, hasTime);
+            const overdue = !hasTime && row.when !== "" && new Date(`${row.when}T23:59:59`).valueOf() < now.valueOf();
+            return (
+              <li key={`${row.jobId}-${row.id}`}>
+                <a href={row.href} aria-label={`${row.detail}, ${row.title}, ${row.company}`}>
+                  <strong>{row.detail}</strong>
+                  <span>{row.title} · {row.company}</span>
+                </a>
+                <time className={overdue ? "follow-up-overdue" : undefined} dateTime={row.when || undefined}>
+                  {overdue ? `Overdue · ${when}` : when}
+                </time>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
 
 const STAGE_FILTERS: { value: StageFilter; label: string }[] = [
   { value: "active", label: "Still to work on" },
@@ -642,6 +693,36 @@ export function OpportunitiesPage(): React.JSX.Element {
                   ) : null}
                 </div>
               </section>
+              )}
+
+              {data && (data.applied > 0 || data.upcomingInterviews.length > 0 || data.outstandingActions.length > 0) && (
+                <section className="panel opportunity-follow-ups" aria-labelledby="opportunity-follow-ups-title">
+                  <div className="section-heading">
+                    <div>
+                      <h2 id="opportunity-follow-ups-title">Application follow-up</h2>
+                      <p className="small-muted">The interviews and next steps you recorded for your applications.</p>
+                    </div>
+                  </div>
+                  <div className="opportunity-follow-up-columns">
+                    <FollowUpList
+                      label="Upcoming interviews"
+                      rows={data.upcomingInterviews}
+                      empty="No upcoming interviews."
+                      hasTime
+                    />
+                    <FollowUpList
+                      label="Outstanding actions"
+                      rows={data.outstandingActions}
+                      empty="No outstanding actions."
+                      hasTime={false}
+                    />
+                  </div>
+                  {data.applied > 0 && data.upcomingInterviews.length === 0 && data.outstandingActions.length === 0 && (
+                    <p className="opportunity-follow-up-empty opportunity-follow-up-callout">
+                      Open an application from <a href="/applications">Submissions</a> to add an interview or next action.
+                    </p>
+                  )}
+                </section>
               )}
 
               <details
