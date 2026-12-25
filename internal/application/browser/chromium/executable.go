@@ -15,16 +15,21 @@ import (
 // explicit override, then the system installation, then Playwright's installed
 // Chrome for Testing. Playwright downloads aren't generally on macOS PATH.
 func executable() (string, error) {
+	// Use the first-party runtime location by default. An explicit home remains
+	// useful for isolated qualification and recovery, but end users need no env.
+	managedHome := os.Getenv("YOURMOVE_BROWSER_HOME")
 	// An explicitly provisioned YourMove runtime takes precedence over every
 	// browser installed on the host. This is the supported first-party path.
-	if managed := os.Getenv("YOURMOVE_BROWSER_HOME"); managed != "" {
-		if !filepath.IsAbs(managed) {
+	if managedHome != "" {
+		if !filepath.IsAbs(managedHome) {
 			return "", errors.New("YOURMOVE_BROWSER_HOME must be an absolute directory")
 		}
-		if chosen := managedRuntimeExecutable(managed); chosen != "" {
+		if chosen := managedRuntimeExecutable(managedHome); chosen != "" {
 			return chosen, nil
 		}
-		return "", fmt.Errorf("YourMove-managed Chromium runtime is missing from %s; run scripts/provision-browser.sh", managed)
+		if os.Getenv("YOURMOVE_BROWSER_HOME") != "" {
+			return "", fmt.Errorf("YourMove-managed Chromium runtime is missing from %s; run scripts/provision-browser.sh", managedHome)
+		}
 	}
 	if chosen := os.Getenv("YOURMOVE_CHROMIUM"); chosen != "" {
 		if !filepath.IsAbs(chosen) {
@@ -34,6 +39,14 @@ func executable() (string, error) {
 			return "", fmt.Errorf("YOURMOVE_CHROMIUM is not an executable file: %s", chosen)
 		}
 		return chosen, nil
+	}
+	if managedHome == "" {
+		if home, err := os.UserHomeDir(); err == nil {
+			managedHome = filepath.Join(home, "Library", "Application Support", "YourMove", "BrowserRuntime")
+			if chosen := managedRuntimeExecutable(managedHome); chosen != "" {
+				return chosen, nil
+			}
+		}
 	}
 	for _, name := range []string{"google-chrome", "google-chrome-stable", "chromium", "chromium-browser", "chrome", "chrome.exe"} {
 		if path, err := exec.LookPath(name); err == nil {
