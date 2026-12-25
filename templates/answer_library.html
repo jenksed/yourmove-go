@@ -41,15 +41,28 @@
     <p class="library-detail-context">{{if .SourceJobTitle}}{{.SourceJobTitle}}{{else}}Untitled job{{end}} · {{if .SourceEmployer}}{{.SourceEmployer}}{{else}}{{.SourceHost}}{{end}}</p>
     <h3>Reusable answer</h3>
     <pre class="evidence-text library-detail-answer">{{.Answer}}</pre>
-    <form method="POST" action="/answer-library/{{.ID}}/edit" class="answer-library-edit" data-library-edit>
-      <input type="hidden" name="revision" value="{{.Revision}}">
-      <div class="field"><label for="library-answer-{{.ID}}">Saved answer</label><textarea id="library-answer-{{.ID}}" name="answer" rows="8" maxlength="12000" required>{{.Answer}}</textarea><small>Up to 12,000 bytes. Editing this copy does not change any application answer.</small></div>
-      <div class="field"><label for="alternatives-{{.ID}}">Alternative question phrasings</label><textarea id="alternatives-{{.ID}}" name="alternatives" rows="4">{{range .Alternatives}}{{.}}
+    {{if .Alternatives}}
+    <details class="library-alternatives">
+      <summary>{{len .Alternatives}} alternative question phrasings</summary>
+      <ul>{{range .Alternatives}}<li>{{.}}</li>{{end}}</ul>
+    </details>
+    {{end}}
+    <details class="library-edit-disclosure" data-library-edit-disclosure>
+      <summary>Edit reusable answer</summary>
+      <p class="small-muted">Changes here update this reusable copy only. Application answers remain as recorded.</p>
+      <form method="POST" action="/answer-library/{{.ID}}/edit" class="answer-library-edit" data-library-edit>
+        <input type="hidden" name="revision" value="{{.Revision}}">
+        <div class="field"><label for="library-answer-{{.ID}}">Reusable answer</label><textarea id="library-answer-{{.ID}}" name="answer" rows="8" maxlength="12000" required>{{.Answer}}</textarea><small>Up to 12,000 bytes.</small></div>
+        <div class="field"><label for="alternatives-{{.ID}}">Alternative question phrasings</label><textarea id="alternatives-{{.ID}}" name="alternatives" rows="4">{{range .Alternatives}}{{.}}
 {{end}}</textarea><small>One equivalent question per line. Add, edit, or remove lines to manage explicit equivalences.</small></div>
-      <button type="submit" class="button button-secondary">Update reusable answer and alternatives</button>
-    </form>
+        <div class="answer-library-edit-actions">
+          <button type="submit" class="button button-primary">Save reusable answer</button>
+          <button type="button" class="button button-secondary" data-library-edit-cancel>Cancel editing</button>
+        </div>
+      </form>
+    </details>
     <details class="library-provenance"><summary>Source context</summary>
-      <p class="small-muted">Previous writing from {{if .SourceEmployer}}{{.SourceEmployer}}{{else}}{{.SourceHost}}{{end}} · saved {{.CreatedAt}}{{if ne .UpdatedAt .CreatedAt}} · library copy edited {{.UpdatedAt}}{{end}}</p>
+      <p class="small-muted">Previous writing from {{if .SourceEmployer}}{{.SourceEmployer}}{{else}}{{.SourceHost}}{{end}} · saved {{$.SelectedCreatedAtDisplay}}{{if ne .UpdatedAt .CreatedAt}} · library copy edited {{$.SelectedUpdatedAtDisplay}}{{end}}</p>
     </details>
     <form method="POST" action="/answer-library/{{.ID}}/career-evidence" class="answer-library-evidence-source">
       <button type="submit" class="button button-secondary">Create career evidence from this writing</button>
@@ -72,9 +85,16 @@
   var form = document.querySelector('[data-library-edit]');
   if (!form) return;
   var initial = new URLSearchParams(new FormData(form)).toString();
+  var disclosure = document.querySelector('[data-library-edit-disclosure]');
   var dirty = function() { return new URLSearchParams(new FormData(form)).toString() !== initial; };
   form.addEventListener('input', function() {
     form.dataset.dirty = dirty() ? 'true' : 'false';
+  });
+  var cancel = form.querySelector('[data-library-edit-cancel]');
+  if (cancel) cancel.addEventListener('click', function() {
+    form.reset();
+    form.dataset.dirty = 'false';
+    if (disclosure) disclosure.open = false;
   });
   document.addEventListener('click', function(event) {
     var link = event.target.closest && event.target.closest('a[data-library-link]');

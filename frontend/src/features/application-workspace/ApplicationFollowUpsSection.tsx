@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setUnsaved } from "../../shared/unsaved";
 import {
   fetchApplicationFollowUps,
@@ -36,6 +36,8 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
   const [dueDate, setDueDate] = useState("");
   const [editingInterviewId, setEditingInterviewId] = useState<number | null>(null);
   const [editingActionId, setEditingActionId] = useState<number | null>(null);
+  const [openEditor, setOpenEditor] = useState<"interview" | "action" | null>(null);
+  const editorRef = useRef<HTMLFormElement>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
@@ -84,6 +86,13 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
     setDueDate(selectedAction?.dueDate ?? "");
   }, [selectedAction, editingActionId]);
 
+  useEffect(() => {
+    if (openEditor === null) return;
+    const form = editorRef.current;
+    form?.scrollIntoView({ block: "nearest" });
+    form?.querySelector<HTMLInputElement>("input")?.focus();
+  }, [openEditor]);
+
   const finishSave = async (message: string) => {
     setNotice(message);
     await reload();
@@ -107,6 +116,7 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
         });
       }
       setEditingInterviewId(null);
+      setOpenEditor(null);
       setInterviewTitle("Interview");
       setStartsAt("");
       await finishSave(editingInterviewId === null ? "Interview saved." : "Interview updated.");
@@ -135,6 +145,7 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
         });
       }
       setEditingActionId(null);
+      setOpenEditor(null);
       await finishSave(editingActionId === null ? "Next action saved." : "Next action updated.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Unable to save next action.");
@@ -180,23 +191,58 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
   };
 
   const editInterview = (item: ApplicationInterview) => {
+    setEditingActionId(null);
     setEditingInterviewId(item.id);
     setInterviewTitle(item.title);
     setStartsAt(item.startsAt);
+    setOpenEditor("interview");
   };
 
   const editAction = (item: ApplicationAction) => {
+    setEditingInterviewId(null);
     setEditingActionId(item.id);
     setActionTitle(item.title);
     setDueDate(item.dueDate);
+    setOpenEditor("action");
+  };
+
+  const addInterview = () => {
+    setEditingActionId(null);
+    setEditingInterviewId(null);
+    setInterviewTitle("Interview");
+    setStartsAt("");
+    setOpenEditor("interview");
+  };
+
+  const addAction = () => {
+    setEditingInterviewId(null);
+    setEditingActionId(null);
+    setActionTitle("");
+    setDueDate("");
+    setOpenEditor("action");
+  };
+
+  const cancelEditor = () => {
+    setEditingInterviewId(null);
+    setEditingActionId(null);
+    setInterviewTitle("Interview");
+    setStartsAt("");
+    setActionTitle(selectedAction?.title ?? "");
+    setDueDate(selectedAction?.dueDate ?? "");
+    setOpenEditor(null);
+  };
+
+  const applicationContext = (id: number): string => {
+    const submission = data?.submissions.find((item) => item.id === id);
+    return submission ? `Application · ${formatSubmission(submission.submittedAt, submission.resumeName)}` : "Application record unavailable";
   };
 
   return (
     <section className="panel application-follow-ups" aria-labelledby="application-follow-ups-title">
-      <div className="section-heading">
+        <div className="section-heading">
         <div>
           <h2 id="application-follow-ups-title">Interview and next action</h2>
-          <p className="small-muted">Keep the conversation and your next step with this application.</p>
+            <p className="small-muted">Interviews and next steps stay attached to the application you recorded.</p>
         </div>
       </div>
       {loading && <p role="status">Loading application follow-ups…</p>}
@@ -207,20 +253,29 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
       )}
       {!loading && data && data.submissions.length > 0 && (
         <div className="application-follow-ups-body">
-          <label className="field application-record-choice">
-            Application record
-            <select value={submissionId} onChange={(event) => setSubmissionId(Number(event.target.value))}>
-              {data.submissions.map((submission) => (
-                <option key={submission.id} value={submission.id}>
-                  {formatSubmission(submission.submittedAt, submission.resumeName)}
-                </option>
-              ))}
-            </select>
-          </label>
+          <div className="follow-up-context-row">
+            {data.submissions.length > 1 ? (
+              <label className="field application-record-choice">
+                Application record
+                <select value={submissionId} disabled={busy} onChange={(event) => setSubmissionId(Number(event.target.value))}>
+                  {data.submissions.map((submission) => (
+                    <option key={submission.id} value={submission.id}>
+                      {formatSubmission(submission.submittedAt, submission.resumeName)}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            ) : (
+              <p className="follow-up-current-application">{applicationContext(submissionId)}</p>
+            )}
+          </div>
 
-          <div className="application-follow-up-grid">
-            <form className="follow-up-form" onSubmit={(event) => void submitInterview(event)}>
-              <h3>Interview</h3>
+          {openEditor === "interview" && (
+            <form ref={editorRef} className="follow-up-form follow-up-editor" onSubmit={(event) => void submitInterview(event)}>
+              <div className="follow-up-editor-heading">
+                <h3>{editingInterviewId === null ? "Add interview" : "Edit interview"}</h3>
+                <button className="text-link" type="button" onClick={cancelEditor}>Cancel</button>
+              </div>
               <label className="field">
                 Name
                 <input maxLength={120} required value={interviewTitle} onChange={(event) => setInterviewTitle(event.target.value)} />
@@ -234,16 +289,16 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
                 <button className="button button-primary" type="submit" disabled={busy}>
                   {editingInterviewId === null ? "Save interview" : "Save interview changes"}
                 </button>
-                {editingInterviewId !== null && (
-                  <button className="button button-secondary" type="button" onClick={() => { setEditingInterviewId(null); setInterviewTitle("Interview"); setStartsAt(""); }}>
-                    Cancel
-                  </button>
-                )}
               </div>
             </form>
+          )}
 
-            <form className="follow-up-form" onSubmit={(event) => void submitAction(event)}>
-              <h3>Next action</h3>
+          {openEditor === "action" && (
+            <form ref={editorRef} className="follow-up-form follow-up-editor" onSubmit={(event) => void submitAction(event)}>
+              <div className="follow-up-editor-heading">
+                <h3>{editingActionId === null ? "Add next action" : "Edit next action"}</h3>
+                <button className="text-link" type="button" onClick={cancelEditor}>Cancel</button>
+              </div>
               <label className="field">
                 What will you do?
                 <input maxLength={240} required value={actionTitle} onChange={(event) => setActionTitle(event.target.value)} />
@@ -255,63 +310,70 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
               </label>
               <div className="follow-up-form-actions">
                 <button className="button button-primary" type="submit" disabled={busy}>
-                  {editingActionId === null ? (selectedAction ? "Update next action" : "Save next action") : "Save action changes"}
+                  {editingActionId === null ? "Save next action" : "Save action changes"}
                 </button>
-                {editingActionId !== null && (
-                  <button className="button button-secondary" type="button" onClick={() => setEditingActionId(null)}>
-                    Cancel
-                  </button>
-                )}
               </div>
             </form>
-          </div>
+          )}
 
           <div className="follow-up-records">
-            <h3>Interviews</h3>
-            {data.interviews.length === 0 ? (
-              <p className="small-muted">No interviews recorded.</p>
-            ) : (
-              <ul className="follow-up-list">
-                {data.interviews.map((item) => (
-                  <li key={item.id}>
-                    <div className="follow-up-record-content">
-                      <strong>{item.title}</strong>
-                      <span>{formatInterviewTime(item.startsAt)}{item.completed ? " · Complete" : ""}</span>
-                      {item.submissionCorrected && <small>Its submission record was corrected. This interview remains with the application.</small>}
-                    </div>
-                    <div className="follow-up-record-actions">
-                      <button type="button" className="text-link" onClick={() => editInterview(item)}>Edit</button>
-                      <button type="button" className="text-link" disabled={busy} onClick={() => void changeInterviewStatus(item)}>
-                        {item.completed ? "Reopen" : "Complete"}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <section className="follow-up-record-section" aria-labelledby="interviews-heading">
+              <div className="follow-up-record-heading">
+                <h3 id="interviews-heading">Interviews</h3>
+                <button className="button button-secondary" type="button" disabled={busy} onClick={addInterview}>Add interview</button>
+              </div>
+              {data.interviews.length === 0 ? (
+                <p className="small-muted follow-up-empty">No interviews recorded.</p>
+              ) : (
+                <ul className="follow-up-list">
+                  {data.interviews.map((item) => (
+                    <li key={item.id}>
+                      <div className="follow-up-record-content">
+                        <strong>{item.title}</strong>
+                        <span>{formatInterviewTime(item.startsAt)}{item.completed ? " · Complete" : ""}</span>
+                        <small>{applicationContext(item.submissionId)}</small>
+                        {item.submissionCorrected && <small>Its submission record was corrected. This interview remains with the application.</small>}
+                      </div>
+                      <div className="follow-up-record-actions">
+                        <button type="button" className="text-link" disabled={busy} onClick={() => editInterview(item)}>Edit</button>
+                        <button type="button" className="text-link" disabled={busy} onClick={() => void changeInterviewStatus(item)}>
+                          {item.completed ? "Reopen" : "Complete"}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
 
-            <h3>Next actions</h3>
-            {data.actions.length === 0 ? (
-              <p className="small-muted">No next action recorded.</p>
-            ) : (
-              <ul className="follow-up-list">
-                {data.actions.map((item) => (
-                  <li key={item.id} className={item.completed ? "is-complete" : undefined}>
-                    <div className="follow-up-record-content">
-                      <strong>{item.title}</strong>
-                      <span>{item.completed ? "Complete" : item.dueDate ? `Due ${new Date(`${item.dueDate}T12:00:00`).toLocaleDateString()}` : "No due date"}</span>
-                      {item.submissionCorrected && <small>Its submission record was corrected. This action remains with the application.</small>}
-                    </div>
-                    <div className="follow-up-record-actions">
-                      <button type="button" className="text-link" onClick={() => editAction(item)}>Edit</button>
-                      <button type="button" className="text-link" disabled={busy} onClick={() => void changeActionStatus(item)}>
-                        {item.completed ? "Reopen" : "Complete"}
-                      </button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
+            <section className="follow-up-record-section" aria-labelledby="next-actions-heading">
+              <div className="follow-up-record-heading">
+                <h3 id="next-actions-heading">Next actions</h3>
+                <button className="button button-secondary" type="button" disabled={busy} onClick={() => selectedAction ? editAction(selectedAction) : addAction()}>{selectedAction ? "Edit next action" : "Add next action"}</button>
+              </div>
+              {data.actions.length === 0 ? (
+                <p className="small-muted follow-up-empty">No next action recorded.</p>
+              ) : (
+                <ul className="follow-up-list">
+                  {data.actions.map((item) => (
+                    <li key={item.id} className={item.completed ? "is-complete" : undefined}>
+                      <div className="follow-up-record-content">
+                        <strong>{item.title}</strong>
+                        <span>{item.completed ? "Complete" : item.dueDate ? `Due ${new Date(`${item.dueDate}T12:00:00`).toLocaleDateString()}` : "No due date"}</span>
+                        <small>{applicationContext(item.submissionId)}</small>
+                        {item.submissionCorrected && <small>Its submission record was corrected. This action remains with the application.</small>}
+                      </div>
+                      <div className="follow-up-record-actions">
+                        <button type="button" className="text-link" disabled={busy} onClick={() => editAction(item)}>Edit</button>
+                        <button type="button" className="text-link" disabled={busy} onClick={() => void changeActionStatus(item)}>
+                          {item.completed ? "Reopen" : "Complete"}
+                        </button>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
           </div>
         </div>
       )}

@@ -61,8 +61,8 @@ func TestProductExperienceShellActivitiesAndSavedBrowserWriting(t *testing.T) {
 	if err != nil || saved.LastSubmittedAt == "" {
 		t.Fatalf("submission date missing: %+v %v", saved, err)
 	}
-	if page = get("/applications"); !strings.Contains(page, saved.LastSubmittedAt) || !strings.Contains(page, "Submission recorded locally") {
-		t.Error("submission list must show local record date")
+	if page = get("/applications"); !strings.Contains(page, saved.LastSubmittedDisplay()) || strings.Contains(page, saved.LastSubmittedAt) || !strings.Contains(page, "Submission recorded locally") {
+		t.Error("submission list must show a readable local record date, not the raw timestamp")
 	}
 }
 

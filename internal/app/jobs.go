@@ -103,6 +103,10 @@ func (j Job) PriorityLabel() string {
 	}
 }
 
+func (j Job) LastSubmittedDisplay() string {
+	return formatLocalDateTime(j.LastSubmittedAt)
+}
+
 func validStage(s string) bool {
 	return s == StageReview || s == StageReady || s == StageClosed || s == StageApplied
 }
@@ -118,7 +122,9 @@ func (j Job) PostingProvider() string { return platforms.PostingProvider(j.URL) 
 
 // PostingProviderLabel is the accessible source name for PostingProvider,
 // or "" for unrecognized URLs (rendered with the neutral indicator).
-func (j Job) PostingProviderLabel() string { return platforms.PostingProviderLabel(j.PostingProvider()) }
+func (j Job) PostingProviderLabel() string {
+	return platforms.PostingProviderLabel(j.PostingProvider())
+}
 
 func (j Job) DisplayDescription() string { return platforms.NormalizeDescription(j.Description) }
 

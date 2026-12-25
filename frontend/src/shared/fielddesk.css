@@ -304,16 +304,40 @@ body { background: var(--color-bg); }
 #writing .capture-tools summary { min-height: 34px; padding: 6px 9px; font-size: 11px; }
 #writing .writing-assist { margin-top: 10px; }
 
-/* Follow-through forms now align as two equally weighted editing surfaces. */
+/* Follow-through stays record-first; editors appear only after an explicit action. */
 .application-follow-ups-body { padding: 0 0 14px; }
 .application-follow-ups { padding: 0 16px 16px; }
-.application-follow-up-grid { gap: 14px; }
-.follow-up-form { padding: 13px 14px; border: 1px solid var(--color-border); background: var(--color-surface); }
-.follow-up-form + .follow-up-form { border-left: 1px solid var(--color-border); padding-left: 14px; }
-.follow-up-form .field { margin: 0; }
-.follow-up-form-actions { margin-top: 0; }
-.follow-up-records { margin-top: 14px; padding-top: 12px; }
-.follow-up-list li { align-items: flex-start; padding: 9px 8px; }
+.follow-up-context-row { min-height: 22px; margin-bottom: 10px; }
+.follow-up-current-application { margin: 0; color: var(--color-muted); font-size: 11px; }
+.application-record-choice { max-width: 560px; margin: 0; font-size: 11px; }
+.application-record-choice select { min-height: 34px; }
+.follow-up-form { min-width: 0; }
+.application-follow-ups .follow-up-editor { display: grid; align-content: start; gap: 10px; max-width: 760px; margin: 0 0 14px; padding: 13px 15px; border: 1px solid var(--color-border); background: var(--color-surface); }
+.follow-up-editor-heading,.follow-up-record-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.follow-up-editor-heading h3,.follow-up-record-heading h3 { margin: 0; font: 500 17px/1.2 Georgia,"Iowan Old Style",serif; }
+.follow-up-editor .field { margin: 0; }
+.follow-up-editor .field-hint { font-size: 11px; }
+.follow-up-form-actions { display: flex; align-items: center; gap: 9px; margin: 0; }
+.follow-up-form-actions .button { min-height: 36px; }
+.follow-up-records { display: grid; gap: 14px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+.follow-up-record-section { min-width: 0; }
+.follow-up-record-heading { margin-bottom: 2px; }
+.follow-up-record-heading .button { min-height: 32px; padding: 6px 10px; font-size: 11px; }
+.follow-up-empty { margin: 0; padding: 8px 0 3px; }
+.follow-up-list li { align-items: center; padding: 9px 8px; }
+.follow-up-record-content small { color: var(--color-metadata); font-size: 10px; }
+.library-edit-disclosure,.library-alternatives { border-top: 1px solid var(--color-border); }
+.fielddesk-page-answer-library .library-edit-disclosure { margin-top: 14px; }
+.library-edit-disclosure>summary,.library-alternatives>summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 39px; cursor: pointer; color: var(--color-primary); font-size: 12px; font-weight: 650; }
+.library-edit-disclosure>summary::-webkit-details-marker,.library-alternatives>summary::-webkit-details-marker { display: none; }
+.library-edit-disclosure>summary::after,.library-alternatives>summary::after { content: "+"; font-size: 18px; font-weight: 400; }
+.library-edit-disclosure[open]>summary::after,.library-alternatives[open]>summary::after { content: "−"; }
+.library-edit-disclosure>p { margin: 0 0 8px; font-size: 11px; }
+.fielddesk-page-answer-library .library-edit-disclosure .answer-library-edit { margin-top: 0; }
+.fielddesk-page-answer-library .answer-library-edit-actions { display: flex; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1; }
+.library-alternatives { margin-top: 10px; }
+.library-alternatives ul { margin: 0 0 12px; padding: 0 0 0 20px; color: var(--color-muted); font-size: 12px; line-height: 1.5; }
+.library-alternatives li + li { margin-top: 4px; }
 
 @media (max-width: 940px) {
   .fielddesk-overview-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
@@ -326,6 +350,6 @@ body { background: var(--color-bg); }
   .create-panel .job-form { grid-template-columns: minmax(0, 1fr); }
   #writing .writing-desk { grid-template-columns: minmax(0, 1fr); }
   #writing .writing-editor textarea { min-height: 220px; }
-  .application-follow-up-grid { grid-template-columns: minmax(0, 1fr); }
-  .follow-up-form + .follow-up-form { border-left: 1px solid var(--color-border); padding-left: 14px; }
+  .follow-up-record-heading { align-items: flex-start; }
+  .follow-up-record-heading .button { white-space: nowrap; }
 }

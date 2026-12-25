@@ -35,20 +35,22 @@ type answerLibraryPage struct {
 	Notice          string
 	// Master-detail browse state. List holds the compact current page;
 	// Selected holds the full detail entry without discarding search/sort.
-	List         []answerLibraryListItem
-	AltCounts    map[int64]int
-	Sort         string
-	Page         int
-	PerPage      int
-	Total        int64
-	TotalPages   int
-	HasPrev      bool
-	HasNext      bool
-	PrevLink     string
-	NextLink     string
-	Selected     *AnswerLibraryEntry
-	SelectedLink string
-	BaseQuery    string
+	List                     []answerLibraryListItem
+	AltCounts                map[int64]int
+	Sort                     string
+	Page                     int
+	PerPage                  int
+	Total                    int64
+	TotalPages               int
+	HasPrev                  bool
+	HasNext                  bool
+	PrevLink                 string
+	NextLink                 string
+	Selected                 *AnswerLibraryEntry
+	SelectedLink             string
+	BaseQuery                string
+	SelectedCreatedAtDisplay string
+	SelectedUpdatedAtDisplay string
 }
 
 func answerLibrarySortParam(raw string) string {
@@ -236,6 +238,10 @@ func (a *App) renderAnswerLibraryList(w http.ResponseWriter, r *http.Request, qu
 			http.Error(w, "Unable to load this Answer Library example", http.StatusInternalServerError)
 			return
 		}
+	}
+	if data.Selected != nil {
+		data.SelectedCreatedAtDisplay = formatLocalDateTime(data.Selected.CreatedAt)
+		data.SelectedUpdatedAtDisplay = formatLocalDateTime(data.Selected.UpdatedAt)
 	}
 	data.HasPrev = data.Page > 1
 	data.HasNext = data.Page < data.TotalPages
