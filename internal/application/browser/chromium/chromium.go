@@ -5,6 +5,7 @@ package chromium
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,6 +41,7 @@ type Session struct {
 	// Test-only ownership seam; production always uses exact supported posting identity.
 	fixtureOwner func(string) bool
 	closed       bool
+	persistent   bool
 }
 
 func Launch(ctx context.Context, posting string) (*Session, error) {
@@ -54,9 +56,23 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 	if err != nil {
 		return nil, err
 	}
-	dir, err := os.MkdirTemp("", "yourmove-browser-")
-	if err != nil {
-		return nil, err
+	dir, persistent := "", false
+	if os.Getenv("YOURMOVE_BROWSER_HOME") != "" {
+		home, e := os.UserHomeDir()
+		if e != nil {
+			return nil, e
+		}
+		sum := sha256.Sum256([]byte(posting))
+		dir = filepath.Join(home, "Library", "Application Support", "YourMove", "BrowserProfiles", fmt.Sprintf("%x", sum[:12]))
+		if e = os.MkdirAll(dir, 0700); e != nil {
+			return nil, e
+		}
+		persistent = true
+	} else {
+		dir, err = os.MkdirTemp("", "yourmove-browser-")
+		if err != nil {
+			return nil, err
+		}
 	}
 	if err := os.Chmod(dir, 0700); err != nil {
 		os.RemoveAll(dir)
@@ -91,7 +107,7 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 		os.RemoveAll(dir)
 		return nil, fmt.Errorf("start Chromium: %w", err)
 	}
-	s := &Session{cmd: cmd, dir: dir, postingURL: posting}
+	s := &Session{cmd: cmd, dir: dir, postingURL: posting, persistent: persistent}
 	deadline := time.NewTimer(10 * time.Second)
 	defer deadline.Stop()
 	tick := time.NewTicker(100 * time.Millisecond)
@@ -179,7 +195,7 @@ func observePreviewPage(ctx context.Context, session *Session) (browser.Observat
 // launchArguments is deliberately small and independently tested: Chromium
 // must start on the application page, never the job description page.
 func launchArguments(profileDir, applicationURL string) []string {
-	return []string{"--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--user-data-dir=" + profileDir, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1150,850", "--app=" + applicationURL}
+	return []string{"--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--user-data-dir=" + profileDir, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1150,850", applicationURL}
 }
 
 func previewLaunchArguments(profileDir, applicationURL string) []string {
@@ -196,6 +212,9 @@ func (s *Session) Close() error {
 	if s.cmd != nil && s.cmd.Process != nil {
 		_ = s.cmd.Process.Kill()
 		_ = s.cmd.Wait()
+	}
+	if s.persistent {
+		return nil
 	}
 	return os.RemoveAll(s.dir)
 }

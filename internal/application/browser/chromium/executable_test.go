@@ -8,6 +8,7 @@ import (
 )
 
 func TestExecutableOverride(t *testing.T) {
+	t.Setenv("YOURMOVE_BROWSER_HOME", "")
 	browser := filepath.Join(t.TempDir(), "Google Chrome for Testing")
 	if err := os.WriteFile(browser, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
 		t.Fatal(err)
@@ -24,6 +25,23 @@ func TestExecutableOverride(t *testing.T) {
 	t.Setenv("YOURMOVE_CHROMIUM", filepath.Dir(browser))
 	if _, err := executable(); err == nil || !strings.Contains(err.Error(), "executable") {
 		t.Fatalf("directory not rejected: %v", err)
+	}
+}
+
+func TestManagedRuntimeTakesPrecedence(t *testing.T) {
+	home := t.TempDir()
+	bin := filepath.Join(home, "chromium-1208", "chrome-mac-arm64", "Google Chrome for Testing.app", "Contents", "MacOS", "Google Chrome for Testing")
+	if err := os.MkdirAll(filepath.Dir(bin), 0700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("YOURMOVE_BROWSER_HOME", home)
+	t.Setenv("YOURMOVE_CHROMIUM", "/not/used")
+	got, err := executable()
+	if err != nil || got != bin {
+		t.Fatalf("managed browser = %q, %v; want %q", got, err, bin)
 	}
 }
 
