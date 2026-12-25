@@ -207,3 +207,125 @@ body { background: var(--color-bg); }
   .fielddesk-memory-line>span:nth-child(2) { flex:1 1 calc(100% - 40px); }
   .workspace-page .workspace-materials-grid>div { border-right:0; border-bottom:1px solid var(--color-border); padding:10px 0!important; }
 }
+
+/* Fielddesk work surfaces: keep the register and the writing task in view. */
+.fielddesk-shell .page-container { padding-top: 22px; }
+.fielddesk-shell:has(.fielddesk-overview) .page-heading { margin-bottom: 14px; }
+.fielddesk-shell:has(.fielddesk-overview) .page-heading h1 { font-size: clamp(29px, 2.7vw, 37px); }
+.fielddesk-overview { margin-bottom: 15px; }
+.fielddesk-overview-topline { padding: 8px 17px; }
+.fielddesk-overview-body { grid-template-columns: minmax(310px, .95fr) minmax(350px, 1.05fr); }
+.fielddesk-focus { min-height: 0; padding: 17px 20px 14px; }
+.fielddesk-focus .fielddesk-kicker { margin-bottom: 6px; }
+.fielddesk-focus h2 { font-size: clamp(22px, 1.8vw, 28px); }
+.fielddesk-next-reason { margin: 6px 0 8px; font-size: 12px; }
+.fielddesk-open-link { font-size: 12px; }
+.fielddesk-search-counts { margin-top: 12px; padding-top: 10px; }
+.fielddesk-search-counts strong { font-size: 20px; }
+.fielddesk-calendar { padding: 17px 20px 12px; }
+.fielddesk-calendar-heading h2 { font-size: 19px; }
+.fielddesk-calendar-heading>a { width: 27px; height: 27px; }
+.fielddesk-timeline { margin-top: 10px; }
+.fielddesk-timeline li { padding: 7px 0; }
+.fielddesk-timeline time { padding-top: 11px; }
+.fielddesk-memory-line { display: none; }
+.fielddesk-overview .fielddesk-date { letter-spacing: .08em; }
+.create-panel[hidden] { display: none; }
+.create-panel:not([hidden]) { margin: 0 0 14px; padding: 14px 17px; }
+.create-panel .create-body { padding: 0; }
+.create-panel .job-form { grid-template-columns: minmax(0, 1.3fr) minmax(220px, 1fr) auto; align-items: end; gap: 12px; }
+.create-panel .job-form .form-actions { margin: 0; }
+.create-panel .batch-disclosure { grid-column: 1 / -1; }
+.fielddesk-shell .list-panel { margin-top: 0; }
+.fielddesk-shell .list-panel>.section-heading { padding: 8px 0; }
+.fielddesk-shell .list-toolbar { padding: 8px 0 10px; }
+.fielddesk-shell .job-row { min-height: 62px; padding: 9px 8px; }
+.fielddesk-shell .job-row h3 { font-size: 16px; }
+.fielddesk-shell .job-row-meta { gap: 4px 7px; }
+.fielddesk-shell .job-row-actions { gap: 7px 12px; }
+.fielddesk-shell .job-row-actions .button { min-height: 34px; }
+.fielddesk-shell .attention-tabs .button { padding: 9px 14px; }
+
+.workspace-page .breadcrumbs { margin-bottom: 7px; }
+.workspace-page>.fielddesk-opportunity-heading { margin: 0 0 8px; }
+.workspace-page>.fielddesk-opportunity-heading h1 { font-size: clamp(25px, 2.2vw, 32px); line-height: 1.08; }
+.workspace-page>.fielddesk-opportunity-heading .page-description { margin-top: 4px; font-size: 12px; }
+.workspace-page .workspace-materials { margin-bottom: 8px; }
+.workspace-page .workspace-materials-grid>div { padding-top: 8px; padding-bottom: 8px; }
+.workspace-page .workspace-materials-grid dt { font-size: 9px; }
+.workspace-page .workspace-materials-grid dd { margin-top: 3px; font-size: 11px; line-height: 1.35; }
+.workspace-page .workspace-attention-row { margin-top: 5px; }
+.workspace-page .workspace-attention { font-size: 11px; }
+.workspace-page .workspace-tabs { margin-bottom: 12px; border-bottom: 1px solid var(--color-border); }
+.workspace-page .workspace-tabs button { min-height: 34px; padding: 6px 11px; font-size: 12px; }
+
+#writing.fielddesk-question-desk { border: 0; background: transparent; padding: 0; }
+#writing.fielddesk-question-desk>.section-heading { align-items: center; padding: 0 0 7px; margin-bottom: 0; }
+#writing.fielddesk-question-desk>.section-heading h2 { font-family: Georgia, "Iowan Old Style", serif; font-weight: 500; font-size: 23px; }
+#writing.fielddesk-question-desk>.section-heading .section-subtitle { max-width: 650px; font-size: 11px; }
+#writing.fielddesk-question-desk>.section-heading .heading-actions { align-items: center; }
+#writing .question-navigator { padding: 0 0 8px; align-items: center; }
+#writing .question-navigator>.button { min-height: 34px; padding: 6px 10px; font-size: 11px; }
+#writing .question-selector { flex-basis: 300px; }
+#writing .question-selector>span { font-size: 10px; }
+#writing .question-select-trigger { min-height: 36px; padding: 7px 9px; font-size: 12px; }
+#writing .writing-desk { grid-template-columns: minmax(0, 1.65fr) minmax(270px, .85fr); gap: 18px; padding: 0; }
+#writing .writing-editor { border: 0; border-top: 1px solid var(--color-border-strong); border-radius: 0; background: transparent; padding: 13px 0 0; gap: 9px; }
+#writing .writing-editor h3 { max-width: 850px; font-family: Georgia, "Iowan Old Style", serif; font-size: clamp(20px, 1.8vw, 25px); font-weight: 500; line-height: 1.2; }
+#writing .writing-editor>.small-muted { max-width: 850px; margin: 0; font-size: 11px; }
+#writing .writing-editor .field { max-width: 950px; gap: 5px; }
+#writing .writing-editor textarea { min-height: 200px; padding: 13px 15px; font-size: 14px; line-height: 1.65; }
+#writing .fielddesk-question-status { margin: 0 0 7px; color: var(--color-muted); font-size: 10px; line-height: 1.4; }
+#writing .writing-editor .field>label { font-size: 11px; color: var(--color-muted); }
+#writing .fielddesk-answer-actions { display: flex; align-items: center; gap: 10px; }
+#writing .fielddesk-answer-actions>.button-primary { min-height: 38px; }
+#writing .fielddesk-answer-more { position: relative; }
+#writing .fielddesk-answer-more>summary { cursor: pointer; color: var(--color-muted); font-size: 12px; padding: 9px 8px; }
+#writing .fielddesk-answer-more-menu { display: grid; gap: 6px; position: absolute; z-index: 3; top: 100%; left: 0; min-width: 190px; padding: 8px; background: var(--color-surface-elevated); border: 1px solid var(--color-border-strong); box-shadow: 0 9px 25px rgba(10,20,18,.17); }
+#writing .fielddesk-answer-more-menu .button { justify-content: flex-start; min-height: 34px; font-size: 11px; }
+#writing .previous-column { gap: 10px; }
+#writing .previous-writing { border: 0; border-top: 1px solid var(--color-border-strong); border-radius: 0; background: transparent; padding: 11px 0; }
+#writing .previous-writing h4 { font-family: Georgia, "Iowan Old Style", serif; font-weight: 500; font-size: 17px; }
+#writing .fielddesk-question-evidence { border-top: 1px solid var(--color-border); padding-top: 10px; display: grid; gap: 8px; }
+#writing .fielddesk-context-heading { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+#writing .fielddesk-context-heading h4 { margin: 0; font-family: Georgia, "Iowan Old Style", serif; font-size: 17px; font-weight: 500; }
+#writing .fielddesk-context-heading p { margin: 3px 0 0; color: var(--color-muted); font-size: 10px; line-height: 1.4; }
+#writing .fielddesk-context-heading button { padding: 3px 0; font-size: 11px; white-space: nowrap; }
+#writing .fielddesk-context-heading button.text-link { border:0; background:transparent; color:var(--color-primary); }
+#writing .fielddesk-context-heading button.text-link:hover { text-decoration:underline; text-underline-offset:3px; }
+#writing .fielddesk-evidence-item { display: grid; gap: 4px; padding: 8px 10px; background: var(--color-surface-muted); }
+#writing .fielddesk-evidence-item strong { font-size: 12px; }
+#writing .fielddesk-evidence-item small { color: var(--color-muted); font-size: 10px; }
+#writing .fielddesk-evidence-item p { margin: 0; color: var(--color-muted); font-size: 11px; line-height: 1.45; }
+#writing .fielddesk-context-link { color: var(--color-primary); font-size: 11px; font-weight: 650; text-decoration: none; }
+#writing .fielddesk-context-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+#writing .fielddesk-relevance-note { margin: 0; color: var(--color-muted); font-size: 10px; line-height: 1.4; }
+#writing .fielddesk-writing-match-count { margin:0; color:var(--color-muted); font-size:10px; }
+#writing .capture-tools summary { min-height: 34px; padding: 6px 9px; font-size: 11px; }
+#writing .writing-assist { margin-top: 10px; }
+
+/* Follow-through forms now align as two equally weighted editing surfaces. */
+.application-follow-ups-body { padding: 0 0 14px; }
+.application-follow-ups { padding: 0 16px 16px; }
+.application-follow-up-grid { gap: 14px; }
+.follow-up-form { padding: 13px 14px; border: 1px solid var(--color-border); background: var(--color-surface); }
+.follow-up-form + .follow-up-form { border-left: 1px solid var(--color-border); padding-left: 14px; }
+.follow-up-form .field { margin: 0; }
+.follow-up-form-actions { margin-top: 0; }
+.follow-up-records { margin-top: 14px; padding-top: 12px; }
+.follow-up-list li { align-items: flex-start; padding: 9px 8px; }
+
+@media (max-width: 940px) {
+  .fielddesk-overview-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #writing .writing-desk { grid-template-columns: minmax(0, 1fr) minmax(230px, .8fr); }
+}
+@media (max-width: 760px) {
+  .fielddesk-overview-body { display: block; }
+  .fielddesk-focus { min-height: 0; }
+  .fielddesk-calendar { border-top: 1px solid var(--color-border); }
+  .create-panel .job-form { grid-template-columns: minmax(0, 1fr); }
+  #writing .writing-desk { grid-template-columns: minmax(0, 1fr); }
+  #writing .writing-editor textarea { min-height: 220px; }
+  .application-follow-up-grid { grid-template-columns: minmax(0, 1fr); }
+  .follow-up-form + .follow-up-form { border-left: 1px solid var(--color-border); padding-left: 14px; }
+}

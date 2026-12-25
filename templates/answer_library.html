@@ -1,8 +1,8 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f7f4"><title>Answer Library · YourMove</title><link rel="stylesheet" href="/static/styles.css"><script defer src="/static/ui.js"></script></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f7f4"><title>Previous writing · YourMove</title><link rel="stylesheet" href="/static/styles.css"><script defer src="/static/ui.js"></script></head><body>
 {{template "shell-open" "answer-library"}}
-<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/jobs">Opportunities</a><span aria-hidden="true">/</span><span>Answer Library</span></nav>
-<div class="page-heading"><div><p class="eyebrow">PREVIOUS WRITING</p><h1>Answer Library</h1><p class="page-description">Examples you chose to keep. Select an entry to review the full reusable answer; editing the library copy never changes application history or transfers anything to an employer.</p></div></div>
+<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/jobs">Opportunities</a><span aria-hidden="true">/</span><span>Previous writing</span></nav>
+<div class="page-heading"><div><p class="eyebrow">CAREER MEMORY</p><h1>Previous writing</h1><p class="page-description">Examples you chose to keep. Select an entry to review the full reusable answer; editing this copy never changes application history or transfers anything to an employer.</p></div></div>
 {{if .Notice}}<p class="local-save-confirmation" role="status">{{.Notice}}</p>{{end}}
 <form method="GET" action="/answer-library" class="answer-library-search" role="search" data-library-search>
   <div class="field"><label for="answer-library-query">Search saved questions and writing</label><input id="answer-library-query" name="q" type="search" maxlength="1000" value="{{.SearchQuery}}" placeholder="Try Linux incident, customer escalation, or performance"></div>

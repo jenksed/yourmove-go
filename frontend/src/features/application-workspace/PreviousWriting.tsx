@@ -190,7 +190,7 @@ export function PreviousWriting({
       )}
       {suggestions.length > 0 && (
         <ul className="writing-suggestions">
-          {suggestions.map((s) => (
+          {suggestions.slice(0, 2).map((s) => (
             <li key={s.identity}>
               <strong>{s.question}</strong>
               <small>
@@ -212,6 +212,7 @@ export function PreviousWriting({
           ))}
         </ul>
       )}
+      {suggestions.length > 2 && <p className="fielddesk-writing-match-count">Showing the closest 2 of {suggestions.length} related examples. Browse all for more.</p>}
       {previewId !== 0 && (
         <div className="writing-preview" aria-label="Full source preview">
           <h5>{previewTitle !== "" ? previewTitle : "Full example"}</h5>

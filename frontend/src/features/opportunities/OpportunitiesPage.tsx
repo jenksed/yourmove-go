@@ -196,6 +196,13 @@ export function OpportunitiesPage(): React.JSX.Element {
     return ordered;
   }, [data, query, attention, stage, sort]);
 
+  const highlightedJob = data?.next ? data.jobs.find((job) => job.id === data.next?.jobId) : undefined;
+  const nextRationale = data?.next
+    ? highlightedJob?.priority === "high"
+      ? `You marked this role high priority. ${data.next.reason}`
+      : data.next.reason
+    : "";
+
   // Selections never leak across views: only jobs in the current visible
   // rows/view/filter stay selected, so hidden jobs are never moved or
   // deleted by accident. One shared set keeps the single per-row control
@@ -524,13 +531,15 @@ export function OpportunitiesPage(): React.JSX.Element {
               <a className="text-link" href="/resumes">
                 Document library
               </a>
-              <a
-                className={data?.next ? "button button-secondary" : "button button-primary"}
-                href="#add-opportunity"
-                onClick={() => setCreateOpen(true)}
-              >
-                + Add opportunity
-              </a>
+                <button
+                  className={data?.next ? "button button-secondary" : "button button-primary"}
+                  type="button"
+                  aria-expanded={createOpen}
+                  aria-controls="add-opportunity"
+                  onClick={() => setCreateOpen((open) => !open)}
+                >
+                  {createOpen ? "Close intake" : "Add opportunity"}
+                </button>
             </div>
           </div>
 
@@ -559,7 +568,7 @@ export function OpportunitiesPage(): React.JSX.Element {
                         <>
                           <h2>{data.next.title}</h2>
                           <p className="fielddesk-company">{data.next.company}</p>
-                          <p className="fielddesk-next-reason">{data.next.reason}</p>
+                          <p className="fielddesk-next-reason">{nextRationale}</p>
                           <a className="fielddesk-open-link" href={data.next.href}>
                             Continue with this opportunity <span aria-hidden="true">↗</span>
                           </a>
@@ -598,7 +607,7 @@ export function OpportunitiesPage(): React.JSX.Element {
                       <ol className="fielddesk-timeline">
                         {[...data.upcomingInterviews.map((row) => ({ ...row, kind: "INTERVIEW" })), ...data.outstandingActions.map((row) => ({ ...row, kind: "NEXT ACTION" }))]
                           .sort((a, b) => a.when.localeCompare(b.when))
-                          .slice(0, 3)
+                          .slice(0, 2)
                           .map((row) => (
                             <li key={`${row.kind}-${row.jobId}-${row.id}`}>
                               <span className="fielddesk-timeline-marker" aria-hidden="true" />
@@ -623,20 +632,12 @@ export function OpportunitiesPage(): React.JSX.Element {
                 </div>
               </section>
 
-              <details
+              <section
                 className="panel create-panel"
                 id="add-opportunity"
-                open={createOpen}
-                onToggle={(event) => setCreateOpen(event.currentTarget.open)}
+                hidden={!createOpen}
+                aria-label="Add an opportunity"
               >
-                <summary>
-                  <span className="create-summary-text">
-                    <strong>Add an opportunity</strong>
-                  </span>
-                  <span className="summary-chevron" aria-hidden="true">
-                    ⌄
-                  </span>
-                </summary>
                 <div className="create-body">
                   <p className="small-muted create-helper">
                     Paste a job posting link to save it locally. New postings land in Saved for
@@ -777,7 +778,7 @@ export function OpportunitiesPage(): React.JSX.Element {
                       )}
                   </details>
                 </div>
-              </details>
+              </section>
 
               <section className="panel list-panel" aria-labelledby="saved-jobs-title">
                 <div className="section-heading">
