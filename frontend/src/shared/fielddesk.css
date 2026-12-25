@@ -1,0 +1,209 @@
+/* Fielddesk: a local career workroom with one quiet rail and a working canvas. */
+:root {
+  --color-bg: #e9e8df;
+  --color-surface: #f5f4ed;
+  --color-surface-muted: #e3e4d9;
+  --color-surface-elevated: #fbfaf4;
+  --color-hover: #e1e5dd;
+  --color-selected: #dce8df;
+  --color-navigation: #183c39;
+  --color-navigation-selected: #28534d;
+  --color-text: #182d31;
+  --color-muted: #5c6e6b;
+  --color-metadata: #687773;
+  --color-border: #cbd0c6;
+  --color-border-strong: #9ba9a0;
+  --color-primary: #27665a;
+  --color-primary-hover: #1c5148;
+  --color-primary-soft: #dce8df;
+  --color-action: #27665a;
+  --color-action-hover: #1c5148;
+  --color-on-action: #fffdf4;
+  --color-focus: #bd9e4d;
+  --color-success: #27665a;
+  --color-success-soft: #dce8df;
+  --color-attention: #79591d;
+  --color-attention-soft: #efe7c9;
+  --color-danger: #9a4236;
+  --color-danger-soft: #f1ded8;
+  --shadow-panel: 0 14px 34px rgba(28, 48, 46, .07);
+  --radius: 5px;
+  --content-width: 1500px;
+  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  color-scheme: light;
+}
+:root[data-theme="dark"] {
+  --color-bg: #142523;
+  --color-surface: #1c302d;
+  --color-surface-muted: #243a36;
+  --color-surface-elevated: #29413b;
+  --color-hover: #304b43;
+  --color-selected: #294c43;
+  --color-navigation: #102321;
+  --color-navigation-selected: #28534d;
+  --color-text: #edf0e6;
+  --color-muted: #b5c0b7;
+  --color-metadata: #b5c0b7;
+  --color-border: #3d554d;
+  --color-border-strong: #657d72;
+  --color-primary: #a4d0b5;
+  --color-primary-hover: #c1e2cb;
+  --color-primary-soft: #294c43;
+  --color-action: #a4d0b5;
+  --color-action-hover: #c1e2cb;
+  --color-on-action: #142523;
+  --color-focus: #debd63;
+  color-scheme: dark;
+}
+body { background: var(--color-bg); }
+.app-shell { grid-template-columns: 226px minmax(0, 1fr); }
+.fielddesk-sidebar {
+  background: var(--color-navigation);
+  color: #f2f0e5;
+  border: 0;
+  padding: 24px 13px 18px;
+}
+.fielddesk-sidebar .brand { padding: 4px 12px 23px; border-bottom: 1px solid rgba(238,241,229,.18); }
+.fielddesk-sidebar .brand-light { display: none; }
+.fielddesk-sidebar .brand-dark { display: block; width: 142px; }
+.fielddesk-nav { gap: 26px; padding: 20px 0; }
+.fielddesk-sidebar .nav-caption { color: #a9bdb0; font-size: 11px; letter-spacing: .035em; text-transform: none; padding-left: 12px; margin-bottom: 8px; }
+.fielddesk-sidebar .nav-item { color: #d9e2d8; min-height: 39px; padding: 8px 12px; font-size: 13px; border-radius: 4px; }
+.fielddesk-sidebar .nav-item:hover { background: rgba(239,244,231,.09); color: white; }
+.fielddesk-sidebar .nav-item.is-active { color: white; background: var(--color-navigation-selected); box-shadow: inset 3px 0 #d7c56a; }
+.fielddesk-sidebar .nav-item svg { opacity: .82; }
+.fielddesk-more, .fielddesk-tools { margin: 8px 0 0; }
+.fielddesk-more summary, .fielddesk-tools summary { list-style: none; cursor: pointer; color: #c2d1c5; font-size: 12px; padding: 10px 12px; }
+.fielddesk-more summary::-webkit-details-marker, .fielddesk-tools summary::-webkit-details-marker { display: none; }
+.fielddesk-more summary::after, .fielddesk-tools summary::after { content: "+"; float: right; }
+.fielddesk-more[open] summary::after, .fielddesk-tools[open] summary::after { content: "−"; }
+.fielddesk-sidebar .sidebar-bottom { color: #c3d1c4; border-color: rgba(238,241,229,.18); font-weight: 500; }
+.fielddesk-sidebar .local-dot { background: #d5bd63; }
+.app-topbar, .topbar { background: var(--color-bg); border-bottom: 1px solid var(--color-border); }
+.page-container { max-width: 1500px; padding-top: 31px; }
+.page-heading { margin-bottom: 24px; align-items: center; }
+.page-heading h1, .job-hero h1 { font-family: Georgia, "Iowan Old Style", serif; font-size: clamp(32px, 3vw, 43px); font-weight: 500; line-height: 1.08; letter-spacing: -.035em; color: var(--color-text); }
+.page-heading .page-description { font-size: 14px; color: var(--color-muted); max-width: 540px; margin-top: 8px; }
+.heading-actions .text-link { color: var(--color-muted); }
+.button { border-radius: 4px; font-weight: 650; }
+.button-primary { box-shadow: none; }
+.panel { border-radius: 5px; box-shadow: none; border-color: var(--color-border); background: var(--color-surface); }
+.opportunity-dashboard { border: 0; background: var(--color-navigation); color: #f1f0e7; box-shadow: none; }
+.opportunity-dashboard .progress-metric { color: #d9e2d8; border-color: rgba(239,244,231,.18); }
+.opportunity-dashboard .progress-metric strong { color: #f4f0df; font-family: Georgia, "Iowan Old Style", serif; font-size: 29px; font-weight: 500; }
+.opportunity-dashboard .progress-metric span { color: #b5c7bb; }
+.opportunity-dashboard .next-opportunity { color: #f4f0df; }
+.opportunity-follow-ups { background: #dce5db; border: 0; border-left: 4px solid #bd9e4d; box-shadow: none; }
+.opportunity-follow-ups > .section-heading { padding: 17px 20px 8px; }
+.opportunity-follow-ups > .section-heading h2 { font-family: Georgia, "Iowan Old Style", serif; font-size: 21px; font-weight: 500; }
+.opportunity-follow-up-columns { gap: 0; padding: 0 20px 15px; }
+.opportunity-follow-up-group { padding: 0 18px 0 0; }
+.opportunity-follow-up-group + .opportunity-follow-up-group { border-left-color: #b6c4b8; }
+.opportunity-follow-up-group h2 { font-size: 11px; font-weight: 700; color: #51645b; text-transform: uppercase; letter-spacing: .045em; }
+.opportunity-follow-up-list li { padding: 8px 0; border-top-color: #c3d0c3; }
+.opportunity-follow-up-list a { color: #183c39; }
+.list-panel { border: 0; border-top: 1px solid var(--color-border-strong); background: transparent; }
+.attention-tabs { gap: 0; border-bottom: 1px solid var(--color-border); }
+.attention-tabs .button { border: 0; border-radius: 0; background: transparent; color: var(--color-muted); padding: 12px 17px; }
+.attention-tabs .button[aria-pressed="true"] { color: var(--color-text); box-shadow: inset 0 -3px var(--color-primary); }
+.list-toolbar { background: transparent; padding: 13px 0 14px; }
+.list-toolbar .field label { color: var(--color-muted); font-size: 11px; }
+.list-toolbar input, .list-toolbar select { background: var(--color-surface); border-radius: 4px; }
+.job-row { background: transparent; border-top: 1px solid var(--color-border); padding: 17px 8px; }
+.job-row:hover { background: color-mix(in srgb, var(--color-surface) 58%, transparent); }
+.job-row h3 { font-size: 18px; }
+.job-title { font-family: Georgia, "Iowan Old Style", serif; font-size: 19px; font-weight: 500; }
+.job-row-meta { color: var(--color-muted); }
+.job-row-actions .button-primary { background: var(--color-primary); color: var(--color-on-action); }
+.job-row-actions .button-secondary { border-color: var(--color-border-strong); }
+.create-panel { background: var(--color-surface); border: 1px solid var(--color-border); }
+.workspace-tabs { border-bottom: 1px solid var(--color-border-strong); }
+.workspace-tabs button { border-radius: 0; }
+.workspace-tabs button[aria-current="page"] { background: var(--color-navigation); color: #f4f0df; }
+.workspace-career-context { border-radius: 4px; box-shadow: none; }
+:focus-visible { outline: 3px solid #bd9e4d; outline-offset: 2px; }
+@media (max-width: 760px) {
+  .app-shell { grid-template-columns: 1fr; }
+  .fielddesk-sidebar { padding: 8px 12px 0; background: var(--color-navigation); }
+  .fielddesk-sidebar .brand { display: none; }
+  .fielddesk-nav { padding: 0; gap: 0; }
+  .fielddesk-nav .nav-group { display: flex; align-items: center; flex-direction: row; }
+  .fielddesk-sidebar .nav-caption, .fielddesk-memory, .fielddesk-tools, .fielddesk-sidebar .sidebar-bottom { display: none; }
+  .fielddesk-sidebar .nav-item { flex: 1; justify-content: center; }
+  .page-container { padding: 22px 16px 50px; }
+  .opportunity-dashboard { grid-template-columns: 1fr; }
+  .opportunity-follow-up-columns { grid-template-columns: 1fr; }
+  .opportunity-follow-up-group + .opportunity-follow-up-group { border: 0; border-top: 1px solid #b6c4b8; padding: 10px 0 0; }
+}
+
+/* Opportunity overview: a field note followed by the working register. */
+.fielddesk-overview {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  margin: 0 0 26px;
+  overflow: hidden;
+}
+.fielddesk-overview-topline { display:flex; justify-content:space-between; align-items:center; padding:12px 23px; border-bottom:1px solid var(--color-border); color:var(--color-muted); font-size:11px; }
+.fielddesk-date,.fielddesk-kicker { color:var(--color-primary); font-size:10px; line-height:1.2; letter-spacing:.11em; font-weight:750; }
+.fielddesk-overview-body { display:grid; grid-template-columns:minmax(340px,.95fr) minmax(360px,1.05fr); }
+.fielddesk-focus { background:var(--color-navigation); color:#f2f0e5; padding:28px 30px 25px; display:flex; flex-direction:column; justify-content:space-between; min-height:252px; }
+.fielddesk-focus .fielddesk-kicker { color:#d7c56a; margin:0 0 12px; }
+.fielddesk-focus h2 { color:#f5f1e6; font:500 clamp(25px,2.3vw,34px)/1.08 Georgia,"Iowan Old Style",serif; letter-spacing:-.025em; margin:0; max-width:540px; }
+.fielddesk-company { margin:6px 0 0; color:#c4d0c4; font-size:13px; }
+.fielddesk-next-reason { margin:13px 0 15px; color:#d7ded4; font-size:13px; max-width:440px; }
+.fielddesk-open-link { display:inline-flex; align-items:center; gap:12px; color:#f3d878; font-size:13px; font-weight:650; text-decoration:none; }
+.fielddesk-open-link:hover { color:white; text-decoration:underline; text-underline-offset:4px; }
+.fielddesk-search-counts { display:flex; align-items:end; gap:0; margin-top:26px; border-top:1px solid rgba(239,244,231,.17); padding-top:15px; }
+.fielddesk-search-counts button { display:flex; gap:7px; align-items:baseline; padding:0 15px; border:0; border-left:1px solid rgba(239,244,231,.19); color:#c7d4c9; background:transparent; cursor:pointer; font:inherit; }
+.fielddesk-search-counts button:first-child { padding-left:0; border-left:0; }
+.fielddesk-search-counts button:hover span { color:#fff; text-decoration:underline; text-underline-offset:3px; }
+.fielddesk-search-counts strong { color:#f5f1e6; font:500 23px/1 Georgia,serif; }
+.fielddesk-search-counts span { font-size:11px; }
+.fielddesk-calendar { padding:25px 26px 20px; }
+.fielddesk-calendar-heading { display:flex; justify-content:space-between; align-items:start; gap:12px; }
+.fielddesk-calendar-heading .fielddesk-kicker { margin:0 0 8px; }
+.fielddesk-calendar-heading h2 { margin:0; color:var(--color-text); font:500 21px/1.15 Georgia,serif; letter-spacing:-.015em; }
+.fielddesk-calendar-heading>a { display:grid; place-items:center; width:31px; height:31px; border:1px solid var(--color-border); color:var(--color-primary); text-decoration:none; }
+.fielddesk-timeline { list-style:none; padding:0; margin:17px 0 0; }
+.fielddesk-timeline li { display:grid; grid-template-columns:14px minmax(0,1fr) auto; gap:11px; align-items:start; border-top:1px solid var(--color-border); padding:10px 0; }
+.fielddesk-timeline-marker { width:7px; height:7px; margin-top:5px; border-radius:50%; background:var(--color-primary); box-shadow:0 0 0 3px var(--color-primary-soft); }
+.fielddesk-timeline li a { display:grid; gap:2px; text-decoration:none; min-width:0; }
+.fielddesk-timeline li a:hover strong { color:var(--color-primary); text-decoration:underline; text-underline-offset:3px; }
+.fielddesk-timeline-kind { color:var(--color-muted); font-size:9px; font-weight:750; letter-spacing:.09em; }
+.fielddesk-timeline li strong { color:var(--color-text); font-size:12px; font-weight:650; }
+.fielddesk-timeline-role { color:var(--color-muted); font-size:11px; }
+.fielddesk-timeline time { color:var(--color-muted); font-size:10px; white-space:nowrap; padding-top:13px; }
+.fielddesk-calendar-empty { margin:19px 0 0; padding:15px; background:var(--color-surface-muted); color:var(--color-muted); font-size:12px; }
+.fielddesk-memory-line { display:flex; flex-wrap:wrap; align-items:center; gap:17px; border-top:1px solid var(--color-border); padding:13px 23px; color:var(--color-muted); font-size:11px; }
+.fielddesk-memory-mark { color:var(--color-primary); font-size:15px; }
+.fielddesk-memory-line>span:nth-child(2) { margin-right:auto; }
+.fielddesk-memory-line a { color:var(--color-primary); font-weight:650; text-decoration:none; }
+.fielddesk-memory-line a:hover { text-decoration:underline; text-underline-offset:3px; }
+
+.workspace-page .breadcrumbs { display:flex; gap:9px; align-items:center; color:var(--color-muted); font-size:11px; margin:0 0 24px; }
+.workspace-page .breadcrumbs a { color:var(--color-primary); text-decoration:none; }
+.workspace-page .breadcrumbs a:hover { text-decoration:underline; text-underline-offset:3px; }
+.workspace-page>.page-heading { margin-bottom:16px; }
+.workspace-page .workspace-materials { background:transparent; border:0; border-top:1px solid var(--color-border-strong); border-bottom:1px solid var(--color-border); padding:0; margin:0 0 20px; }
+.workspace-page .workspace-materials-grid { gap:0; }
+.workspace-page .workspace-materials-grid>div { padding:13px 16px 13px 0; border-right:1px solid var(--color-border); }
+.workspace-page .workspace-materials-grid>div+div { padding-left:17px; }
+.workspace-page .workspace-materials-grid>div:last-child { border-right:0; }
+.workspace-page .workspace-materials-grid dt { color:var(--color-muted); font-size:10px; letter-spacing:.07em; text-transform:uppercase; }
+.workspace-page .workspace-materials-grid dd { color:var(--color-text); font-size:12px; }
+.workspace-page .workspace-tabs { gap:4px; border:0; margin:0 0 22px; }
+.workspace-page .workspace-tabs button { min-height:39px; padding:8px 14px; border:1px solid transparent; background:transparent; color:var(--color-muted); }
+.workspace-page .workspace-tabs button:hover { background:var(--color-surface-muted); }
+.workspace-page .workspace-tabs button[aria-current="page"] { background:var(--color-navigation); color:#f4f0df; border-color:var(--color-navigation); }
+.workspace-page>[hidden] { display:none!important; }
+.workspace-page .panel { box-shadow:none; }
+@media(max-width:940px) { .fielddesk-overview-body { grid-template-columns:1fr; } .fielddesk-focus { min-height:unset; } }
+@media(max-width:760px) {
+  .fielddesk-overview-topline { padding:10px 15px; }
+  .fielddesk-overview-body { display:block; }
+  .fielddesk-focus,.fielddesk-calendar { padding:22px 17px; }
+  .fielddesk-search-counts { margin-top:20px; }
+  .fielddesk-memory-line { padding:12px 15px; gap:10px 14px; }
+  .fielddesk-memory-line>span:nth-child(2) { flex:1 1 calc(100% - 40px); }
+  .workspace-page .workspace-materials-grid>div { border-right:0; border-bottom:1px solid var(--color-border); padding:10px 0!important; }
+}

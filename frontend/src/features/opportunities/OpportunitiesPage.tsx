@@ -12,7 +12,6 @@ import {
   openPosting,
   reconcileBulkInput,
   type BatchResult,
-  type OpportunityFollowUp,
   type OpportunitiesResponse,
   type OpportunityJob,
 } from "./api";
@@ -28,47 +27,6 @@ function formatFollowUpWhen(value: string, hasTime: boolean): string {
   return parsed.toLocaleString(undefined, hasTime
     ? { dateStyle: "medium", timeStyle: "short" }
     : { dateStyle: "medium" });
-}
-
-function FollowUpList({
-  label,
-  rows,
-  empty,
-  hasTime,
-}: {
-  label: string;
-  rows: OpportunityFollowUp[];
-  empty: string;
-  hasTime: boolean;
-}): React.JSX.Element {
-  const now = new Date();
-  const headingId = `follow-up-${label.toLowerCase().replace(/\s+/g, "-")}`;
-  return (
-    <section className="opportunity-follow-up-group" aria-labelledby={headingId}>
-      <h2 id={headingId}>{label}</h2>
-      {rows.length === 0 ? (
-        <p className="opportunity-follow-up-empty">{empty}</p>
-      ) : (
-        <ul className="opportunity-follow-up-list">
-          {rows.map((row) => {
-            const when = formatFollowUpWhen(row.when, hasTime);
-            const overdue = !hasTime && row.when !== "" && new Date(`${row.when}T23:59:59`).valueOf() < now.valueOf();
-            return (
-              <li key={`${row.jobId}-${row.id}`}>
-                <a href={row.href} aria-label={`${row.detail}, ${row.title}, ${row.company}`}>
-                  <strong>{row.detail}</strong>
-                  <span>{row.title} · {row.company}</span>
-                </a>
-                <time className={overdue ? "follow-up-overdue" : undefined} dateTime={row.when || undefined}>
-                  {overdue ? `Overdue · ${when}` : when}
-                </time>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-    </section>
-  );
 }
 
 const STAGE_FILTERS: { value: StageFilter; label: string }[] = [
@@ -549,7 +507,7 @@ export function OpportunitiesPage(): React.JSX.Element {
   }, [reload]);
 
   return (
-    <div className="app-shell">
+    <div className="app-shell fielddesk-shell">
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
@@ -559,8 +517,8 @@ export function OpportunitiesPage(): React.JSX.Element {
         <main id="main-content" className="page-container">
           <div className="page-heading">
             <div>
-              <h1>Opportunities</h1>
-              <p className="page-description">Choose an opportunity to continue.</p>
+                <h1>Your work, in motion</h1>
+                <p className="page-description">Roles, application materials, and the next conversation you’re preparing for.</p>
             </div>
             <div className="heading-actions">
               <a className="text-link" href="/resumes">
@@ -588,142 +546,82 @@ export function OpportunitiesPage(): React.JSX.Element {
 
           {data && (
             <>
-              {data.total > 0 && (
-              <section className="panel opportunity-dashboard" aria-labelledby="opportunity-progress-title">
-                <div className="queue-progress">
-                  <h2 className="visually-hidden" id="opportunity-progress-title">
-                    Queue progress
-                  </h2>
-                  <div className="progress-metrics">
-                    <button
-                      type="button"
-                      className="progress-metric progress-remaining"
-                      onClick={() => {
-                        setAttention("focus");
-                        setStage("all");
-                        setQuery("");
-                      }}
-                    >
-                      <strong>{focusCount}</strong> <span>in Focus</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="progress-metric"
-                      onClick={() => {
-                        setAttention("saved");
-                        setStage("all");
-                        setQuery("");
-                      }}
-                    >
-                      <strong>{savedCount}</strong> <span>saved for later</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="progress-metric"
-                      onClick={() => {
-                        setAttention("history");
-                        setStage("all");
-                        setQuery("");
-                      }}
-                    >
-                      <strong>{historyCount}</strong> <span>in history</span>
-                    </button>
-                    <div className="progress-metric">
-                      <strong>{data.recordedToday}</strong> <span>recorded today</span>
-                    </div>
-                    <a className="progress-metric" href="/applications">
-                      <strong>{data.applied}</strong> <span>recorded overall</span>
-                    </a>
-                  </div>
-                  <details className="queue-details">
-                    <summary>Progress details</summary>
-                    {data.queueTotal > 0 ? (
-                      <>
-                        <div className="queue-progress-caption">
-                          <span>Current queue</span>
-                          <strong>{data.recordedPercent}% recorded</strong>
-                        </div>
-                        <progress
-                          className="queue-progress-bar"
-                          value={data.applied}
-                          max={data.queueTotal}
-                          aria-label="Applications recorded out of Focus plus recorded submissions"
-                        >
-                          {data.applied} of {data.queueTotal}
-                        </progress>
-                        <p className="queue-progress-note">
-                          {data.applied} of {data.queueTotal} opportunities in Focus plus recorded
-                          submissions. Saved for Later and other History never count as outstanding
-                          work.
-                        </p>
-                      </>
-                    ) : (
-                      <p className="queue-progress-note">
-                        Save an opportunity to start your next application.
-                      </p>
-                    )}
-                  </details>
+              <section className="fielddesk-overview" aria-label="Search overview">
+                <div className="fielddesk-overview-topline">
+                  <span className="fielddesk-date">YOUR SEARCH · LOCAL WORKSPACE</span>
+                  <span>{data.total} opportunities kept in view</span>
                 </div>
-                <div className="dashboard-next">
-                  {data.next ? (
-                    <>
-                      <div className="dashboard-next-identity">
-                        <p className="eyebrow">Suggested next opportunity</p>
-                        <h2>{data.next.title}</h2>
-                        <p className="dashboard-next-company">{data.next.company}</p>
+                <div className="fielddesk-overview-body">
+                  <div className="fielddesk-focus">
+                    <div className="fielddesk-focus-copy">
+                      <p className="fielddesk-kicker">A GOOD NEXT MOVE</p>
+                      {data.next ? (
+                        <>
+                          <h2>{data.next.title}</h2>
+                          <p className="fielddesk-company">{data.next.company}</p>
+                          <p className="fielddesk-next-reason">{data.next.reason}</p>
+                          <a className="fielddesk-open-link" href={data.next.href}>
+                            Continue with this opportunity <span aria-hidden="true">↗</span>
+                          </a>
+                        </>
+                      ) : (
+                        <>
+                          <h2>Your applications are recorded.</h2>
+                          <p className="fielddesk-next-reason">Your open search is clear. Review a past application or save another role when it feels right.</p>
+                          <a className="fielddesk-open-link" href="/applications">Review application history <span aria-hidden="true">↗</span></a>
+                        </>
+                      )}
+                    </div>
+                    <div className="fielddesk-search-counts" aria-label="Opportunity counts">
+                      <button type="button" onClick={() => { setAttention("focus"); setStage("all"); setQuery(""); }}>
+                        <strong>{focusCount}</strong><span>In focus</span>
+                      </button>
+                      <button type="button" onClick={() => { setAttention("saved"); setStage("all"); setQuery(""); }}>
+                        <strong>{savedCount}</strong><span>For later</span>
+                      </button>
+                      <button type="button" onClick={() => { setAttention("history"); setStage("all"); setQuery(""); }}>
+                        <strong>{historyCount}</strong><span>In history</span>
+                      </button>
+                    </div>
+                  </div>
+                  <section className="fielddesk-calendar" aria-labelledby="fielddesk-calendar-title">
+                    <div className="fielddesk-calendar-heading">
+                      <div>
+                        <p className="fielddesk-kicker">WHAT’S COMING UP</p>
+                        <h2 id="fielddesk-calendar-title">Conversations &amp; follow-through</h2>
                       </div>
-                      <p className="dashboard-next-reason">{data.next.reason}</p>
-                      <a className="button button-primary" href={data.next.href}>
-                        {data.next.label} <span aria-hidden="true">→</span>
-                      </a>
-                    </>
-                  ) : data.applied > 0 ? (
-                    <>
-                      <div className="dashboard-next-identity">
-                        <p className="eyebrow">CURRENT QUEUE COMPLETE</p>
-                        <h2>Your applications are recorded.</h2>
-                        <p className="small-muted">
-                          Review your history or save another opportunity to keep going.
-                        </p>
-                      </div>
-                      <a className="button button-secondary" href="/applications">
-                        Review applications →
-                      </a>
-                    </>
-                  ) : null}
+                      <a href="/applications" aria-label="View all submissions">↗</a>
+                    </div>
+                    {data.upcomingInterviews.length + data.outstandingActions.length === 0 ? (
+                      <p className="fielddesk-calendar-empty">Nothing scheduled yet. Recorded interviews and next actions will appear here.</p>
+                    ) : (
+                      <ol className="fielddesk-timeline">
+                        {[...data.upcomingInterviews.map((row) => ({ ...row, kind: "INTERVIEW" })), ...data.outstandingActions.map((row) => ({ ...row, kind: "NEXT ACTION" }))]
+                          .sort((a, b) => a.when.localeCompare(b.when))
+                          .slice(0, 3)
+                          .map((row) => (
+                            <li key={`${row.kind}-${row.jobId}-${row.id}`}>
+                              <span className="fielddesk-timeline-marker" aria-hidden="true" />
+                              <a href={row.href}>
+                                <span className="fielddesk-timeline-kind">{row.kind}</span>
+                                <strong>{row.detail}</strong>
+                                <span className="fielddesk-timeline-role">{row.title} · {row.company}</span>
+                              </a>
+                              <time dateTime={row.when}>{formatFollowUpWhen(row.when, row.kind === "INTERVIEW")}</time>
+                            </li>
+                          ))}
+                      </ol>
+                    )}
+                  </section>
+                </div>
+                <div className="fielddesk-memory-line">
+                  <span className="fielddesk-memory-mark" aria-hidden="true">✳</span>
+                  <span>Career memory is ready when you prepare.</span>
+                  <a href="/career-evidence">Evidence <span aria-hidden="true">↗</span></a>
+                  <a href="/answer-library">Previous writing <span aria-hidden="true">↗</span></a>
+                  <a href="/resumes">Documents <span aria-hidden="true">↗</span></a>
                 </div>
               </section>
-              )}
-
-              {data && (data.applied > 0 || data.upcomingInterviews.length > 0 || data.outstandingActions.length > 0) && (
-                <section className="panel opportunity-follow-ups" aria-labelledby="opportunity-follow-ups-title">
-                  <div className="section-heading">
-                    <div>
-                      <h2 id="opportunity-follow-ups-title">Application follow-up</h2>
-                      <p className="small-muted">The interviews and next steps you recorded for your applications.</p>
-                    </div>
-                  </div>
-                  <div className="opportunity-follow-up-columns">
-                    <FollowUpList
-                      label="Upcoming interviews"
-                      rows={data.upcomingInterviews}
-                      empty="No upcoming interviews."
-                      hasTime
-                    />
-                    <FollowUpList
-                      label="Outstanding actions"
-                      rows={data.outstandingActions}
-                      empty="No outstanding actions."
-                      hasTime={false}
-                    />
-                  </div>
-                  {data.applied > 0 && data.upcomingInterviews.length === 0 && data.outstandingActions.length === 0 && (
-                    <p className="opportunity-follow-up-empty opportunity-follow-up-callout">
-                      Open an application from <a href="/applications">Submissions</a> to add an interview or next action.
-                    </p>
-                  )}
-                </section>
-              )}
 
               <details
                 className="panel create-panel"

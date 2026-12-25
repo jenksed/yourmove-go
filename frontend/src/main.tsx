@@ -11,6 +11,7 @@ import "./features/opportunities/opportunities.css";
 import "./features/application-workspace/workspace.css";
 import "./features/resumes/resumes.css";
 import "./features/career/career.css";
+import "./shared/fielddesk.css";
 
 applyStoredTheme();
 

@@ -59,8 +59,9 @@ export function AppTopbar(): React.JSX.Element {
 
 export function AppNavigation({ active }: { active?: "opportunities" | "documents" | "discovery" | "studio" }): React.JSX.Element {
   const { intercept, banner } = useLeaveGuard();
+  const libraryOpen = ["/resumes", "/candidate", "/answer-library", "/career-evidence"].some((path) => window.location.pathname.startsWith(path));
   return (
-      <aside className="sidebar" aria-label="Primary navigation" onClick={intercept}>
+      <aside className="sidebar fielddesk-sidebar" aria-label="Primary navigation" onClick={intercept}>
         <a className="brand" href="/jobs" aria-label="YourMove — Opportunities">
           <img
             className="brand-wordmark brand-light"
@@ -77,9 +78,9 @@ export function AppNavigation({ active }: { active?: "opportunities" | "document
             height="49"
           />
         </a>
-        <nav className="primary-nav" aria-label="Workspace">
+        <nav className="primary-nav fielddesk-nav" aria-label="Workspace">
           <div className="nav-group">
-            <p className="nav-caption">Work</p>
+            <p className="nav-caption">Your search</p>
             <a className={active === "opportunities" ? "nav-item is-active" : "nav-item"} aria-current={active === "opportunities" ? "page" : undefined} href="/jobs">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <rect x="3" y="7" width="18" height="14" rx="2" />
@@ -95,43 +96,35 @@ export function AppNavigation({ active }: { active?: "opportunities" | "document
               Submissions
             </a>
           </div>
-          <div className="nav-group">
-            <p className="nav-caption">Your materials</p>
-            <a className={active === "documents" ? "nav-item is-active" : "nav-item"} aria-current={active === "documents" ? "page" : undefined} href="/resumes">
+          <div className="nav-group fielddesk-memory">
+            <p className="nav-caption">Career memory</p>
+            <a className={window.location.pathname.startsWith("/career-evidence") ? "nav-item is-active" : "nav-item"} href="/career-evidence">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6" /></svg>
+              Evidence
+            </a>
+            <a className={window.location.pathname.startsWith("/answer-library") ? "nav-item is-active" : "nav-item"} href="/answer-library">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" /></svg>
+              Previous writing
+            </a>
+            <details className="fielddesk-more" open={libraryOpen}>
+              <summary>Documents and profile</summary>
+              <a className={active === "documents" ? "nav-item is-active" : "nav-item"} aria-current={active === "documents" ? "page" : undefined} href="/resumes">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h8" />
               </svg>
               Documents
-            </a>
-            <a className="nav-item" href="/candidate">
+              </a>
+              <a className="nav-item" href="/candidate">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <circle cx="12" cy="8" r="4" />
                 <path d="M4 21v-3a8 8 0 0 1 16 0v3" />
               </svg>
               Candidate profile
-            </a>
-            <a className="nav-item" href="/answer-library">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" />
-              </svg>
-            Answer Library
-          </a>
-            <a className="nav-item" href="/career-evidence">
-              <svg viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6" />
-                <circle cx="7" cy="15" r="1" />
-                <circle cx="11" cy="11" r="1" />
-                <circle cx="14" cy="13" r="1" />
-                <circle cx="19" cy="7" r="1" />
-              </svg>
-              Career Evidence
-            </a>
-            {/* Career Discovery and Career Studio are parked for this
-                version: no menu entry. Their components and Go handlers
-                stay intact; see careerDiscoveryEnabled in main.tsx. */}
+              </a>
+            </details>
           </div>
-          <div className="nav-group">
-            <p className="nav-caption">Preferences and tools</p>
+          <details className="nav-group fielddesk-tools">
+            <summary>Preferences and tools</summary>
             <a className="nav-item" href="/ai">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m12 2 1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2Z" />
@@ -146,7 +139,7 @@ export function AppNavigation({ active }: { active?: "opportunities" | "document
               </svg>
               Utilities
             </a>
-          </div>
+          </details>
         </nav>
         <div className="sidebar-bottom">
           <span className="local-dot" aria-hidden="true" />
