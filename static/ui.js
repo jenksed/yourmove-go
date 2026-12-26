@@ -92,7 +92,7 @@
     document.documentElement.dataset.theme = theme === 'system' ? '' : theme;
     if (theme === 'system') document.documentElement.removeAttribute('data-theme');
     const dark = theme === 'dark' || (theme === 'system' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#141a19' : '#f7f7f3');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#142523' : '#e9e8df');
   };
   let theme = 'system';
   try { const previous = localStorage.getItem(key); if (previous === 'dark' || previous === 'light') theme = previous; } catch (_) {}

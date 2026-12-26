@@ -1,13 +1,13 @@
 * { box-sizing: border-box; }
 :root {
   color-scheme: light dark;
-  --chrome: light-dark(#eef0ea, #1b231f);
-  --ink: light-dark(#28342e, #e2e9e3);
-  --edge: light-dark(#cbd2ca, #405047);
-  --well: light-dark(#fafbf8, #26322b);
-  --hover: light-dark(#dce7df, #354c3f);
-  --active: light-dark(#205743, #b4dac1);
-  --on-active: light-dark(white, #17271c);
+  --chrome: light-dark(#e9e8df, #142523);
+  --ink: light-dark(#182d31, #edf0e6);
+  --edge: light-dark(#cbd0c6, #3d554d);
+  --well: light-dark(#f5f4ed, #1c302d);
+  --hover: light-dark(#e1e5dd, #304b43);
+  --active: light-dark(#27665a, #a4d0b5);
+  --on-active: light-dark(#fffdf4, #142523);
 }
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
@@ -25,4 +25,4 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--active); ou
 .navigation { display: flex; gap: 2px; }
 .address-form { display: flex; min-width: 0; flex: 1; gap: 4px; }
 .address-form input { width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 5px; background: var(--well); color: inherit; font: inherit; }
-.status { height: 32px; padding: 7px 12px; overflow: auto; background: light-dark(#f3e9d5, #433824); color: light-dark(#684411, #f4dba9); }
+.status { height: 32px; padding: 7px 12px; overflow: auto; background: light-dark(#efe7c9, #403b27); color: light-dark(#79591d, #e3c56d); }

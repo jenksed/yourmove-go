@@ -127,9 +127,6 @@
 .companion-save { padding-top: 19px; }
 .companion-save > .companion-primary { margin-top: 12px; }
 
-:root[data-theme="dark"] .companion-manual,
-:root[data-theme="dark"] .companion-question-count span { color: #e4c76b; }
-
 @media (prefers-reduced-motion: reduce) {
   .browser-companion *, .browser-companion *::before, .browser-companion *::after { scroll-behavior: auto !important; }
 }

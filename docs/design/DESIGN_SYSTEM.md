@@ -11,7 +11,7 @@ Aesthetic direction: **editorial utility with precise operational feedback**. Pr
 ## Foundations already implemented
 
 - **Typography:** system sans-serif in `styles.css`; use size, weight, and alignment for hierarchy before introducing labels, pills, or decorative frames. One page heading; section headings identify tasks, not marketing promises.
-- **Color:** existing light/dark tokens (`--color-bg`, `--color-surface`, `--color-text`, `--color-muted`, `--color-border`, `--color-primary`, semantic attention/info/danger variants). Green is an action accent, not a background treatment for every section.
+- **Color:** existing light/dark tokens (`--color-bg`, `--color-surface`, `--color-text`, `--color-muted`, `--color-border`, `--color-primary`, semantic attention/info/danger variants). Green is an action accent, not a background treatment for every section. There is one canonical palette (fielddesk values) shared identically by Go pages (`static/styles.css`), React pages (`frontend/src/shared/quiet-ink.css`), and the Electron toolbar; in System mode (no explicit `data-theme`) the `prefers-color-scheme: dark` block applies the same values as explicit dark, and an explicit Light/Dark choice wins over System.
 - **Spacing:** prefer a stable rhythm of 8 / 12 / 16 / 24 px. Dense form controls are fine; large vertical gaps must separate *decisions* rather than decorate individual inputs.
 - **Surfaces:** start with page background + separators. Add a panel only when it encloses a meaningful independent workspace or evidence group. No default panel-within-panel stacks.
 - **Status:** expose selected, missing, ready, active, interrupted, and recorded only when they change the user's action or interpretation. Do not use badge chips for ordinary metadata.

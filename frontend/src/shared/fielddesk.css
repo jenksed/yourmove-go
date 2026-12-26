@@ -1,60 +1,6 @@
-/* Fielddesk: a local career workroom with one quiet rail and a working canvas. */
-:root {
-  --color-bg: #e9e8df;
-  --color-surface: #f5f4ed;
-  --color-surface-muted: #e3e4d9;
-  --color-surface-elevated: #fbfaf4;
-  --color-hover: #e1e5dd;
-  --color-selected: #dce8df;
-  --color-navigation: #183c39;
-  --color-navigation-selected: #28534d;
-  --color-text: #182d31;
-  --color-muted: #5c6e6b;
-  --color-metadata: #687773;
-  --color-border: #cbd0c6;
-  --color-border-strong: #9ba9a0;
-  --color-primary: #27665a;
-  --color-primary-hover: #1c5148;
-  --color-primary-soft: #dce8df;
-  --color-action: #27665a;
-  --color-action-hover: #1c5148;
-  --color-on-action: #fffdf4;
-  --color-focus: #bd9e4d;
-  --color-success: #27665a;
-  --color-success-soft: #dce8df;
-  --color-attention: #79591d;
-  --color-attention-soft: #efe7c9;
-  --color-danger: #9a4236;
-  --color-danger-soft: #f1ded8;
-  --shadow-panel: 0 14px 34px rgba(28, 48, 46, .07);
-  --radius: 5px;
-  --content-width: 1500px;
-  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
-  color-scheme: light;
-}
-:root[data-theme="dark"] {
-  --color-bg: #142523;
-  --color-surface: #1c302d;
-  --color-surface-muted: #243a36;
-  --color-surface-elevated: #29413b;
-  --color-hover: #304b43;
-  --color-selected: #294c43;
-  --color-navigation: #102321;
-  --color-navigation-selected: #28534d;
-  --color-text: #edf0e6;
-  --color-muted: #b5c0b7;
-  --color-metadata: #b5c0b7;
-  --color-border: #3d554d;
-  --color-border-strong: #657d72;
-  --color-primary: #a4d0b5;
-  --color-primary-hover: #c1e2cb;
-  --color-primary-soft: #294c43;
-  --color-action: #a4d0b5;
-  --color-action-hover: #c1e2cb;
-  --color-on-action: #142523;
-  --color-focus: #debd63;
-  color-scheme: dark;
-}
+/* Fielddesk: a local career workroom with one quiet rail and a working canvas.
+   Color tokens come from the canonical blocks in quiet-ink.css (light,
+   explicit dark, and system dark); this file owns layout/components only. */
 body { background: var(--color-bg); }
 .app-shell { grid-template-columns: 226px minmax(0, 1fr); }
 .fielddesk-sidebar {
@@ -121,7 +67,7 @@ body { background: var(--color-bg); }
 .workspace-tabs button { border-radius: 0; }
 .workspace-tabs button[aria-current="page"] { background: var(--color-navigation); color: #f4f0df; }
 .workspace-career-context { border-radius: 4px; box-shadow: none; }
-:focus-visible { outline: 3px solid #bd9e4d; outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
 @media (max-width: 760px) {
   .app-shell { grid-template-columns: 1fr; }
   .fielddesk-sidebar { padding: 8px 12px 0; background: var(--color-navigation); }
