@@ -76,8 +76,9 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await request(`/api/resumes/${resume.id}/family`, { family_id: families[0].id, primary: true });
 
   await waitFor(() => trusted.getURL() === backendURL + "/jobs" && !trusted.isLoadingMainFrame(), "Fielddesk");
-  await toolbarView.webContents.executeJavaScript(`document.querySelector('#browse').click();
-    document.querySelector('#address').value = ${JSON.stringify(platform)};
+  await toolbarView.webContents.executeJavaScript("document.querySelector('#browse').click()");
+  await waitFor(() => toolbarView.webContents.executeJavaScript("!document.querySelector('#browser-controls').hidden"), "Browse address");
+  await toolbarView.webContents.executeJavaScript(`document.querySelector('#address').value = ${JSON.stringify(platform)};
     document.querySelector('#address-form').requestSubmit();`, true);
   await waitFor(() => employer.getURL() === platform && !employer.isLoadingMainFrame(), "platform employer page");
   await captureWindow("18-embedded-browsing");

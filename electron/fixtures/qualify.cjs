@@ -100,6 +100,27 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => trusted.getURL().startsWith(`${backendURL}/workspace-companion?`) && !trusted.isLoadingMainFrame(), "automatic desk opening");
   const companionURL = trusted.getURL();
   assert.equal(new URL(companionURL).searchParams.get("job"), String(id));
+  const liveDocument = await employer.executeJavaScript("performance.timeOrigin");
+  await captureWindow("26-unified-employer");
+  await fielddesk();
+  await waitFor(() => evalDesk("Boolean(document.querySelector('.fielddesk-resume'))"), "unfinished application");
+  await captureWindow("27-unified-fielddesk");
+  const hidden = await backendFetch(job + "/browser", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ action: "observe" }),
+  });
+  assert.equal((await hidden.json()).ok, false, "a retained background page cannot be observed");
+  await toolbarView.webContents.executeJavaScript("document.querySelector('#evidence').click()");
+  await waitFor(() => trusted.getURL() === backendURL + "/career-evidence" && !trusted.isLoadingMainFrame(), "Career Evidence");
+  await captureWindow("28-unified-career-evidence");
+  await fielddesk();
+  await resume(applicationTitle, destination);
+  await captureWindow("29-unified-preparation");
+  await click("Employer application");
+  assert.equal(await employer.executeJavaScript("performance.timeOrigin"), liveDocument, "same live document after shell navigation");
+  assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
+  await captureWindow("30-unified-employer-resumed");
+  console.log("PASS: primary navigation to Fielddesk and Career Evidence retained the live employer document and form text; hidden observation refused");
   await click("Capture questions");
   await waitFor(() => trusted.executeJavaScript("document.body.innerText.includes('Questions refreshed from the open application.')"));
   assert.equal(await evalDesk("document.querySelector('#writing-answer')?.checkVisibility() ?? false"), false);

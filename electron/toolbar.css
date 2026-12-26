@@ -18,9 +18,20 @@ button { height: 31px; min-width: 32px; border: 0; border-radius: 5px; padding-i
 button:hover:not(:disabled) { background: var(--hover); }
 button:disabled { opacity: .4; cursor: default; }
 button:focus-visible, input:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
-.fielddesk { font-weight: 700; color: var(--active); }
-.opportunity { color: var(--ink); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding-inline: 10px; border-inline-start: 1px solid var(--edge); }
-#browse { margin-inline-start: auto; }
+.brand { color: var(--active); font-size: 19px; font-weight: 750; margin-inline-end: 14px; }
+.bar button[aria-current="page"], .bar button.is-active {
+  background: var(--hover); box-shadow: inset 0 -2px var(--active);
+}
+.bar select {
+  margin-inline-start: auto; height: 31px; border: 1px solid var(--edge); border-radius: 5px;
+  padding-inline: 8px; background: var(--chrome); color: inherit; font: inherit;
+}
+.bar select:focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+.browser-controls {
+  height: 43px; display: flex; align-items: center; gap: 8px; padding: 0 14px;
+  background: var(--chrome); border-bottom: 1px solid var(--edge);
+}
+#opportunity { max-width: 23%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #companion { border: 1px solid var(--edge); }
 .navigation { display: flex; gap: 2px; }
 .address-form { display: flex; min-width: 0; flex: 1; gap: 4px; }
