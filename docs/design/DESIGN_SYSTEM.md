@@ -65,6 +65,6 @@ The employer application presents the live page and a compact companion. Capture
 
 ## Fielddesk: continue work first
 
-Fielddesk leads with unfinished applications and their Go-projected progress, then interviews and outstanding actions. Show a suggested opportunity when it adds something distinct. Search, filters and bulk controls belong with the opportunity list. Avoid empty overview panels above useful work.
+Fielddesk leads with unfinished applications and their Go-projected progress. Two side-by-side panels below keep the suggested opportunity and follow-through visible. At narrow widths the panels stack. Search, filters and bulk controls belong with the opportunity list.
 
 Use the forest-green accent for focus and meaningful actions in both appearances. Keep comfortable writing measures, plain section hierarchy and restrained separators. Preserve effective collection-and-detail layouts in the libraries.

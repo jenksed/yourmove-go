@@ -611,22 +611,27 @@ export function OpportunitiesPage(): React.JSX.Element {
                   </ul>
                 </section>
               )}
-              {((data.next && !recentApplications.some((job) => job.id === data.next?.jobId)) ||
-                data.upcomingInterviews.length > 0 || data.outstandingActions.length > 0) && (
-                <div className="fielddesk-work-queue">
-                  {data.next && !recentApplications.some((job) => job.id === data.next?.jobId) && (
-                    <section aria-labelledby="next-opportunity">
-                      <h2 id="next-opportunity">Next in Focus</h2>
+              <div className="fielddesk-work-queue">
+                <section aria-labelledby="next-opportunity">
+                  <h2 id="next-opportunity">Suggested opportunity</h2>
+                  {data.next ? (
+                    <>
                       <a className="resume-role" href={data.next.href}>{data.next.title}</a>
                       <p className="small-muted">{[data.next.company, nextRationale].filter(Boolean).join(" · ")}</p>
-                    </section>
+                    </>
+                  ) : (
+                    <>
+                      <p className="small-muted">Move an opportunity into Focus to get a suggested next step.</p>
+                      {savedCount > 0 && <button className="text-link" type="button" onClick={() => { setAttention("saved"); setQuery(""); setStage("all"); }}>View Saved for Later</button>}
+                    </>
                   )}
-                  {data.upcomingInterviews.length + data.outstandingActions.length > 0 && (
-                    <section aria-labelledby="fielddesk-calendar-title">
-                      <div className="fielddesk-calendar-heading">
-                        <h2 id="fielddesk-calendar-title">Interviews and next actions</h2>
-                        <a href="/applications">All submissions</a>
-                      </div>
+                </section>
+                <section aria-labelledby="fielddesk-calendar-title">
+                  <div className="fielddesk-calendar-heading">
+                    <h2 id="fielddesk-calendar-title">Interviews and next actions</h2>
+                    <a href="/applications">All submissions</a>
+                  </div>
+                  {data.upcomingInterviews.length + data.outstandingActions.length > 0 ? (
                       <ol className="fielddesk-timeline">
                         {[...data.upcomingInterviews.map((row) => ({ ...row, kind: "Interview" })), ...data.outstandingActions.map((row) => ({ ...row, kind: "Next action" }))]
                           .sort((a, b) => a.when.localeCompare(b.when)).slice(0, 2).map((row) => (
@@ -639,10 +644,9 @@ export function OpportunitiesPage(): React.JSX.Element {
                             </li>
                           ))}
                       </ol>
-                    </section>
-                  )}
-                </div>
-              )}
+                  ) : <p className="small-muted">No upcoming interviews or open actions.</p>}
+                </section>
+              </div>
 
               <section
                 className="panel create-panel"

@@ -373,14 +373,30 @@ body { background: var(--color-bg); }
 
 /* Fielddesk gives ongoing work the lead and leaves administration in the list. */
 .fielddesk-shell .page-heading h1 { font: 700 clamp(26px, 3vw, 36px)/1.12 system-ui, sans-serif; letter-spacing: -.035em; }
-.fielddesk-shell .fielddesk-resume,
-.fielddesk-work-queue { margin: 0 0 22px; padding: 0 0 12px; border-bottom: 1px solid var(--color-border); }
+.fielddesk-shell .fielddesk-resume { margin: 0 0 22px; padding: 0 0 12px; border-bottom: 1px solid var(--color-border); }
 .fielddesk-shell .fielddesk-resume h2,
 .fielddesk-work-queue h2 { margin: 0 0 8px; font: 650 16px/1.35 system-ui, sans-serif; }
 .fielddesk-resume .resume-role, .fielddesk-work-queue .resume-role { font-size: 16px; color: var(--color-text); font-weight: 650; }
 .fielddesk-shell .fielddesk-resume li { padding: 10px 0; }
 .fielddesk-shell .fielddesk-resume .small-muted, .fielddesk-work-queue .small-muted { font-size: 13px; }
-.fielddesk-work-queue { display: grid; gap: 18px; }
+.fielddesk-work-queue {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.fielddesk-work-queue > section {
+  min-width: 0;
+  min-height: 130px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.fielddesk-work-queue > section > .text-link { margin-top: 8px; padding: 4px 0; }
+@media (max-width: 1020px) {
+  .fielddesk-work-queue { grid-template-columns: minmax(0, 1fr); }
+}
 .fielddesk-work-queue p { margin: 3px 0 0; }
 .fielddesk-work-queue .fielddesk-calendar-heading a { width: auto; height: auto; padding: 4px 0; border: 0; font-size: 13px; white-space: nowrap; }
 .fielddesk-work-queue .fielddesk-timeline { margin: 0; }
