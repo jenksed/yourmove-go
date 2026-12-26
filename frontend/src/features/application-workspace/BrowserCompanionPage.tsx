@@ -3,6 +3,8 @@ import { addOpportunity, fetchOpportunities, type OpportunityJob } from "../oppo
 import { fetchWorkspace, type WorkspaceSnapshot } from "./api";
 import { browserAction, fetchContinuation, type ContinuationSnapshot } from "./continuationApi";
 import { ContinuationSection } from "./ContinuationSection";
+import { yourmoveDesktop } from "../../shared/yourmoveDesktop";
+import { OpportunityReview } from "./OpportunityReview";
 import { WritingSection } from "./WritingSection";
 import "./browserCompanion.css";
 
@@ -34,6 +36,14 @@ export function BrowserCompanionPage(): React.JSX.Element {
   const [contextLoaded, setContextLoaded] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [postingTitle, setPostingTitle] = useState("");
+  const [reviewing, setReviewing] = useState(false);
+  const [reviewOpened, setReviewOpened] = useState(false);
+  const [draftDirty, setDraftDirty] = useState(false);
+
+  useEffect(() => {
+    yourmoveDesktop?.setPostingReview(reviewing);
+  }, [reviewing]);
   const matched = useMemo(() => {
     if (associatedID) return jobs.find((job) => job.id === associatedID);
     const address = comparableURL(current);
@@ -77,7 +87,7 @@ export function BrowserCompanionPage(): React.JSX.Element {
     setBusy(true);
     setError("");
     try {
-      const saved = await addOpportunity(current, "", false);
+      const saved = await addOpportunity(current, postingTitle, false);
       const updated = await fetchOpportunities();
       if (!updated.jobs.some((item) => item.id === saved.id)) {
         throw new Error("The page was saved, but YourMove could not reload its opportunity.");
@@ -109,11 +119,30 @@ export function BrowserCompanionPage(): React.JSX.Element {
           </section>
 
           {!associatedID ? (
-            <a className="companion-secondary" href={`/jobs/${matched.id}`}>Open saved opportunity</a>
+            <>
+              <a className="companion-secondary" href={`/jobs/${matched.id}`}>Open saved opportunity</a>
+              <OpportunityReview jobId={matched.id} workspace={null} />
+            </>
           ) : !contextLoaded ? (
             <p className="companion-loading" role="status">Loading saved application work…</p>
           ) : workspace && continuation ? (
-            <ApplicationDesk key={matched.id} workspace={workspace} continuation={continuation} />
+            <>
+              <nav className="desk-actions" aria-label="Opportunity workspace">
+                <button className="button" type="button" aria-pressed={reviewing} disabled={draftDirty} onClick={() => {
+                  setReviewOpened(true);
+                  setReviewing(true);
+                }}>Review posting</button>
+                <button className="button" type="button" aria-pressed={!reviewing} onClick={() => setReviewing(false)}>
+                  Application preparation
+                </button>
+              </nav>
+              {reviewOpened && <div hidden={!reviewing}>
+                <OpportunityReview jobId={matched.id} workspace={workspace} />
+              </div>}
+              <div hidden={reviewing}>
+                <ApplicationDesk key={matched.id} workspace={workspace} continuation={continuation} onDraftChange={setDraftDirty} />
+              </div>
+            </>
           ) : (
             <p className="companion-error" role="alert">{error || "Could not load this opportunity."}</p>
           )}
@@ -123,8 +152,8 @@ export function BrowserCompanionPage(): React.JSX.Element {
       ) : (
         <section className="companion-save" aria-labelledby="companion-save-title">
           <p className="companion-section-label">{new URL(current).hostname}</p>
-          <h1 id="companion-save-title">Save this posting</h1>
-          <p className="companion-save-copy">Add this page to Fielddesk to prepare your application.</p>
+          <h1 id="companion-save-title">Review this posting</h1>
+          <OpportunityReview jobId={0} workspace={null} onReadTitle={setPostingTitle} />
           <button className="companion-primary" onClick={() => void keepCurrent()} disabled={busy}>
             {busy ? "Saving…" : "Add to opportunities"}
           </button>
@@ -135,10 +164,15 @@ export function BrowserCompanionPage(): React.JSX.Element {
   );
 }
 
-function ApplicationDesk({ workspace, continuation }: { workspace: WorkspaceSnapshot; continuation: ContinuationSnapshot }) {
+function ApplicationDesk({ workspace, continuation, onDraftChange }: {
+  workspace: WorkspaceSnapshot;
+  continuation: ContinuationSnapshot;
+  onDraftChange: (dirty: boolean) => void;
+}) {
   const { id, url } = workspace.job;
   const [view, setView] = useState<"questions" | "fill">("questions");
   const [dirty, setDirty] = useState(false);
+  useEffect(() => onDraftChange(dirty), [dirty, onDraftChange]);
   const [capturing, setCapturing] = useState(false);
   const [captureNotice, setCaptureNotice] = useState("");
   const [captureError, setCaptureError] = useState("");

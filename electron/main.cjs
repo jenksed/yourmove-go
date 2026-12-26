@@ -47,6 +47,7 @@ let activeOpportunity = null;
 let browserVisible = false;
 let serverStopping = false;
 let draftDirty = false;
+let postingReviewVisible = false;
 let employerRequest;
 let toolbarNotice = "";
 const visitsFile = path.join(sessionDir, "application-destinations.json");
@@ -127,7 +128,7 @@ function sendToolbarState(extra = {}) {
 function layout() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const { width, height } = mainWindow.getContentBounds();
-  const deskWidth = activeOpportunity
+  const deskWidth = activeOpportunity && !postingReviewVisible
     ? Math.min(810, Math.round(width * 0.54))
     : Math.min(sidebarWidth, Math.max(320, width - 500));
   const top = toolbarHeight + (toolbarNotice ? toolbarNoticeHeight : 0);
@@ -431,6 +432,8 @@ function createWindow() {
 
   appView.webContents.on("did-navigate", (_event, url) => {
     draftDirty = false;
+    postingReviewVisible = false;
+    layout();
     void openOpportunityFromAppURL(url);
   });
   appView.webContents.on("did-navigate-in-page", (_event, url) => { void openOpportunityFromAppURL(url); });
@@ -502,6 +505,93 @@ function isFielddeskSender(event) {
     event.senderFrame.url.startsWith(`${backendURL}/`);
 }
 
+function isCompanionSender(event) {
+  return isFielddeskSender(event) && new URL(event.senderFrame.url).pathname === "/workspace-companion";
+}
+
+ipcMain.on("fielddesk:posting-review", (event, visible) => {
+  if (!isCompanionSender(event)) return;
+  postingReviewVisible = visible === true;
+  layout();
+});
+
+// This isolated-world reader has no access to preload APIs. Read structured
+// posting data, or the text the applicant deliberately selected on the page.
+function readPostingPage(useSelection) {
+  const limit = 12_000;
+  function plain(value) {
+    if (typeof value !== "string") return "";
+    const withBreaks = value.slice(0, 48_000)
+      .replace(/<br\s*\/?\s*>|<\/(?:p|li|h[1-6]|div|section)>/gi, "\n");
+    // The template is inert, including any resource elements in the description.
+    const template = document.createElement("template");
+    template.innerHTML = withBreaks;
+    return template.content.textContent.trim().slice(0, limit);
+  }
+
+  let posting;
+  for (const script of [...document.querySelectorAll('script[type="application/ld+json"]')].slice(0, 12)) {
+    if (script.textContent.length > 262_144) continue;
+    try {
+      const value = JSON.parse(script.textContent);
+      const candidates = Array.isArray(value) ? value : [value];
+      const postings = candidates.slice(0, 24).flatMap((item) => [
+        item, ...(Array.isArray(item?.["@graph"]) ? item["@graph"].slice(0, 24) : []),
+      ]).filter((item) => [item?.["@type"]].flat().includes("JobPosting"));
+      for (const item of postings) {
+        if (!posting) posting = item;
+        else if (item.title !== posting.title || item.description !== posting.description) {
+          posting = false;
+          break;
+        }
+      }
+      if (posting === false) break;
+    } catch {
+      // Malformed publisher metadata can coexist with a valid entry.
+    }
+  }
+
+  const title = (typeof posting?.title === "string" ? plain(posting.title) : document.title).slice(0, 200);
+  if (useSelection) {
+    const selection = window.getSelection();
+    const parent = selection?.anchorNode?.parentElement;
+    const end = selection?.focusNode?.parentElement;
+    if (!parent || !end || parent.closest("form, [contenteditable]") || end.closest("form, [contenteditable]")) return null;
+    const description = selection.toString().trim().slice(0, limit);
+    return description ? { title, description } : null;
+  }
+  if (!posting) return null;
+  const sections = [
+    ["Responsibilities", posting.responsibilities],
+    ["Qualifications", posting.qualifications],
+    ["Skills", posting.skills],
+    ["Experience requirements", posting.experienceRequirements],
+  ];
+  const description = [
+    ...sections.flatMap(([heading, value]) => {
+      const text = plain(value);
+      return text ? [heading, text] : [];
+    }),
+    "Posting description",
+    plain(posting.description),
+  ].join("\n").slice(0, limit).trim();
+  return description === "Posting description" ? null : { title, description };
+}
+
+ipcMain.handle("fielddesk:read-posting", async (event, selection) => {
+  if (!isCompanionSender(event) || !browserVisible) return null;
+  const view = employerView.webContents;
+  const expected = new URL(event.senderFrame.url).searchParams.get("current");
+  if (!expected || view.isLoadingMainFrame()) return null;
+  const address = safeWebURL(view.getURL());
+  if (!address || address.split("#")[0] !== expected.split("#")[0]) return null;
+  const epoch = navigationEpoch;
+  const result = await view.executeJavaScriptInIsolatedWorld(1001, [{
+    code: `(${readPostingPage.toString()})(${selection === true})`,
+  }]).catch(() => null);
+  return navigationEpoch === epoch && view.getURL() === address ? result : null;
+});
+
 ipcMain.on("fielddesk:draft-dirty", (event, dirty) => {
   if (!isFielddeskSender(event)) return;
   draftDirty = dirty === true;
@@ -525,7 +615,8 @@ app.whenReady().then(async () => {
     await startBackend();
     createWindow();
     if (!app.isPackaged && process.env.YOURMOVE_ELECTRON_QUALIFY === "1") {
-      await require("./fixtures/qualify.cjs")({ backendFetch, backendURL, appView, employerView, toolbarView, mainWindow });
+      const qualification = process.env.YOURMOVE_ELECTRON_REVIEW === "1" ? "./fixtures/opportunity-review.cjs" : "./fixtures/qualify.cjs";
+      await require(qualification)({ backendFetch, backendURL, appView, employerView, toolbarView, mainWindow });
       app.quit();
     }
   } catch (error) {

@@ -33,6 +33,26 @@ The launch helper removes `ELECTRON_RUN_AS_NODE` from the Electron child environ
 - Return to Fielddesk and use **Continue applications** to reopen recent unfinished opportunities. Each opens the preparation desk alongside the last eligible page on the posting’s origin. **Original posting** returns to the saved posting. Login, cross-origin, query/fragment-dependent and failed pages may require navigating again from the last eligible page or opening the original posting.
 - Switching opportunities or leaving for Fielddesk ends the automation session. The shared browser profile lives under `electron-session/` in the selected workspace. Go keeps saved questions, answers and document selections with their opportunity. Save or discard a YourMove draft before leaving or quitting. Employer page inputs and attachments may need to be entered again.
 
+## Review an opportunity
+
+Open a posting in the address bar and choose **Read posting**, or open a saved
+opportunity and choose **Review posting**. The review uses the employer's
+structured posting data when available. For pages without it, select the
+relevant text in the employer pane and choose **Review selected text**. A saved
+opportunity can also use its existing description. The review shows which
+source it used.
+
+Read the excerpts, inspect related reviewed evidence and previous writing,
+and see which résumé your routing rules suggest. Requirements with no related
+reviewed record are listed for investigation. Relevance is based on shared
+wording and the existing local search. Check the full posting and evidence
+before deciding whether to pursue the role.
+
+Use **Add to opportunities** to save a discovered posting for later. Use
+**Application preparation** on a saved opportunity to return to its questions,
+documents, and Fill review. Posting review keeps the employer pane wide and
+uses local career material without calling an AI provider.
+
 ## Controlled form fixture
 
 Run the fixture in another terminal:
@@ -58,7 +78,7 @@ The reproducible macOS check uses a qualification build and fresh synthetic work
 sh scripts/qualify.sh
 ```
 
-The check enters synthetic text in the embedded form, captures through the companion, selects a question, opens reviewed evidence, reuses previous writing, saves the answer in the companion, and activates the existing **Fill Application** button. It checks the resulting answer, preservation of existing text, exact attached file bytes, a refused Capture after navigation away, and zero submit events. It also checks draft protection, switches between two opportunities, then launches the same build on the same synthetic workspace to verify the return destination, persistent cookie, selected résumé, saved answers and continued preparation.
+The check enters synthetic text in the embedded form, captures through the companion, selects a question, opens reviewed evidence, reuses previous writing, saves the answer in the companion, and activates the existing **Fill Application** button. It checks the resulting answer, preservation of existing text, exact attached file bytes, a refused Capture after navigation away, and zero submit events. It also checks draft protection, switches between two opportunities, then launches the same build on the same synthetic workspace to verify the return destination, persistent cookie, selected résumé, saved answers and continued preparation. A separate synthetic workspace checks two posting reviews in Electron, including retention, missing metadata, selected text, evidence sources, and different writing and résumé results.
 
 ## Current boundaries
 

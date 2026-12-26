@@ -59,6 +59,10 @@ func StartNativeFillFixture() (func(), error) {
 			_, _ = io.WriteString(w, nativeFillFixturePage)
 		case "/application-next-step":
 			_, _ = io.WriteString(w, `<h1>Application next step</h1><a href="/kan17-synthetic-application">Back to the form</a>`)
+		case "/opportunity-platform":
+			_, _ = io.WriteString(w, opportunityPlatformFixture)
+		case "/opportunity-logistics":
+			_, _ = io.WriteString(w, opportunityLogisticsFixture)
 		case "/earlier-opportunity":
 			_, _ = io.WriteString(w, `<h1>Earlier synthetic opportunity</h1>`)
 		default:
@@ -97,3 +101,25 @@ const nativeFillFixturePage = `<!doctype html>
     attempts.value = Number(attempts.value) + 1;
   });
 </script>`
+
+const opportunityPlatformFixture = `<!doctype html>
+<title>Platform Reliability Engineer</title>
+<script type="application/ld+json">
+{
+  "@type": "JobPosting",
+  "title": "Platform Reliability Engineer",
+  "description": "<h2>Responsibilities</h2><p>Improve incident response for production services.</p><h2>Requirements</h2><ul><li>Lead incident response and coordinate service recovery.</li><li>Active security clearance is required.</li></ul>"
+}
+</script>
+<main><h1>Platform Reliability Engineer</h1>
+<p>Improve incident response for production services.</p>
+<p>Lead incident response and coordinate service recovery.</p>
+<p>Active security clearance is required.</p></main>`
+
+const opportunityLogisticsFixture = `<!doctype html>
+<title>Warehouse Operations Coordinator</title>
+<main><h1>Warehouse Operations Coordinator</h1>
+<p>Plan inventory audits for warehouse operations.</p>
+<p>Coordinate inventory audits and stock reconciliation.</p>
+<p>Forklift operator certification is required.</p>
+<p>Weekend availability is required.</p></main>`
