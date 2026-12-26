@@ -45,8 +45,8 @@ Then enter `http://127.0.0.1:4174/form` in the toolbar. It has long synthetic po
 ## Capture and Fill walkthrough
 
 1. Open a saved opportunity in Fielddesk. Use the embedded page to reach the employer application form.
-2. Select **Capture questions** in the companion. Open **Prepare answers** and save an answer, or reuse existing writing through the Questions screen.
-3. Use **Select documents** to choose a résumé. Open **Review and fill**, review the Go-projected scope and destination, and select **Fill Application**.
+2. Select **Capture questions** in the desk beside the employer page. Pick a question, browse **Previous writing** or **Reviewed Career Evidence**, and save your answer. **Use as starting draft** copies the selected writing into the editor for revision.
+3. Use **Manage documents** to choose a résumé and **Companion** in the toolbar to return. Open **Review and fill** in the desk, verify the displayed material and destination, then select **Fill Application**.
 4. Check the exact values and attachment on the employer page. Handle unsupported controls manually. Use **YourMove** to return to Fielddesk.
 
 Go uses the existing Chromium inspection and guarded transfer code over an inherited process pipe. Electron restricts the allowed CDP methods and binds each operation to the selected opportunity and current page. The Go HTTP service requires a fresh host credential supplied by Electron’s trusted app session.
@@ -57,7 +57,7 @@ The reproducible macOS check uses a qualification build and fresh synthetic work
 sh scripts/qualify.sh
 ```
 
-The check enters synthetic text in the embedded form, captures through the companion, examines the existing Questions screen, saves answers through the Go API, and activates the existing **Fill Application** button. It checks the resulting answer, preservation of existing text, exact attached file bytes, a refused Capture after navigation away, and zero submit events.
+The check enters synthetic text in the embedded form, captures through the companion, selects a question, opens reviewed evidence, reuses previous writing, saves the answer in the companion, and activates the existing **Fill Application** button. It checks the resulting answer, preservation of existing text, exact attached file bytes, a refused Capture after navigation away, and zero submit events.
 
 ## Current boundaries
 

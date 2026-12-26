@@ -138,3 +138,38 @@
 @media (prefers-reduced-motion: reduce) {
   .browser-companion *, .browser-companion *::before, .browser-companion *::after { scroll-behavior: auto !important; }
 }
+
+.application-desk .companion-opportunity { padding-bottom: 10px; }
+.application-desk .desk-materials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  margin-bottom: 12px;
+  color: var(--color-muted);
+  overflow-wrap: anywhere;
+}
+.application-desk .desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+.application-desk .desk-actions [aria-pressed="true"] {
+  color: var(--color-on-action);
+  background: var(--color-action);
+}
+.application-desk #writing { padding: 10px 12px; }
+.application-desk #writing .question-navigator {
+  flex-direction: row;
+  align-items: end;
+}
+.application-desk #writing .question-selector { flex-basis: 160px; }
+.application-desk #writing .writing-desk { grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 680px) {
+  .application-desk #writing .writing-desk {
+    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+    gap: 10px;
+  }
+}

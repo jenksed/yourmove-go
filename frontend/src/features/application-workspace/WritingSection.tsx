@@ -100,16 +100,20 @@ export function WritingSection({
   onMaterialSaved,
   readOnly,
   active,
-  discoveryStatus,
+  discoveryStatus = "",
   onRetryDiscovery,
+  onDraftChange,
+  embeddedDesk = false,
 }: {
   jobId: number;
   destination: string;
   onMaterialSaved: () => void;
   readOnly: boolean;
   active: boolean;
-  discoveryStatus: string;
-  onRetryDiscovery: () => void;
+  discoveryStatus?: string;
+  onRetryDiscovery?: () => void;
+  onDraftChange?: (dirty: boolean) => void;
+  embeddedDesk?: boolean;
 }): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<QuestionsSnapshot | null>(null);
   const [captureBusy, setCaptureBusy] = useState(false);
@@ -295,13 +299,14 @@ export function WritingSection({
     // Report answer drafts to the desktop close guard; the in-app
     // question switcher already blocks on the same dirty flag.
     setUnsaved("answers", dirty);
+    onDraftChange?.(dirty);
     if (!dirty) return;
     const guard = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
+  }, [dirty, onDraftChange]);
 
   const discardEdits = useCallback(() => {
     if (!selected) return;
@@ -668,7 +673,7 @@ export function WritingSection({
   // so discovery and manual entry are the obvious next step.
   const supportActions = (
     <>
-      <button className="button button-secondary" type="button" disabled={captureBusy || readOnly || !snapshot.editingAllowed || !snapshot.ownsPosting} onClick={async () => {            setCaptureBusy(true);
+      {!embeddedDesk && <button className="button button-secondary" type="button" disabled={captureBusy || readOnly || !snapshot.editingAllowed || !snapshot.ownsPosting} onClick={async () => {            setCaptureBusy(true);
         setCaptureNotice("");
         try {
           await captureQuestions(jobId);
@@ -678,7 +683,7 @@ export function WritingSection({
         } finally { setCaptureBusy(false); }
       }}>
         {captureBusy ? "Opening capture browser…" : "Capture application questions"}
-      </button>
+      </button>}
       <button className="button button-secondary" type="button" disabled={dirty} onClick={() => void reload()}>
         Refresh questions
       </button>
@@ -705,7 +710,7 @@ export function WritingSection({
           </p>
         </div>
         <div className="heading-actions">
-          <button className="button" type="button" disabled={viewBusy || readOnly || !snapshot.editingAllowed || !snapshot.ownsPosting} onClick={async () => {
+          {!embeddedDesk && <button className="button" type="button" disabled={viewBusy || readOnly || !snapshot.editingAllowed || !snapshot.ownsPosting} onClick={async () => {
             setViewBusy(true);
             setViewNotice("");
             try {
@@ -720,10 +725,10 @@ export function WritingSection({
             } finally { setViewBusy(false); }
           }}>
             {viewBusy ? "Opening…" : snapshot.browserActive ? "Return to Application" : "View Application"}
-          </button>
+          </button>}
           {answerTasks.length > 0 ? (
             <details className="capture-tools">
-              <summary>Capture and refresh</summary>
+              <summary>{embeddedDesk ? "Question tools" : "Capture and refresh"}</summary>
               <div className="capture-tools-actions">
                 {supportActions}
               </div>
@@ -775,7 +780,7 @@ export function WritingSection({
 
       {discoveryStatus === "checking" && <p role="status">Checking for application questions…</p>}
       {discoveryStatus === "unsupported" && snapshot.ownsPosting && answerTasks.length > 0 && <p className="writing-notice">This employer offers no early question preview. Open View Application and navigate the employer form; observed questions appear here automatically.</p>}
-      {discoveryStatus === "failed" && <p className="writing-notice">We could not check questions right now. Your saved work is safe. <button className="button button-secondary" type="button" onClick={onRetryDiscovery}>Retry question check</button>{snapshot.ownsPosting && snapshot.editingAllowed && !readOnly && " You can also select Capture application questions."}</p>}
+      {discoveryStatus === "failed" && onRetryDiscovery && <p className="writing-notice">We could not check questions right now. Your saved work is safe. <button className="button button-secondary" type="button" onClick={onRetryDiscovery}>Retry question check</button>{snapshot.ownsPosting && snapshot.editingAllowed && !readOnly && " You can also select Capture application questions."}</p>}
 
       {(snapshot.returnNotice !== "" || snapshot.earlyNotice !== "") && (
         <p className="writing-notice" role="note">
@@ -793,7 +798,7 @@ export function WritingSection({
         <div className="empty-state">
           <h3>No questions discovered yet</h3>
           <p>
-            {!snapshot.ownsPosting ? "Add a question manually to get started." : discoveryStatus === "checking" ? "Checking this posting for questions." : "Questions require live observation for this employer. Open View Application and navigate the employer form; questions appear here automatically."}
+            {!snapshot.ownsPosting ? "Add a question manually to get started." : discoveryStatus === "checking" ? "Checking this posting for questions." : embeddedDesk ? "Open the application form beside this desk, then choose Capture questions." : "Questions require live observation for this employer. Open View Application and navigate the employer form; questions appear here automatically."}
           </p>
         </div>
       )}
