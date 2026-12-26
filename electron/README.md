@@ -101,3 +101,20 @@ Keeping writing does not create a reviewed Career Evidence record.
 ## Runtime and updates
 
 This experiment pins Electron `45.8.2`, which bundles Chromium `156.0.8078.159` and Node `24.24.0` (stable release on December 17, 2026; see [Electron releases](https://releases.electronjs.org/?channel=stable)). Review the Electron security and release feeds before any personal use; update the pinned Electron patch regularly, rebuild the `.app`, and repeat the local shell and browser fixture checks. Do not leave a stale Chromium runtime in normal use.
+
+### Marketplace discovery and preparation
+
+Choose **Browse**, then **Indeed** or **LinkedIn**, or paste a direct job link into
+the address bar. YourMove can save an Indeed `/viewjob?jk=…` or LinkedIn
+`/jobs/view/…` posting with the title, employer, and notes you enter. Equivalent
+supported direct links resolve to the same saved opportunity. The original saved
+URL and your edits stay with that record. Use browser Back to return to your search,
+or open the saved opportunity to review your notes against career evidence and
+prepare answers and documents.
+
+If the site asks for sign-in or verification, you can use your ordinary browser
+and paste a direct posting URL into Fielddesk. Search pages and ambiguous redirect
+links cannot be saved as individual jobs. Marketplace notes are entered by the
+applicant. An external Apply link can stay beside the same open opportunity
+during the session, with manual application and submission. After restart,
+YourMove restores saved preparation and the eligible posting URL.

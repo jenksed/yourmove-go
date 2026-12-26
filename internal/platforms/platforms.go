@@ -17,7 +17,8 @@ var ErrClosed = errors.New("job closed; no longer hiring")
 // the identity logic as retrieval, without any network use. It reports
 // only the provider key ("ashby", "greenhouse", "lever", "recruitee",
 // "personio", "teamtailor", "smartrecruiters", "workable", "jobvite",
-// "workday", "icims") or "" when the platform cannot be identified.
+// "workday", "icims", "indeed", "linkedin") or "" when the platform cannot
+// be identified.
 // A fully qualified posting identity wins; otherwise vendor-operated
 // posting hosts still brand the source (postingBrand) so saved links from
 // recognizable boards carry their platform even when the link itself is
@@ -39,6 +40,9 @@ func PostingProvider(rawURL string) string {
 		}
 		if _, err := RecruiteePostingIdentity(rawURL); err == nil {
 			return "recruitee"
+		}
+		if _, err := LinkedInPostingIdentity(rawURL); err == nil {
+			return "linkedin"
 		}
 		host := strings.ToLower(parsed.Hostname())
 		switch host {
@@ -92,6 +96,12 @@ func postingBrand(raw string) string {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || u.Opaque != "" {
 		return ""
+	}
+	if indeedHost(u.Hostname()) {
+		return "indeed"
+	}
+	if linkedInHost(u.Hostname()) {
+		return "linkedin"
 	}
 	switch host := strings.ToLower(u.Hostname()); host {
 	case "jobs.ashbyhq.com":
@@ -153,6 +163,10 @@ func PostingProviderLabel(provider string) string {
 		return "Workday"
 	case "icims":
 		return "iCIMS"
+	case "indeed":
+		return "Indeed"
+	case "linkedin":
+		return "LinkedIn"
 	default:
 		return ""
 	}
@@ -177,6 +191,13 @@ func FetchJob(ctx context.Context, jobURL string) (Metadata, error) {
 	}
 	if parsed, err := url.Parse(jobURL); err == nil {
 		host := strings.ToLower(parsed.Hostname())
+		if indeedHost(host) {
+			return Metadata{}, ErrUnsupported
+		}
+		if linkedInHost(host) {
+			// Manual-only: return before any client use; see linkedin.go.
+			return fetchLinkedInManualOnly()
+		}
 		if _, err := ICIMSPostingIdentity(jobURL); err == nil {
 			return fetchICIMS(ctx, postingClient(), jobURL)
 		}

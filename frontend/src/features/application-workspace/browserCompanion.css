@@ -238,7 +238,8 @@
 }
 .posting-retain h2 { margin: 0; font-size: 16px; }
 .posting-retain label { display: grid; gap: 4px; font-weight: 600; }
-.posting-retain input { width: 100%; }
+.posting-retain input, .posting-retain textarea { width: 100%; }
+.posting-retain textarea { resize: vertical; }
 .posting-retain button { justify-self: start; }
 
 .posting-review { margin-top: 12px; overflow-wrap: anywhere; }

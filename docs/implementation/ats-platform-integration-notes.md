@@ -36,7 +36,11 @@ Status grades used below:
 ¹ Intake-only providers have posting-metadata retrieval (`internal/platforms/*`) and
 nothing else: no public question discovery, no managed inspection, no Fill. Workday
 posting-identity intake was repaired for previously failed records; that repair does
-not extend to managed capture or Fill.
+not extend to managed capture or Fill. Indeed and LinkedIn are marketplace sources for
+applicant-led browsing and retention. Supported direct job links deduplicate by
+posting ID. Applicants can enter their own notes for local review and preparation.
+Neither marketplace grants automatic posting extraction, managed Capture, Fill, or
+document transfer. A redirect to an ATS does not change that authority.
 
 The managed browser uses the existing Ashby session, observation, and transfer flow
 for hosted Greenhouse and Lever postings as well. This is an extension of the

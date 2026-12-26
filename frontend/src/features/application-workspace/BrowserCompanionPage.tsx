@@ -9,14 +9,16 @@ import { WritingSection } from "./WritingSection";
 import { fetchQuestions } from "./writingApi";
 import "./browserCompanion.css";
 
-function comparableURL(value: string): string {
-  try {
-    const url = new URL(value);
-    const path = url.pathname.replace(/\/(application|apply)\/?$/i, "").replace(/\/$/, "");
-    return `${url.origin}${path}`;
-  } catch {
-    return "";
-  }
+interface PostingContext {
+  marketplace: string;
+  recognized: boolean;
+  savedId: number;
+}
+
+async function getPostingContext(url: string): Promise<PostingContext> {
+  const response = await fetch(`/api/opportunities/posting-context?${new URLSearchParams({ url })}`);
+  if (!response.ok) throw new Error("Could not check whether this posting is saved.");
+  return response.json();
 }
 
 export function BrowserCompanionPage(): React.JSX.Element {
@@ -31,6 +33,10 @@ export function BrowserCompanionPage(): React.JSX.Element {
   }, []);
   const associatedID = Number(new URLSearchParams(window.location.search).get("job"));
   const [jobs, setJobs] = useState<OpportunityJob[]>([]);
+  const [postingContext, setPostingContext] = useState<PostingContext | null>(null);
+  const [postingNotes, setPostingNotes] = useState("");
+  const [savedHere, setSavedHere] = useState(false);
+  const marketplace = postingContext?.marketplace ?? "";
   const [jobsLoaded, setJobsLoaded] = useState(false);
   const [workspace, setWorkspace] = useState<WorkspaceSnapshot | null>(null);
   const [continuation, setContinuation] = useState<ContinuationSnapshot | null>(null);
@@ -46,13 +52,13 @@ export function BrowserCompanionPage(): React.JSX.Element {
   const [discoveredIdentity, setDiscoveredIdentity] = useState<{ title: string; company: string } | null>(null);
 
   useEffect(() => {
-    if (associatedID || !current) return;
+    if (associatedID || !current || !postingContext || marketplace) return;
     let active = true;
     void yourmoveDesktop?.readPosting(false).then((posting) => {
       if (active && posting) setDiscoveredIdentity(posting);
     }).catch(() => {});
     return () => { active = false; };
-  }, [current, associatedID]);
+  }, [current, associatedID, postingContext, marketplace]);
   const [activity, setActivity] = useState<"posting" | "preparation" | "employer" | "transfer">(() => {
     const initial = new URLSearchParams(window.location.search).get("view");
     return initial === "posting" || initial === "employer" ? initial : "preparation";
@@ -78,25 +84,32 @@ export function BrowserCompanionPage(): React.JSX.Element {
     return () => { live = false; };
   }, [associatedID, browserMode, browserAttempt]);
   useEffect(() => yourmoveDesktop?.onShowEmployer(() => setActivity("employer")), []);
-  const matched = useMemo(() => {
-    if (associatedID) return jobs.find((job) => job.id === associatedID);
-    const address = comparableURL(current);
-    return address ? jobs.find((job) => comparableURL(job.url) === address) : undefined;
-  }, [associatedID, current, jobs]);
+  const matched = jobs.find((job) => job.id === (associatedID || postingContext?.savedId));
 
   useEffect(() => {
+    let live = true;
     if (!current) {
       setError("The current page is not an HTTP or HTTPS address.");
       setJobsLoaded(true);
       return;
     }
-    void fetchOpportunities()
-      .then((result) => setJobs(result.jobs))
-      .catch((reason: unknown) => {
-        setError(reason instanceof Error ? reason.message : "YourMove could not load opportunities.");
+    void Promise.all([fetchOpportunities(), getPostingContext(current)])
+      .then(([result, context]) => {
+        if (!live) return;
+        setJobs(result.jobs);
+        setPostingContext(context);
       })
-      .finally(() => setJobsLoaded(true));
+      .catch((reason: unknown) => { if (live) setError(reason instanceof Error ? reason.message : "YourMove could not load opportunities."); })
+      .finally(() => { if (live) setJobsLoaded(true); });
+    return () => { live = false; };
   }, [current]);
+
+  const notesDirty = Boolean(marketplace && !matched && (postingTitle || postingCompany || postingNotes));
+  useEffect(() => {
+    if (!marketplace || associatedID) return;
+    yourmoveDesktop?.setDraftDirty(notesDirty);
+    return () => yourmoveDesktop?.setDraftDirty(false);
+  }, [marketplace, associatedID, notesDirty]);
 
   useEffect(() => {
     if (!matched || !associatedID) return;
@@ -124,12 +137,18 @@ export function BrowserCompanionPage(): React.JSX.Element {
     setBusy(true);
     setError("");
     try {
-      const saved = await addOpportunity(current, roleTitle.trim(), false, employerName.trim());
+      const saved = await addOpportunity(current, roleTitle.trim(), false, employerName.trim(), postingNotes.trim());
       const updated = await fetchOpportunities();
       if (!updated.jobs.some((item) => item.id === saved.id)) {
         throw new Error("The page was saved, but YourMove could not reload its opportunity.");
       }
-      window.location.assign(`/jobs/${saved.id}`);
+      if (marketplace) {
+        setJobs(updated.jobs);
+        setPostingContext((context) => context && { ...context, savedId: saved.id });
+        setSavedHere(saved.added);
+      } else {
+        window.location.assign(`/jobs/${saved.id}`);
+      }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "YourMove could not save this page.");
     } finally {
@@ -154,8 +173,9 @@ export function BrowserCompanionPage(): React.JSX.Element {
 
           {!associatedID ? (
             <>
+              {marketplace && <p role="status">{savedHere ? "Saved for later. Keep browsing or open preparation." : "Already saved in YourMove."}</p>}
               <a className="companion-secondary" href={`/jobs/${matched.id}`}>Open saved opportunity</a>
-              <OpportunityReview jobId={matched.id} workspace={null} />
+              <OpportunityReview jobId={matched.id} workspace={null} savedOnly={Boolean(marketplace)} />
             </>
           ) : !contextLoaded ? (
             <p className="companion-loading" role="status">Loading saved application work…</p>
@@ -179,7 +199,7 @@ export function BrowserCompanionPage(): React.JSX.Element {
                 </div>
               )}
               {reviewOpened && <div hidden={activity !== "posting"}>
-                <OpportunityReview jobId={matched.id} workspace={workspace} />
+                <OpportunityReview jobId={matched.id} workspace={workspace} savedOnly={Boolean(marketplace)} />
               </div>}
               {activity === "posting" && !openingBrowser && <a className="desk-link" href={`/jobs/${matched.id}?posting`}>Original posting</a>}
               <ApplicationDesk key={matched.id} workspace={workspace} continuation={continuation}
@@ -192,14 +212,21 @@ export function BrowserCompanionPage(): React.JSX.Element {
             <p className="companion-error" role="alert">{error || "Could not load this opportunity."}</p>
           )}
         </>
-      ) : associatedID || error ? (
+      ) : associatedID || !postingContext ? (
         <p className="companion-error" role="alert">{error || "This saved opportunity is no longer available."}</p>
+      ) : marketplace && !postingContext.recognized ? (
+        <section className="companion-save">
+          <h1>Browse {marketplace}</h1>
+          <p>Open a specific job posting to save it to YourMove. You can also paste a direct job link into Fielddesk.</p>
+        </section>
       ) : (
         <section className="companion-save" aria-labelledby="companion-save-title">
           <p className="companion-section-label">{new URL(current).hostname}</p>
-          <h1 id="companion-save-title">Review this posting</h1>
-          <a className="button button-secondary posting-save-link" href="#save-opportunity">Save opportunity</a>
-          <OpportunityReview jobId={0} workspace={null} onReadTitle={(title) => { if (!titleEdited) setPostingTitle(title); }} />
+          <h1 id="companion-save-title">{marketplace ? "Keep this posting" : "Review this posting"}</h1>
+          {marketplace ? <p>Enter the title, employer and your notes. YourMove saves them locally for review and preparation.</p> : <>
+            <a className="button button-secondary posting-save-link" href="#save-opportunity">Save opportunity</a>
+            <OpportunityReview jobId={0} workspace={null} onReadTitle={(title) => { if (!titleEdited) setPostingTitle(title); }} />
+          </>}
           <form id="save-opportunity" className="posting-retain" onSubmit={(event) => { event.preventDefault(); void keepCurrent(); }}>
             <h2>Save opportunity</h2>
             {(!roleTitle || !employerName) && <p className="small-muted">Add any missing details from the employer page.</p>}
@@ -207,9 +234,16 @@ export function BrowserCompanionPage(): React.JSX.Element {
               onChange={(event) => { setTitleEdited(true); setPostingTitle(event.target.value); }} /></label>
             <label>Employer<input value={employerName} maxLength={200} placeholder="Employer name"
               onChange={(event) => { setCompanyEdited(true); setPostingCompany(event.target.value); }} /></label>
+            {marketplace && <label>Posting notes<textarea rows={5} value={postingNotes} maxLength={12000}
+              placeholder="Requirements, location, or pay you want to remember"
+              onChange={(event) => setPostingNotes(event.target.value)} /></label>}
             <button className="companion-primary" disabled={busy}>
               {busy ? "Saving…" : "Add to opportunities"}
             </button>
+            {notesDirty && <button type="button" className="companion-secondary" disabled={busy}
+              onClick={() => { setPostingTitle(""); setPostingCompany(""); setPostingNotes(""); }}>
+              Discard posting notes
+            </button>}
             {error && <p className="companion-error" role="alert">{error}</p>}
           </form>
         </section>
@@ -319,8 +353,13 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, capturing, on
             {captureNotice && open > 0 && (
               <button type="button" className="button button-primary" onClick={onPrepare}>Prepare captured answers</button>
             )}
+            {!continuation.ownsPosting && (
+              <button type="button" className="button button-secondary" onClick={onPrepare}>Add questions in Preparation</button>
+            )}
             <button type="button" className={captureNotice && open > 0 ? "button button-secondary" : "button button-primary"}
-              disabled={capturing || !browserReady} onClick={() => void inspectEmployer(true)}>Review and fill</button>
+              disabled={capturing || !browserReady} onClick={() => void inspectEmployer(true)}>
+              {continuation.ownsPosting ? "Review and fill" : "Review materials"}
+            </button>
             <a className="desk-link" href={`/jobs/${id}?posting`}>Original posting</a>
           </div>
         </section>

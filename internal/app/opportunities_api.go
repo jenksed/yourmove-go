@@ -9,6 +9,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/jenksed/yourmove-go/internal/platforms"
 )
 
 // Opportunities JSON transport: narrow, protected by the existing local-only
@@ -78,6 +80,29 @@ func decodeOpportunityJSON(w http.ResponseWriter, r *http.Request, limit int64, 
 }
 
 // GET /api/opportunities returns the same queue Go renders for /jobs.
+// opportunityPostingContext uses the same duplicate check as intake so the
+// browser companion never confuses two job keys on the same site.
+func (a *App) opportunityPostingContext(w http.ResponseWriter, r *http.Request) {
+	raw := r.URL.Query().Get("url")
+	provider := platforms.PostingProvider(raw)
+	marketplace, recognized := marketplaceContext(raw)
+	key, _, err := normalizePostingURL(raw)
+	var savedID int64
+	if err == nil && (marketplace == "" || recognized) {
+		index, err := loadURLIndex(a.db)
+		if err != nil {
+			writeOpportunityError(w, http.StatusInternalServerError, "Unable to check saved opportunities")
+			return
+		}
+		savedID = index[postingURLIdentity(key)]
+	}
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_ = json.NewEncoder(w).Encode(map[string]any{
+		"provider": provider, "marketplace": marketplace, "recognized": recognized, "savedId": savedID,
+	})
+}
+
 func (a *App) opportunitiesAPI(w http.ResponseWriter, r *http.Request) {
 	if r.Method == http.MethodGet {
 		jobs, err := a.allJobs()
@@ -121,22 +146,25 @@ func (a *App) opportunitiesAPI(w http.ResponseWriter, r *http.Request) {
 
 	if r.Method == http.MethodPost {
 		var payload struct {
-			URL       string `json:"url"`
-			Title     string `json:"title"`
-			Company   string `json:"company"`
-			Focus     bool   `json:"focus"`
-			Attention string `json:"attention"`
+			URL         string `json:"url"`
+			Title       string `json:"title"`
+			Company     string `json:"company"`
+			Description string `json:"description"`
+			Focus       bool   `json:"focus"`
+			Attention   string `json:"attention"`
 		}
-		if !decodeOpportunityJSON(w, r, 8<<10, &payload) {
+		if !decodeOpportunityJSON(w, r, 64<<10, &payload) {
 			return
 		}
 		focus := payload.Focus || payload.Attention == "focus"
-		id, duplicate, err := a.savePostingWithIdentity(r.Context(), payload.URL, payload.Title, payload.Company, focus)
+		id, duplicate, err := a.savePostingWithIdentity(r.Context(), payload.URL, payload.Title, payload.Company, payload.Description, focus)
 		if err != nil {
 			status, message := http.StatusInternalServerError, "Unable to save job"
 			switch {
 			case errors.Is(err, errPostingInput):
 				status, message = http.StatusBadRequest, "Invalid job URL or title"
+			case errors.Is(err, errMarketplacePosting), errors.Is(err, errPostingNotes):
+				status, message = http.StatusBadRequest, err.Error()
 			case errors.Is(err, errPostingCompany):
 				status, message = http.StatusBadRequest, "Invalid employer name"
 			case errors.Is(err, errPostingLookup):

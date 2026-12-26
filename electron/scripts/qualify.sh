@@ -19,3 +19,8 @@ cp "$workspace/yourmove-backend" "$writing_workspace/yourmove-backend"
 echo "Reusable writing workspace: $writing_workspace"
 YOURMOVE_ELECTRON_QUALIFY=1 YOURMOVE_ELECTRON_SCENARIO=writing YOURMOVE_DATA_DIR="$writing_workspace" node scripts/launch.mjs
 YOURMOVE_ELECTRON_QUALIFY=1 YOURMOVE_ELECTRON_SCENARIO=writing YOURMOVE_ELECTRON_RESTART=1 YOURMOVE_DATA_DIR="$writing_workspace" node scripts/launch.mjs
+marketplace_workspace=$(mktemp -d /private/tmp/yourmove-kan17-marketplace.XXXXXX)
+printf 'kan17-native-fill-v1\n' > "$marketplace_workspace/.yourmove-kan17"
+cp "$workspace/yourmove-backend" "$marketplace_workspace/yourmove-backend"
+echo "Marketplace acquisition workspace: $marketplace_workspace"
+YOURMOVE_ELECTRON_QUALIFY=1 YOURMOVE_ELECTRON_SCENARIO=marketplace YOURMOVE_DATA_DIR="$marketplace_workspace" node scripts/launch.mjs

@@ -338,9 +338,11 @@ async function openOpportunityFromAppURL(rawURL) {
 function openCompanion(initialView = "preparation") {
   const current = activeOpportunity?.url || safeWebURL(employerView.webContents.getURL());
   if (!current) return;
+  const visibleDesk = new URL(appView.webContents.getURL() || backendURL);
+  if (!activeOpportunity && visibleDesk.pathname === "/workspace-companion" &&
+      !visibleDesk.searchParams.has("job") && visibleDesk.searchParams.get("current") === current) return;
   const params = new URLSearchParams({ current });
   if (activeOpportunity) {
-    const visibleDesk = new URL(appView.webContents.getURL() || backendURL);
     if (visibleDesk.pathname === "/workspace-companion" &&
         visibleDesk.searchParams.get("job") === String(activeOpportunity.id)) return;
     params.set("job", String(activeOpportunity.id));
@@ -492,7 +494,11 @@ function createWindow() {
     if (!activeOpportunity && browserVisible) openCompanion();
   });
   employerView.webContents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
-    if (isMainFrame) publishEmployerLocation(url);
+    if (isMainFrame) {
+      navigationEpoch++;
+      publishEmployerLocation(url);
+      if (!activeOpportunity && browserVisible) openCompanion();
+    }
   });
   employerView.webContents.on("page-title-updated", (_event, title) => sendToolbarState({ title }));
   employerView.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
@@ -560,6 +566,10 @@ ipcMain.on("toolbar:command", (event, command, value) => {
   if (event.sender !== toolbarView?.webContents) return;
   switch (command) {
     case "navigate": void navigateEmployer(value, !browserVisible); break;
+    case "discovery":
+      if (value === "indeed") void navigateEmployer("https://www.indeed.com/", true);
+      if (value === "linkedin") void navigateEmployer("https://www.linkedin.com/", true);
+      break;
     case "address":
       addressOpen = value === true && !browserVisible;
       layout();
@@ -687,6 +697,11 @@ ipcMain.handle("fielddesk:read-posting", async (event, selection) => {
   const address = safeWebURL(view.getURL());
   if (!address || address.split("#")[0] !== expected.split("#")[0]) return null;
   const epoch = navigationEpoch;
+  const context = await backendFetch(`/api/opportunities/posting-context?${new URLSearchParams({ url: address })}`)
+    .then((response) => response.ok ? response.json() : null)
+    .catch(() => null);
+  if (!context || context.marketplace || navigationEpoch !== epoch ||
+      view.isDestroyed() || view.getURL() !== address) return null;
   const result = await view.executeJavaScriptInIsolatedWorld(1001, [{
     code: `(${readPostingPage.toString()})(${selection === true})`,
   }]).catch(() => null);
@@ -696,7 +711,10 @@ ipcMain.handle("fielddesk:read-posting", async (event, selection) => {
 ipcMain.on("fielddesk:draft-dirty", (event, dirty) => {
   if (!isFielddeskSender(event)) return;
   draftDirty = dirty === true;
-  if (!draftDirty && toolbarNotice === draftNotice) sendToolbarState({ error: "" });
+  if (!draftDirty && toolbarNotice === draftNotice) {
+    sendToolbarState({ error: "" });
+    if (!activeOpportunity && browserVisible) openCompanion();
+  }
 });
 
 ipcMain.handle("fielddesk:recent-applications", (event) => {
@@ -718,6 +736,7 @@ app.whenReady().then(async () => {
     if (!app.isPackaged && process.env.YOURMOVE_ELECTRON_QUALIFY === "1") {
       const qualification = {
         review: "./fixtures/opportunity-review.cjs",
+        marketplace: "./fixtures/marketplace.cjs",
         writing: "./fixtures/reusable-writing.cjs",
       }[process.env.YOURMOVE_ELECTRON_SCENARIO] ?? "./fixtures/qualify.cjs";
       await require(qualification)({ backendFetch, backendURL, appView, employerView, toolbarView, mainWindow });

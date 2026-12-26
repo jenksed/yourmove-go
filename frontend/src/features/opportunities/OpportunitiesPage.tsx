@@ -184,6 +184,40 @@ export function OpportunitiesPage(): React.JSX.Element {
   }, [reload]);
 
   useEffect(() => {
+    const added = new Set(bulkResult?.items.filter((item) => item.status === "added").map((item) => item.jobId));
+    const pending = data?.jobs.filter((job) => added.has(job.id) && job.sourceStatus === "not_checked") ?? [];
+    if (pending.length === 0) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const deadline = Date.now() + 6 * 60_000;
+
+    const refreshImportedDetails = async () => {
+      try {
+        const updated = await fetchOpportunities();
+        if (cancelled) return;
+        const stillPending = new Set(updated.jobs
+          .filter((job) => job.sourceStatus === "not_checked")
+          .map((job) => job.id));
+        if (pending.some((job) => !stillPending.has(job.id))) {
+          // Discard this snapshot if a user action has already refreshed the list.
+          setData((current) => current === data ? updated : current);
+          return;
+        }
+      } catch {
+        // Posting checks owns the durable status and retry path.
+      }
+      if (!cancelled && Date.now() < deadline) {
+        timer = setTimeout(() => void refreshImportedDetails(), 2000);
+      }
+    };
+    timer = setTimeout(() => void refreshImportedDetails(), 2000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [bulkResult, data]);
+
+  useEffect(() => {
     const applyPlacementHash = () => {
       // Closure-notice navigation targets: the workspace links here so a
       // retired job is one click away without auto-navigation.
@@ -760,8 +794,7 @@ export function OpportunitiesPage(): React.JSX.Element {
                         )}
                         {bulkResult.enrichment && bulkResult.enrichment.total > 0 && (
                           <p role="status">
-                            {bulkResult.enrichment.total} {bulkResult.enrichment.total === 1 ? "opportunity is" : "opportunities are"} checking public posting details
-                            {bulkResult.enrichment.started ? " automatically." : " — another metadata check is already running or paused, so these stay unchecked for now."}{" "}
+                            YourMove checks public posting details in the background.{" "}
                             <a href="/enrichment">Posting checks →</a>
                           </p>
                         )}

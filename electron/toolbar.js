@@ -36,6 +36,9 @@ tools.addEventListener("change", () => {
   if (tools.value) api.command("section", tools.value);
   tools.value = "";
 });
+for (const site of ["indeed", "linkedin"]) {
+  document.querySelector(`#${site}`).addEventListener("click", () => api.command("discovery", site));
+}
 companion.addEventListener("click", () => api.command("companion"));
 back.addEventListener("click", () => api.command("back"));
 forward.addEventListener("click", () => api.command("forward"));
@@ -48,6 +51,7 @@ api.onState((state) => {
   addressOpen = state.addressOpen;
   controls.hidden = !browserVisible && !addressOpen;
   navigation.hidden = !browserVisible;
+  document.querySelector("#discovery-sites").hidden = browserVisible || !addressOpen;
   browse.setAttribute("aria-expanded", String(!controls.hidden));
   for (const section of sections) {
     const selected = !browserVisible && !addressOpen && section.dataset.section === state.currentSection;

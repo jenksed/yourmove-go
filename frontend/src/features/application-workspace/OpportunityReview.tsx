@@ -41,8 +41,8 @@ const sourceLabels = {
   "": "No posting description available",
 };
 
-async function loadReview(jobId: number, selection: boolean): Promise<Review> {
-  const posting = await yourmoveDesktop?.readPosting(selection);
+async function loadReview(jobId: number, selection: boolean, savedOnly = false): Promise<Review> {
+  const posting = savedOnly ? null : await yourmoveDesktop?.readPosting(selection);
   if (selection && !posting) {
     throw new Error("Select posting text on the original employer page, then try again.");
   }
@@ -60,9 +60,10 @@ async function loadReview(jobId: number, selection: boolean): Promise<Review> {
   return (await response.json()) as Review;
 }
 
-export function OpportunityReview({ jobId, workspace, onReadTitle }: {
+export function OpportunityReview({ jobId, workspace, onReadTitle, savedOnly = false }: {
   jobId: number;
   workspace: WorkspaceSnapshot | null;
+  savedOnly?: boolean;
   onReadTitle?: (title: string) => void;
 }) {
   const [review, setReview] = useState<Review | null>(null);
@@ -72,7 +73,7 @@ export function OpportunityReview({ jobId, workspace, onReadTitle }: {
   useEffect(() => {
     if (!jobId) return;
     let active = true;
-    void loadReview(jobId, false).then((result) => {
+    void loadReview(jobId, false, savedOnly).then((result) => {
       if (active) setReview(result);
     }).catch((reason: Error) => {
       if (active) setError(reason.message);
@@ -80,13 +81,13 @@ export function OpportunityReview({ jobId, workspace, onReadTitle }: {
       if (active) setBusy(false);
     });
     return () => { active = false; };
-  }, [jobId]);
+  }, [jobId, savedOnly]);
 
   async function refresh(selection: boolean) {
     setBusy(true);
     setError("");
     try {
-      const next = await loadReview(jobId, selection);
+      const next = await loadReview(jobId, selection, savedOnly);
       setReview(next);
       if (next.source === "page") onReadTitle?.(next.title);
     } catch (reason) {
@@ -118,9 +119,9 @@ export function OpportunityReview({ jobId, workspace, onReadTitle }: {
     <section className="posting-review" aria-label="Posting review" aria-busy={busy}>
       <div className="posting-review-actions">
         <button type="button" className="button button-secondary" disabled={busy} onClick={() => void refresh(false)}>
-          {review ? "Read posting again" : "Read posting"}
+          {savedOnly ? "Review saved notes" : review ? "Read posting again" : "Read posting"}
         </button>
-        {yourmoveDesktop && <button type="button" className="button button-secondary" disabled={busy} onClick={() => void refresh(true)}>
+        {yourmoveDesktop && !savedOnly && <button type="button" className="button button-secondary" disabled={busy} onClick={() => void refresh(true)}>
           Review selected text
         </button>}
       </div>
