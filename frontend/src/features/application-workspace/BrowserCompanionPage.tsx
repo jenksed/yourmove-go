@@ -6,6 +6,7 @@ import { ContinuationSection } from "./ContinuationSection";
 import { yourmoveDesktop } from "../../shared/yourmoveDesktop";
 import { OpportunityReview } from "./OpportunityReview";
 import { WritingSection } from "./WritingSection";
+import { fetchQuestions } from "./writingApi";
 import "./browserCompanion.css";
 
 function comparableURL(value: string): string {
@@ -37,13 +38,31 @@ export function BrowserCompanionPage(): React.JSX.Element {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [postingTitle, setPostingTitle] = useState("");
-  const [reviewing, setReviewing] = useState(false);
+  const [postingCompany, setPostingCompany] = useState("");
+  const [titleEdited, setTitleEdited] = useState(false);
+  const [activity, setActivity] = useState<"posting" | "preparation" | "employer" | "transfer">(() => {
+    const initial = new URLSearchParams(window.location.search).get("view");
+    return initial === "posting" || initial === "employer" ? initial : "preparation";
+  });
   const [reviewOpened, setReviewOpened] = useState(false);
+  const [browserReady, setBrowserReady] = useState(false);
+  const [openingBrowser, setOpeningBrowser] = useState(false);
   const [draftDirty, setDraftDirty] = useState(false);
+  const [capturing, setCapturing] = useState(false);
 
+  const browserMode = activity === "transfer" ? "employer" : activity;
   useEffect(() => {
-    yourmoveDesktop?.setPostingReview(reviewing);
-  }, [reviewing]);
+    if (!associatedID || !yourmoveDesktop) return;
+    let live = true;
+    if (browserMode !== "preparation") setOpeningBrowser(true);
+    void yourmoveDesktop.setWorkspaceView(browserMode).then((ready) => {
+      if (!live) return;
+      setBrowserReady(ready && browserMode !== "preparation");
+      if (ready && browserMode === "posting") setReviewOpened(true);
+    }).catch(() => { if (live) setBrowserReady(false); }).finally(() => { if (live) setOpeningBrowser(false); });
+    return () => { live = false; };
+  }, [associatedID, browserMode]);
+  useEffect(() => yourmoveDesktop?.onShowEmployer(() => setActivity("employer")), []);
   const matched = useMemo(() => {
     if (associatedID) return jobs.find((job) => job.id === associatedID);
     const address = comparableURL(current);
@@ -87,7 +106,7 @@ export function BrowserCompanionPage(): React.JSX.Element {
     setBusy(true);
     setError("");
     try {
-      const saved = await addOpportunity(current, postingTitle, false);
+      const saved = await addOpportunity(current, postingTitle.trim(), false, postingCompany.trim());
       const updated = await fetchOpportunities();
       if (!updated.jobs.some((item) => item.id === saved.id)) {
         throw new Error("The page was saved, but YourMove could not reload its opportunity.");
@@ -101,7 +120,9 @@ export function BrowserCompanionPage(): React.JSX.Element {
   }
 
   return (
-    <main className={associatedID ? "browser-companion application-desk" : "browser-companion"}>
+    <main className={associatedID
+      ? `browser-companion application-desk ${activity === "preparation" ? "dedicated-preparation" : "employer-companion"}`
+      : "browser-companion"}>
       {!associatedID && (
         <header className="companion-header"><span className="companion-brand">YourMove</span></header>
       )}
@@ -113,9 +134,8 @@ export function BrowserCompanionPage(): React.JSX.Element {
       ) : matched ? (
         <>
           <section className="companion-opportunity" aria-labelledby="companion-title">
-            <p className="companion-section-label">{matched.companyOrHost || matched.host}</p>
             <h1 id="companion-title">{matched.displayTitle || matched.title || matched.host}</h1>
-            <p className="companion-stage">{matched.stageLabel}</p>
+            <p className="companion-section-label">{matched.companyOrHost || matched.host}</p>
           </section>
 
           {!associatedID ? (
@@ -128,20 +148,23 @@ export function BrowserCompanionPage(): React.JSX.Element {
           ) : workspace && continuation ? (
             <>
               <nav className="desk-actions" aria-label="Opportunity workspace">
-                <button className="button" type="button" aria-pressed={reviewing} disabled={draftDirty} onClick={() => {
-                  setReviewOpened(true);
-                  setReviewing(true);
-                }}>Review posting</button>
-                <button className="button" type="button" aria-pressed={!reviewing} onClick={() => setReviewing(false)}>
-                  Application preparation
-                </button>
+                <button type="button" aria-pressed={activity === "preparation"} disabled={capturing}
+                  onClick={() => setActivity("preparation")}>Preparation</button>
+                <button type="button" aria-pressed={activity === "posting"} disabled={draftDirty || capturing}
+                  onClick={() => setActivity("posting")}>Review posting</button>
+                <button type="button" aria-pressed={activity === "employer" || activity === "transfer"} disabled={draftDirty || capturing}
+                  onClick={() => setActivity("employer")}>Employer application</button>
               </nav>
-              {reviewOpened && <div hidden={!reviewing}>
+              {openingBrowser && activity !== "preparation" && <p className="companion-loading" role="status">Opening employer page…</p>}
+              {reviewOpened && <div hidden={activity !== "posting"}>
                 <OpportunityReview jobId={matched.id} workspace={workspace} />
               </div>}
-              <div hidden={reviewing}>
-                <ApplicationDesk key={matched.id} workspace={workspace} continuation={continuation} onDraftChange={setDraftDirty} />
-              </div>
+              {activity === "posting" && !openingBrowser && <a className="desk-link" href={`/jobs/${matched.id}?posting`}>Original posting</a>}
+              <ApplicationDesk key={matched.id} workspace={workspace} continuation={continuation}
+                onDraftChange={setDraftDirty} capturing={capturing} onCaptureChange={setCapturing}
+                browserReady={browserReady && !openingBrowser} activity={activity} onReviewTransfer={() => setActivity("transfer")}
+                onBackToEmployer={() => setActivity("employer")} />
+
             </>
           ) : (
             <p className="companion-error" role="alert">{error || "Could not load this opportunity."}</p>
@@ -153,34 +176,61 @@ export function BrowserCompanionPage(): React.JSX.Element {
         <section className="companion-save" aria-labelledby="companion-save-title">
           <p className="companion-section-label">{new URL(current).hostname}</p>
           <h1 id="companion-save-title">Review this posting</h1>
-          <OpportunityReview jobId={0} workspace={null} onReadTitle={setPostingTitle} />
-          <button className="companion-primary" onClick={() => void keepCurrent()} disabled={busy}>
-            {busy ? "Saving…" : "Add to opportunities"}
-          </button>
-          {error && <p className="companion-error" role="alert">{error}</p>}
+          <OpportunityReview jobId={0} workspace={null} onReadTitle={(title) => { if (!titleEdited) setPostingTitle(title); }} />
+          <form className="posting-retain" onSubmit={(event) => { event.preventDefault(); void keepCurrent(); }}>
+            <h2>Save opportunity</h2>
+            <label>Role title<input value={postingTitle} maxLength={200} placeholder="Title on the employer page"
+              onChange={(event) => { setTitleEdited(true); setPostingTitle(event.target.value); }} /></label>
+            <label>Employer<input value={postingCompany} maxLength={200} placeholder="Employer name"
+              onChange={(event) => setPostingCompany(event.target.value)} /></label>
+            <button className="companion-primary" disabled={busy}>
+              {busy ? "Saving…" : "Add to opportunities"}
+            </button>
+            {error && <p className="companion-error" role="alert">{error}</p>}
+          </form>
         </section>
       )}
     </main>
   );
 }
 
-function ApplicationDesk({ workspace, continuation, onDraftChange }: {
+function ApplicationDesk({ workspace, continuation, onDraftChange, capturing, onCaptureChange, activity,
+  browserReady, onReviewTransfer, onBackToEmployer }: {
   workspace: WorkspaceSnapshot;
   continuation: ContinuationSnapshot;
   onDraftChange: (dirty: boolean) => void;
+  capturing: boolean;
+  onCaptureChange: (capturing: boolean) => void;
+  activity: "posting" | "preparation" | "employer" | "transfer";
+  browserReady: boolean;
+  onReviewTransfer: () => void;
+  onBackToEmployer: () => void;
 }) {
   const { id, url } = workspace.job;
-  const [view, setView] = useState<"questions" | "fill">("questions");
-  const [dirty, setDirty] = useState(false);
-  useEffect(() => onDraftChange(dirty), [dirty, onDraftChange]);
-  const [capturing, setCapturing] = useState(false);
   const [captureNotice, setCaptureNotice] = useState("");
   const [captureError, setCaptureError] = useState("");
   const [materialRevision, setMaterialRevision] = useState(0);
+  const [questionProgress, setQuestionProgress] = useState<{ saved: number; open: number; manual: number } | null>(null);
   const selectedResume = workspace.resumeOptions.find((item) => item.selected);
 
-  async function capture(): Promise<void> {
-    setCapturing(true);
+  useEffect(() => {
+    let active = true;
+    void fetchQuestions(id).then((snapshot) => {
+      if (!active) return;
+      const answers = snapshot.questions.filter((row) => row.triageCategory === "answer");
+      const saved = answers.filter((row) => row.value.trim() !== "" && !row.libraryAutoPrepared).length;
+      const manual = snapshot.questions.filter((row) => row.triageCategory === "employer" || row.triageCategory === "review").length;
+      setQuestionProgress({ saved, open: answers.length - saved, manual });
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [id, activity, captureNotice, materialRevision]);
+
+  async function inspectEmployer(reviewTransfer = false): Promise<void> {
+    if (reviewTransfer && (!continuation.editingAllowed || !continuation.ownsPosting)) {
+      onReviewTransfer();
+      return;
+    }
+    onCaptureChange(true);
     setCaptureError("");
     setCaptureNotice("");
     try {
@@ -191,45 +241,65 @@ function ApplicationDesk({ workspace, continuation, onDraftChange }: {
       }
       const result = await browserAction(id, "observe");
       if (!result.ok) throw new Error(result.message || "YourMove could not inspect the application page.");
-      setCaptureNotice("Questions refreshed from the open application.");
+      if (reviewTransfer) onReviewTransfer();
+      else setCaptureNotice("Questions refreshed from the open application.");
     } catch (reason) {
+      // Transfer review can still show saved materials on an unobservable page,
+      // but surface the failed observation there instead of swallowing it.
+      // Go-side destination/revision checks still gate any Fill.
       setCaptureError(reason instanceof Error ? reason.message : "YourMove could not capture application questions.");
+      if (reviewTransfer) onReviewTransfer();
     } finally {
-      setCapturing(false);
+      onCaptureChange(false);
     }
   }
 
+  const saved = questionProgress?.saved ?? workspace.readiness.preparedCount;
+  const open = questionProgress?.open ?? workspace.readiness.needsAnswerCount;
+  const manual = questionProgress?.manual ?? workspace.readiness.manualWorkCount;
   return (
     <>
-      <div className="desk-materials">
-        <span>Résumé: {selectedResume?.name || "None selected"}</span>
-        {continuation.letter?.hasBody && <span>Cover letter saved</span>}
-        <a href={`/jobs/${id}#documents`}>Manage documents</a>
-        <a href={`/jobs/${id}?posting`}>Original posting</a>
-      </div>
-      <nav className="desk-actions" aria-label="Application preparation">
-        <button type="button" className="button" aria-pressed={view === "questions"} onClick={() => setView("questions")}>
-          Prepare answers
-        </button>
-        <button type="button" className="button" aria-pressed={view === "fill"} disabled={dirty || capturing} onClick={() => setView("fill")}>
-          Review and fill
-        </button>
-        {view === "questions" && continuation.editingAllowed && continuation.ownsPosting && (
-          <button type="button" className="button button-secondary" disabled={dirty || capturing} onClick={() => void capture()}>
-            {capturing ? "Reading application…" : "Capture questions"}
-          </button>
-        )}
-      </nav>
-      <div hidden={view !== "questions"}>
-        {captureNotice && <p className="companion-status" role="status">{captureNotice}</p>}
-        {captureError && <p className="companion-error" role="alert">{captureError}</p>}
-        <WritingSection jobId={id} destination={url} active={view === "questions"}
+      <div hidden={activity !== "preparation"}>
+        <div className="preparation-materials">
+          <div>
+            <strong>Application materials</strong>
+            <p>{selectedResume?.name || "No résumé selected"} · {continuation.letter?.hasBody ? "Cover letter saved" : "No cover letter saved"}</p>
+          </div>
+          <a className="button button-secondary" href={`/jobs/${id}?materials#documents`}>Manage documents</a>
+        </div>
+        <WritingSection jobId={id} destination={url} active={activity === "preparation"}
           readOnly={!workspace.answerEditingAllowed}
           onMaterialSaved={() => setMaterialRevision((revision) => revision + 1)}
-          onDraftChange={setDirty} embeddedDesk />
+          onDraftChange={onDraftChange} embeddedDesk />
       </div>
-      {view === "fill" && !dirty && (
-        <ContinuationSection jobId={id} materialRevision={materialRevision} active />
+      {activity === "employer" && (
+        <section className="execution-summary" aria-label="Employer application">
+          <h2>Application readiness</h2>
+          <dl>
+            <div><dt>Answers</dt><dd>{saved || open ? `${saved} saved · ${open} to answer` : "No questions saved yet"}</dd></div>
+            <div><dt>Résumé</dt><dd>{selectedResume?.name || "None selected"}</dd></div>
+            <div><dt>Cover letter</dt><dd>{continuation.letter?.hasBody ? "Saved" : "None saved"}</dd></div>
+            {manual > 0 && <div><dt>Employer site</dt><dd>{manual} {manual === 1 ? "item" : "items"} to check or complete manually</dd></div>}
+          </dl>
+          {continuation.editingAllowed && continuation.ownsPosting ? (
+            <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void inspectEmployer()}>
+              {capturing ? "Reading application…" : "Capture questions"}
+            </button>
+          ) : <p className="small-muted">Automatic Capture and Fill are unavailable for this posting. You can add questions and prepare answers in YourMove.</p>}
+          {captureNotice && <p className="companion-status" role="status">{captureNotice}</p>}
+          {captureError && <p className="companion-error" role="alert">{captureError}</p>}
+          <div className="execution-actions">
+            <button type="button" className="button button-primary" disabled={capturing || !browserReady} onClick={() => void inspectEmployer(true)}>Review and fill</button>
+            <a className="desk-link" href={`/jobs/${id}?posting`}>Original posting</a>
+          </div>
+        </section>
+      )}
+      {activity === "transfer" && browserReady && (
+        <>
+          <button type="button" className="execution-back" onClick={onBackToEmployer}>← Application readiness</button>
+          {captureError && <p className="companion-error" role="alert">Could not inspect the application page: {captureError}</p>}
+          <ContinuationSection jobId={id} materialRevision={materialRevision} active />
+        </>
       )}
     </>
   );

@@ -134,46 +134,121 @@
   .browser-companion *, .browser-companion *::before, .browser-companion *::after { scroll-behavior: auto !important; }
 }
 
-.application-desk .companion-opportunity { padding-bottom: 10px; }
-.application-desk .desk-materials {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  margin-bottom: 12px;
-  color: var(--color-muted);
-  overflow-wrap: anywhere;
+/* The workbench reflows inside its own WebContents at every split width. */
+.browser-companion {
+  padding: 18px clamp(14px, 3vw, 32px) 28px;
+  border-inline-end: 1px solid var(--color-border-strong);
+  font: 14px/1.5 system-ui, sans-serif;
 }
+.browser-companion h1 {
+  font: 680 clamp(21px, 3.6vw, 30px)/1.15 system-ui, sans-serif;
+  letter-spacing: -.025em;
+}
+.application-desk .companion-opportunity { padding: 0 0 12px; }
+.application-desk .companion-section-label { margin: 4px 0 0; font-size: 13px; }
 .application-desk .desk-actions {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
-  padding-bottom: 10px;
-  margin-bottom: 10px;
+  gap: 5px 15px;
   border-bottom: 1px solid var(--color-border);
 }
+.application-desk .desk-actions button {
+  padding: 7px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted);
+  background: transparent;
+  font: inherit;
+  font-weight: 620;
+}
 .application-desk .desk-actions [aria-pressed="true"] {
-  color: var(--color-on-action);
-  background: var(--color-action);
+  border-color: var(--color-primary);
+  color: var(--color-primary);
 }
-.application-desk #writing { padding: 10px 12px; }
+.application-desk .desk-materials {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+}
+.desk-materials summary, .desk-references summary { cursor: pointer; font-weight: 630; }
+.desk-materials p { margin: 4px 0; }
+.desk-link { display: inline-block; padding: 6px 0; }
+.application-desk #writing {
+  border: 0;
+  margin: 0;
+  padding: 14px 0 0;
+  box-shadow: none;
+  background: transparent;
+}
+.application-desk #writing .section-heading {
+  align-items: start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.application-desk #writing .section-heading h2,
+.application-desk #writing .writing-editor h3 {
+  font-family: system-ui, sans-serif;
+  font-weight: 650;
+}
+.application-desk #writing .section-heading h2 { font-size: 16px; }
+.application-desk #writing .section-subtitle { font-size: 13px; }
 .application-desk #writing .question-navigator {
-  flex-direction: row;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: end;
+  gap: 6px;
 }
-.application-desk #writing .question-selector { flex-basis: 160px; }
-.application-desk #writing .writing-desk { grid-template-columns: minmax(0, 1fr); }
-@media (min-width: 680px) {
-  .application-desk #writing .writing-desk {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    gap: 10px;
-  }
+.application-desk #writing .question-dirty-note { grid-column: 1 / -1; }
+.application-desk #writing .question-selector { width: 100%; min-width: 0; }
+.application-desk #writing .question-select-trigger { width: 100%; min-width: 0; }
+.application-desk #writing .writing-desk { display: block; }
+.application-desk #writing .writing-editor {
+  border: 0;
+  padding: 6px 0 0;
+  overflow-wrap: anywhere;
 }
+.application-desk #writing .writing-editor h3 { font-size: clamp(18px, 3vw, 24px); }
+.application-desk #writing .writing-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 184px;
+  padding: 12px 14px;
+  background: var(--color-surface-elevated);
+  font: 15px/1.6 system-ui, sans-serif;
+  resize: vertical;
+}
+.application-desk #writing .fielddesk-answer-actions { flex-wrap: wrap; gap: 8px; }
+.application-desk #writing .fielddesk-answer-actions .button { white-space: normal; }
+.desk-references-inline > summary { display: none; }
+.application-desk .desk-references {
+  margin: 15px 0 10px;
+  border-block: 1px solid var(--color-border);
+}
+.application-desk .desk-references > summary { padding: 11px 0; color: var(--color-primary); }
+.application-desk .desk-references .previous-column { padding-bottom: 12px; }
+.posting-retain {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+.posting-retain h2 { margin: 0; font-size: 16px; }
+.posting-retain label { display: grid; gap: 4px; font-weight: 600; }
+.posting-retain input { width: 100%; }
+.posting-retain button { justify-self: start; }
 
 .posting-review { margin-top: 12px; overflow-wrap: anywhere; }
 .posting-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .posting-review h2 { margin: 0 0 6px; font-size: 16px; }
 .posting-review > h2 { margin-top: 14px; }
-.posting-review-section { border-top: 1px solid var(--color-border); padding: 12px 0; }
+.posting-review-section { border-top: 1px solid var(--color-border); padding: 14px 0; }
 .posting-review-section:first-of-type { margin-top: 12px; }
 .posting-review ul { list-style: none; margin: 6px 0; padding: 0; }
 .posting-review li { padding: 7px 0; }
@@ -182,3 +257,66 @@
 .posting-review blockquote { margin: 4px 0; padding-inline-start: 8px; border-inline-start: 2px solid var(--color-border); }
 .posting-review p { margin: 4px 0; }
 .posting-review p a + a { margin-inline-start: 8px; }
+
+.application-desk #writing .fielddesk-evidence-browser label { display: block; margin-bottom: 4px; }
+.application-desk #writing .fielddesk-evidence-browser input { width: 100%; max-width: 420px; }
+.application-desk #writing .fielddesk-evidence-record strong { display: block; }
+.application-desk #writing .fielddesk-context-heading h4,
+.application-desk #writing .previous-column h4 { font: 650 16px/1.35 system-ui, sans-serif; }
+.posting-review-section > h2 { letter-spacing: -.015em; }
+.posting-review blockquote { padding-inline-start: 12px; max-width: 67ch; }
+
+/* Preparation uses the window. The compact companion is reserved for the
+   employer page and transfer review. */
+.browser-companion.dedicated-preparation {
+  max-width: 1150px;
+  margin-inline: auto;
+  border: 0;
+  padding-inline: clamp(22px, 6vw, 68px);
+}
+.dedicated-preparation .companion-opportunity { padding-top: 6px; }
+.preparation-materials {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.preparation-materials p { margin: 2px 0 0; color: var(--color-muted); }
+.dedicated-preparation #writing .writing-desk { max-width: 760px; }
+.dedicated-preparation #writing .question-navigator { max-width: 760px; }
+.dedicated-preparation #writing .writing-editor textarea { min-height: 230px; }
+.employer-companion { padding-inline: clamp(12px, 4vw, 20px); }
+.employer-companion .desk-actions { gap: 4px 11px; }
+.employer-companion .desk-actions button { font-size: 13px; }
+.execution-summary { padding: 14px 0; }
+.execution-summary h2 { font: 650 16px/1.35 system-ui, sans-serif; margin-bottom: 8px; }
+.execution-summary dl { margin: 0 0 12px; }
+.execution-summary dl > div { padding: 6px 0; border-bottom: 1px solid var(--color-border); }
+.execution-summary dt { font-size: 12px; color: var(--color-muted); }
+.execution-summary dd { margin: 0; overflow-wrap: anywhere; }
+.execution-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
+.execution-back { background: none; border: 0; color: var(--color-primary); padding: 8px 0; }
+.employer-companion #employer { padding: 12px 0; border: 0; background: transparent; box-shadow: none; overflow-wrap: anywhere; }
+
+/* A reference may share the dedicated window only when the editor keeps a
+   practical reading measure. At smaller effective widths it follows below. */
+@media (min-width: 1080px) {
+  .dedicated-preparation #writing .writing-desk:has(> .desk-references[open]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+    gap: 24px;
+    max-width: none;
+    align-items: start;
+  }
+  .dedicated-preparation #writing .desk-references[open] { margin-top: 7px; }
+}
+
+/* The selected question prompt stays visible in the trigger (base
+   .question-select-value in workspace.css gives it flex ellipsis). */
+.application-desk #writing .section-heading #writing-title { font: 650 16px/1.3 system-ui, sans-serif; }
+@media (max-width: 950px) {
+  .dedicated-preparation #writing .writing-editor textarea { min-height: 176px; }
+}

@@ -11,7 +11,9 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const targetQuestion = "Explain how you coordinated incident response and service recovery.";
   const trusted = appView.webContents;
   const employer = employerView.webContents;
-  const evaluate = (script) => trusted.executeJavaScript(script, true);
+  const evaluate = (script) => trusted.executeJavaScript(script, true).catch((error) => {
+    throw new Error(`Synthetic renderer step failed: ${script}`, { cause: error });
+  });
   const waitFor = async (check, label) => {
     for (let attempt = 0; attempt < 120; attempt++) {
       if (await check()) return;
@@ -42,7 +44,6 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   };
   const open = async (job) => {
     await evaluate(`location.href = '/jobs/${job.id}'`);
-    await waitFor(() => employer.getURL() === job.url && !employer.isLoadingMainFrame(), job.url);
     await waitFor(() => {
       const url = new URL(trusted.getURL());
       return url.pathname === "/workspace-companion" && url.searchParams.get("job") === String(job.id);
@@ -61,7 +62,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await open(target);
     await click("Review posting");
     await text("Previous writing (1)");
-    await click("Application preparation");
+    await click("Preparation");
     await waitFor(() => evaluate(`document.querySelector('#writing-answer')?.value === ${JSON.stringify(adapted)}`), "adapted answer in editor");
     const saved = (await getLibrary())[0];
     const retained = await request(`/answer-library/${saved.id}/content`);
@@ -69,7 +70,9 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     assert.equal(retained.source_job_title, "Synthetic service operations");
     assert.equal(retained.evidence[0].title, "Incident response evidence");
     assert.equal(retained.evidence[0].status, "reviewed");
-    await click("Preview full text");
+    await waitFor(() => evaluate("Boolean(document.querySelector('.desk-references summary'))"), "writing references");
+    await evaluate("document.querySelector('.desk-references summary').click()");
+  await click("Preview full text");
     await text(reusable);
     console.log("PASS: after Electron restart, related reusable writing, edited text, origin, evidence link, and independently saved answers were intact.");
     return;
@@ -78,8 +81,10 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const source = { ...(await request("/api/opportunities", { url: sourceURL, title: "Synthetic service operations" })), url: sourceURL };
   const target = { ...(await request("/api/opportunities", { url: targetURL, title: "Platform Reliability Engineer" })), url: targetURL };
   await open(source);
+  await click("Employer application");
   await click("Capture questions");
   await text("Questions refreshed from the open application.");
+  await click("Preparation");
   await waitFor(() => evaluate("Boolean(document.querySelector('.question-select-trigger'))"), "question picker");
 
   await evaluate("document.querySelector('.question-select-trigger').click()");
@@ -139,10 +144,13 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await open(target);
   await click("Review posting");
   await text("Previous writing (1)");
-  await click("Application preparation");
+  await click("Preparation");
+  await waitFor(() => evaluate("Boolean(document.querySelector('.dedicated-preparation #writing'))"), "target preparation");
   await click("Add question manually");
   await type("#manual-question-text", targetQuestion);
   await click("Add question");
+  await waitFor(() => evaluate("Boolean(document.querySelector('.desk-references summary'))"), "writing references");
+  await evaluate("document.querySelector('.desk-references summary').click()");
   await click("Preview full text");
   await text(reusable);
   await click("Use as starting draft");

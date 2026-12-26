@@ -2,7 +2,8 @@ declare global {
   interface Window {
     yourmoveDesktop?: {
       readPosting(selection: boolean): Promise<{ title: string; description: string } | null>;
-      setPostingReview(visible: boolean): void;
+      setWorkspaceView(mode: "preparation" | "employer" | "posting"): Promise<boolean>;
+      onShowEmployer(callback: () => void): () => void;
       recentApplications(): Promise<{ id: number; posting: string }[]>;
       setDraftDirty(dirty: boolean): void;
     };

@@ -1,3 +1,4 @@
+const captureWindow = require("./window-capture.cjs");
 const assert = require("node:assert/strict");
 const { setTimeout: delay } = require("node:timers/promises");
 
@@ -89,17 +90,29 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await evaluate(`document.querySelector('#posting-evidence-${reviewedIncident} details').open = true`);
   await text("Coordinated incident response and service recovery.");
   assert.equal(await evaluate(`document.querySelector('#posting-evidence-${reviewedIncident} a').getAttribute('href')`), `/career-evidence/${reviewedIncident}`);
+  await captureWindow("07-populated-posting-review");
+  const editor = trusted.debugger;
+  editor.attach("1.3");
+  // Find the employer field by its visible label, not DOM position. The typed
+  // sentinel is distinct from any posting metadata (the fixture page carries
+  // no company and its host/title differ), so asserting it below fails if the
+  // Go manual-company path in single_intake.go is dropped.
+  const manualEmployer = "Manually Typed Employer XYZ-4821";
+  await evaluate(`[...document.querySelectorAll('.posting-retain label')]
+    .find((label) => label.textContent.trimStart().startsWith('Employer'))?.querySelector('input')?.focus()`);
+  await editor.sendCommand("Input.insertText", { text: manualEmployer });
   await button("Add to opportunities");
-  await text("Application preparation");
+  await text("Preparation");
   const { jobs } = await request("/api/opportunities");
   const kept = jobs.find((job) => job.url === platform);
   assert.equal(kept.displayTitle, "Platform Reliability Engineer");
+  assert.equal(kept.company, manualEmployer);
   assert.equal(kept.attention, "saved");
   assert.equal(kept.selectedResumeId, 0);
   await button("Review posting");
   await text("Incident response rotation");
   assert.ok(employerView.getBounds().width > appView.getBounds().width);
-  await button("Application preparation");
+  await button("Preparation");
   await text("Manage documents");
 
   // Open a retained posting with no usable publisher metadata. Selection
@@ -112,8 +125,8 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const savedLink = `document.querySelector('.job-title[href="/jobs/${second.id}"]')`;
   await waitFor(() => evaluate(`Boolean(${savedLink})`), "saved warehouse opportunity");
   await evaluate(`${savedLink}.click()`);
-  await waitFor(() => employer.getURL() === logistics && !employer.isLoadingMainFrame(), "warehouse employer page");
   await button("Review posting");
+  await waitFor(() => employer.getURL() === logistics && !employer.isLoadingMainFrame(), "warehouse employer page");
   await text("No posting description available");
   await employer.executeJavaScript(`const range = document.createRange();
     range.selectNodeContents(document.querySelector('main'));
@@ -126,10 +139,24 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await text("No résumé suggestion from your routing rules.");
   await text("2 excerpts to investigate");
   assert.equal(await evaluate("document.body.innerText.includes('Incident response rotation')"), false);
-  await button("Application preparation");
+  await button("Preparation");
   await text("Manage documents");
   const { browser, submissionCount } = await request(`/api/jobs/${second.id}/continuation`);
   assert.equal(browser.active, false);
   assert.equal(submissionCount, 0);
+  if (process.env.YOURMOVE_SCREENSHOT_DIR) {
+    // Seed a confirmed local history item, with no employer submission.
+    const historyPath = `/api/jobs/${historical.id}`;
+    const { token } = await request(historyPath + "/submission-review", {});
+    await request(historyPath + "/submit", { confirm: "yes", notes: "Synthetic history only", submission_token: token });
+    const { submissions } = await request(historyPath + "/submissions");
+    const future = new Date(Date.now() + 2 * 86400000).toISOString().slice(0, 16);
+    await request(historyPath + "/interviews", { submissionId: submissions[0].id, title: "Synthetic technical interview", startsAt: future });
+    await request(historyPath + "/next-actions", { submissionId: submissions[0].id, title: "Prepare incident response examples", dueDate: future.slice(0, 10) });
+    await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
+    await text("Synthetic technical interview");
+    await text("Prepare incident response examples");
+    await captureWindow("10-fielddesk-follow-through");
+  }
   console.log("PASS: two Electron posting reviews. Platform: reviewed incident evidence, previous writing, routed résumé, clearance open, retained from the browser. Warehouse: missing metadata, selected-text recovery, reviewed audit evidence, forklift and weekend requirements open, no writing or résumé suggestion. Preparation accessible for both; no capture, Fill, or submission triggered by review.");
 };

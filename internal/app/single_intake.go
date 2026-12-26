@@ -9,8 +9,9 @@ import (
 )
 
 var (
-	errPostingInput  = errors.New("invalid posting input")
-	errPostingLookup = errors.New("check saved postings")
+	errPostingInput   = errors.New("invalid posting input")
+	errPostingLookup  = errors.New("check saved postings")
+	errPostingCompany = errors.New("invalid employer name")
 )
 
 // savePostingURL owns single-URL intake for both HTML and JSON transports.
@@ -23,11 +24,19 @@ func (a *App) savePostingURL(ctx context.Context, rawURL, rawTitle string) (id i
 	return a.savePostingURLWithFocus(ctx, rawURL, rawTitle, false)
 }
 
-func (a *App) savePostingURLWithFocus(ctx context.Context, rawURL, rawTitle string, focus bool) (id int64, duplicate bool, err error) {
+func (a *App) savePostingURLWithFocus(ctx context.Context, rawURL, rawTitle string, focus bool) (int64, bool, error) {
+	return a.savePostingWithIdentity(ctx, rawURL, rawTitle, "", focus)
+}
+
+func (a *App) savePostingWithIdentity(ctx context.Context, rawURL, rawTitle, rawCompany string, focus bool) (id int64, duplicate bool, err error) {
 	jobURL, host, err := normalizePostingURL(rawURL)
 	title := strings.TrimSpace(rawTitle)
+	company := strings.TrimSpace(rawCompany)
 	if err != nil || len(title) > 200 {
 		return 0, false, errPostingInput
+	}
+	if len([]rune(company)) > 200 || strings.ContainsRune(company, 0) {
+		return 0, false, errPostingCompany
 	}
 	index, err := loadURLIndex(a.db)
 	if err != nil {
@@ -45,6 +54,10 @@ func (a *App) savePostingURLWithFocus(ctx context.Context, rawURL, rawTitle stri
 	if title == "" {
 		title = metadata.Title
 	}
+	manualCompany := company != ""
+	if company == "" {
+		company = metadata.Company
+	}
 	salaryOrigin := metadata.SalaryOrigin
 	if metadata.SalaryText != "" && salaryOrigin == "" {
 		salaryOrigin = "employer"
@@ -54,9 +67,9 @@ func (a *App) savePostingURLWithFocus(ctx context.Context, rawURL, rawTitle stri
 		parkedAt = ""
 	}
 	job := Job{
-		URL: jobURL, Host: host, Title: title, Company: metadata.Company,
+		URL: jobURL, Host: host, Title: title, Company: company,
 		Description: metadata.Description, SalaryText: metadata.SalaryText,
-		SalaryOrigin: salaryOrigin, TitleManual: manualTitle,
+		SalaryOrigin: salaryOrigin, TitleManual: manualTitle, CompanyManual: manualCompany,
 		SourceStatus: status, SourceNote: note,
 		SourceCheckedAt: time.Now().UTC().Format(time.RFC3339),
 		ParkedAt:        parkedAt,

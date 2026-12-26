@@ -10,7 +10,7 @@ app.setName("YourMove Electron");
 const toolbarHeight = 54;
 const toolbarNoticeHeight = 32;
 const draftNotice = "Save or discard your draft before leaving.";
-const sidebarWidth = 404;
+const sidebarWidth = 420;
 const compactContextCSS = `
   .fielddesk-sidebar { display: none !important; }
   .app-shell { display: block !important; min-width: 0 !important; }
@@ -47,7 +47,8 @@ let activeOpportunity = null;
 let browserVisible = false;
 let serverStopping = false;
 let draftDirty = false;
-let postingReviewVisible = false;
+
+let appearance = "";
 let employerRequest;
 let toolbarNotice = "";
 const visitsFile = path.join(sessionDir, "application-destinations.json");
@@ -118,7 +119,8 @@ function sendToolbarState(extra = {}) {
     canGoBack: Boolean(employerView?.webContents.navigationHistory.canGoBack()),
     canGoForward: Boolean(employerView?.webContents.navigationHistory.canGoForward()),
     browserVisible,
-    opportunity: activeOpportunity,
+    opportunityOpen: Boolean(activeOpportunity),
+    appearance,
     error: toolbarNotice,
     ...extra,
   };
@@ -128,9 +130,7 @@ function sendToolbarState(extra = {}) {
 function layout() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const { width, height } = mainWindow.getContentBounds();
-  const deskWidth = activeOpportunity && !postingReviewVisible
-    ? Math.min(810, Math.round(width * 0.54))
-    : Math.min(sidebarWidth, Math.max(320, width - 500));
+  const deskWidth = Math.min(sidebarWidth, Math.max(320, Math.round(width * .32)));
   const top = toolbarHeight + (toolbarNotice ? toolbarNoticeHeight : 0);
   toolbarView.setBounds({ x: 0, y: 0, width, height: top });
   appView.setBounds({
@@ -275,7 +275,11 @@ async function openOpportunityFromAppURL(rawURL) {
     await stopped;
     return;
   }
-  if (activeOpportunity?.id === Number(match[1]) && !url.searchParams.has("posting")) return;
+  if (activeOpportunity?.id === Number(match[1]) && !url.searchParams.has("posting")) {
+    setBrowserVisible(false);
+    if (url.searchParams.has("preparation")) openCompanion();
+    return;
+  }
   const request = ++opportunityRequest;
   const stopped = releaseOpportunity();
   setBrowserVisible(false);
@@ -298,22 +302,14 @@ async function openOpportunityFromAppURL(rawURL) {
       resumeURL = returnDestination(next, continuation?.savedBrowser?.url);
     }
   }
+  next.destination = resumeURL || next.url;
   activeOpportunity = next;
-  setBrowserVisible(true);
-  const destination = resumeURL || next.url;
-  sendToolbarState({ url: destination, error: "" });
-  try {
-    await employerView.webContents.loadURL(destination);
-    if (request !== opportunityRequest) return;
-    employerView.webContents.navigationHistory.clear();
-  } catch {
-    if (request !== opportunityRequest) return;
-    sendToolbarState({ error: "Could not open this page. Try the original posting from the preparation desk." });
-  }
-  if (request === opportunityRequest && !url.hash) openCompanion();
+  recordApplicationVisit(next, next.destination);
+  sendToolbarState({ error: "" });
+  if (!url.hash || url.searchParams.has("preparation")) openCompanion(url.searchParams.has("posting") ? "posting" : "preparation");
 }
 
-function openCompanion() {
+function openCompanion(initialView = "preparation") {
   const current = activeOpportunity?.url || safeWebURL(employerView.webContents.getURL());
   if (!current) return;
   const params = new URLSearchParams({ current });
@@ -322,9 +318,36 @@ function openCompanion() {
     if (visibleDesk.pathname === "/workspace-companion" &&
         visibleDesk.searchParams.get("job") === String(activeOpportunity.id)) return;
     params.set("job", String(activeOpportunity.id));
+    if (initialView !== "preparation") params.set("view", initialView);
   }
   if (keepDraft()) return;
   void appView.webContents.loadURL(`${backendURL}/workspace-companion?${params}`).catch(() => {});
+}
+
+async function showAssociatedEmployer(opportunity) {
+  setBrowserVisible(true);
+  if (opportunity.opening) await opportunity.opening;
+  if (activeOpportunity !== opportunity) return false;
+  if (opportunity.opened) return true;
+
+  const view = employerView.webContents;
+  opportunity.opening = (async () => {
+    try {
+      await view.loadURL(opportunity.destination);
+      if (activeOpportunity !== opportunity) return false;
+      if (!opportunity.opened) view.navigationHistory.clear();
+      opportunity.opened = true;
+      return true;
+    } catch {
+      if (activeOpportunity === opportunity) {
+        sendToolbarState({ error: "Could not open the employer page. Try the original posting." });
+      }
+      return false;
+    }
+  })();
+  const opened = await opportunity.opening;
+  opportunity.opening = null;
+  return opened;
 }
 
 function publishEmployerLocation(url) {
@@ -337,6 +360,15 @@ function navigateEmployer(rawURL) {
   if (!target) {
     sendToolbarState({ error: "Enter a valid HTTP or HTTPS address." });
     return;
+  }
+  if (activeOpportunity) {
+    if (!browserVisible && keepDraft()) return;
+    activeOpportunity.opened = true;
+    if (new URL(appView.webContents.getURL()).pathname === "/workspace-companion") {
+      appView.webContents.send("fielddesk:show-employer");
+    } else {
+      openCompanion("employer");
+    }
   }
   setBrowserVisible(true);
   sendToolbarState({ error: "" });
@@ -432,7 +464,6 @@ function createWindow() {
 
   appView.webContents.on("did-navigate", (_event, url) => {
     draftDirty = false;
-    postingReviewVisible = false;
     layout();
     void openOpportunityFromAppURL(url);
   });
@@ -495,7 +526,7 @@ ipcMain.on("toolbar:command", (event, command, value) => {
         void appView.webContents.loadURL(`${backendURL}/jobs`).catch(() => {});
       }
       break;
-    case "companion": if (browserVisible) openCompanion(); break;
+    case "companion": if (browserVisible || activeOpportunity) openCompanion(); break;
     default: break;
   }
 });
@@ -509,10 +540,21 @@ function isCompanionSender(event) {
   return isFielddeskSender(event) && new URL(event.senderFrame.url).pathname === "/workspace-companion";
 }
 
-ipcMain.on("fielddesk:posting-review", (event, visible) => {
-  if (!isCompanionSender(event)) return;
-  postingReviewVisible = visible === true;
-  layout();
+ipcMain.on("fielddesk:appearance", (event, value) => {
+  if (!isFielddeskSender(event)) return;
+  appearance = value === "dark" || value === "light" ? value : "";
+  sendToolbarState();
+});
+ipcMain.handle("fielddesk:workspace-view", async (event, mode) => {
+  if (!isCompanionSender(event) || !activeOpportunity) return false;
+  const url = new URL(event.senderFrame.url);
+  if (url.searchParams.get("job") !== String(activeOpportunity.id)) return false;
+  if (mode === "preparation") {
+    setBrowserVisible(false);
+    return true;
+  }
+  if (mode !== "employer" && mode !== "posting") return false;
+  return showAssociatedEmployer(activeOpportunity);
 });
 
 // This isolated-world reader has no access to preload APIs. Read structured

@@ -123,6 +123,7 @@ func (a *App) opportunitiesAPI(w http.ResponseWriter, r *http.Request) {
 		var payload struct {
 			URL       string `json:"url"`
 			Title     string `json:"title"`
+			Company   string `json:"company"`
 			Focus     bool   `json:"focus"`
 			Attention string `json:"attention"`
 		}
@@ -130,12 +131,14 @@ func (a *App) opportunitiesAPI(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		focus := payload.Focus || payload.Attention == "focus"
-		id, duplicate, err := a.savePostingURLWithFocus(r.Context(), payload.URL, payload.Title, focus)
+		id, duplicate, err := a.savePostingWithIdentity(r.Context(), payload.URL, payload.Title, payload.Company, focus)
 		if err != nil {
 			status, message := http.StatusInternalServerError, "Unable to save job"
 			switch {
 			case errors.Is(err, errPostingInput):
 				status, message = http.StatusBadRequest, "Invalid job URL or title"
+			case errors.Is(err, errPostingCompany):
+				status, message = http.StatusBadRequest, "Invalid employer name"
 			case errors.Is(err, errPostingLookup):
 				message = "Unable to check saved jobs"
 			}

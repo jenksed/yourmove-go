@@ -1,8 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f7f4"><title>Previous writing · YourMove</title><link rel="stylesheet" href="/static/styles.css"><script defer src="/static/ui.js"></script></head><body>
 {{template "shell-open" "answer-library"}}
-<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/jobs">Opportunities</a><span aria-hidden="true">/</span><span>Previous writing</span></nav>
-<div class="page-heading"><div><p class="eyebrow">CAREER MEMORY</p><h1>Previous writing</h1><p class="page-description">Examples you chose to keep. Select an entry to review the full reusable answer; editing this copy never changes application history or transfers anything to an employer.</p></div></div>
+<div class="page-heading"><div><h1>Previous writing</h1><p class="page-description">Writing you kept for future applications. Edit a reusable copy here or adapt it while preparing an answer. Editing a reusable copy never changes application history.</p></div></div>
 {{if .Notice}}<p class="local-save-confirmation" role="status">{{.Notice}}</p>{{end}}
 <form method="GET" action="/answer-library" class="answer-library-search" role="search" data-library-search>
   <div class="field"><label for="answer-library-query">Search saved questions and writing</label><input id="answer-library-query" name="q" type="search" maxlength="1000" value="{{.SearchQuery}}" placeholder="Try Linux incident, customer escalation, or performance"></div>
@@ -116,7 +115,7 @@
 {{if .SearchPerformed}}
 <section class="inline-empty answer-library-empty"><h2>No matching examples</h2><p>No saved writing surfaced for this search. Try a more specific phrase from the original question, an alternative phrasing, or answer wording.</p><a class="button button-secondary" data-library-link href="/answer-library">Browse all saved examples</a></section>
 {{else}}
-<section class="inline-empty answer-library-empty"><h2>No saved examples yet</h2><p>After saving an eligible narrative answer in Prepare, choose <strong>Save to Answer Library</strong> to keep a separate copy for future writing.</p><a class="button button-secondary" href="/jobs">Open opportunities</a></section>
+<section class="inline-empty answer-library-empty"><h2>No saved examples yet</h2><p>After saving an eligible narrative answer in Prepare, choose <strong>Keep for future applications</strong> to keep a separate copy for future writing.</p><a class="button button-secondary" href="/jobs">Open opportunities</a></section>
 {{end}}
 {{end}}
 {{template "shell-close" .}}</body></html>

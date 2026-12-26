@@ -47,25 +47,25 @@
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
 }
 :root[data-theme="dark"] {
-  --color-bg: #191c22;
-  --color-surface: #22262e;
-  --color-surface-muted: #2c313b;
-  --color-surface-elevated: #292e38;
-  --color-hover: #343b47;
-  --color-selected: #2b3a58;
-  --color-navigation: #1d2027;
-  --color-navigation-selected: #303743;
-  --color-text: #edf0f5;
-  --color-muted: #b0b8c5;
-  --color-metadata: #b0b8c5;
-  --color-border: #3b4350;
-  --color-border-strong: #7a869a;
-  --color-primary: #aac5ff;
-  --color-primary-hover: #cedeff;
-  --color-primary-soft: #2b3a58;
-  --color-action: #aac5ff;
-  --color-action-hover: #cedeff;
-  --color-on-action: #18243c;
+  --color-bg: #1a201d;
+  --color-surface: #222a25;
+  --color-surface-muted: #2b352e;
+  --color-surface-elevated: #29332d;
+  --color-hover: #36463b;
+  --color-selected: #2c4637;
+  --color-navigation: #181f1b;
+  --color-navigation-selected: #293a30;
+  --color-text: #edf1eb;
+  --color-muted: #b9c5bb;
+  --color-metadata: #b9c5bb;
+  --color-border: #3d4d43;
+  --color-border-strong: #758d7c;
+  --color-primary: #aed7bd;
+  --color-primary-hover: #c5e4cf;
+  --color-primary-soft: #2c4637;
+  --color-action: #aed7bd;
+  --color-action-hover: #c5e4cf;
+  --color-on-action: #192a20;
   --color-success: #a3d7b9;
   --color-success-soft: #273d33;
   --color-attention: #e8c48b;
@@ -76,32 +76,32 @@
   --color-danger-soft: #482e32;
   --color-destructive: #ffb7b0;
   --color-destructive-hover: #ffd3ce;
-  --color-focus: #aac5ff;
+  --color-focus: #aed7bd;
   --color-dirty: #e8c48b;
-  --color-unknown: #b0b8c5;
-  --color-disabled: #b0b8c5;
+  --color-unknown: #b9c5bb;
+  --color-disabled: #b9c5bb;
   color-scheme: dark;
 }
 @media(prefers-color-scheme:dark){:root:not([data-theme]) {
-  --color-bg: #191c22;
-  --color-surface: #22262e;
-  --color-surface-muted: #2c313b;
-  --color-surface-elevated: #292e38;
-  --color-hover: #343b47;
-  --color-selected: #2b3a58;
-  --color-navigation: #1d2027;
-  --color-navigation-selected: #303743;
-  --color-text: #edf0f5;
-  --color-muted: #b0b8c5;
-  --color-metadata: #b0b8c5;
-  --color-border: #3b4350;
-  --color-border-strong: #7a869a;
-  --color-primary: #aac5ff;
-  --color-primary-hover: #cedeff;
-  --color-primary-soft: #2b3a58;
-  --color-action: #aac5ff;
-  --color-action-hover: #cedeff;
-  --color-on-action: #18243c;
+  --color-bg: #1a201d;
+  --color-surface: #222a25;
+  --color-surface-muted: #2b352e;
+  --color-surface-elevated: #29332d;
+  --color-hover: #36463b;
+  --color-selected: #2c4637;
+  --color-navigation: #181f1b;
+  --color-navigation-selected: #293a30;
+  --color-text: #edf1eb;
+  --color-muted: #b9c5bb;
+  --color-metadata: #b9c5bb;
+  --color-border: #3d4d43;
+  --color-border-strong: #758d7c;
+  --color-primary: #aed7bd;
+  --color-primary-hover: #c5e4cf;
+  --color-primary-soft: #2c4637;
+  --color-action: #aed7bd;
+  --color-action-hover: #c5e4cf;
+  --color-on-action: #192a20;
   --color-success: #a3d7b9;
   --color-success-soft: #273d33;
   --color-attention: #e8c48b;
@@ -112,10 +112,10 @@
   --color-danger-soft: #482e32;
   --color-destructive: #ffb7b0;
   --color-destructive-hover: #ffd3ce;
-  --color-focus: #aac5ff;
+  --color-focus: #aed7bd;
   --color-dirty: #e8c48b;
-  --color-unknown: #b0b8c5;
-  --color-disabled: #b0b8c5;
+  --color-unknown: #b9c5bb;
+  --color-disabled: #b9c5bb;
   color-scheme: dark;
 }}
 *,*::before,*::after{box-sizing:border-box}
@@ -1415,3 +1415,17 @@ h1,.job-hero h1 {font-size:28px;line-height:1.2;margin-bottom:8px}
   .fielddesk-page-answer-library .answer-library-search { grid-template-columns:1fr; }
   .fielddesk-page-answer-library .answer-library-edit { grid-template-columns:1fr; }
 }
+
+
+/* Keep the collection-and-detail layout; make editing and source actions legible. */
+.fielddesk-page-answer-library .library-edit-disclosure > summary,
+.fielddesk-page-answer-library .library-provenance > summary,
+.fielddesk-page-answer-library .library-alternatives > summary {
+  color: var(--color-primary);
+  padding: 7px 0;
+  font-weight: 650;
+}
+.fielddesk-page-answer-library .library-detail-answer { font: 15px/1.6 system-ui, sans-serif; }
+.fielddesk-page-answer-library .library-master a[aria-current="true"] { box-shadow: inset 2px 0 var(--color-primary); }
+.fielddesk-page-answer-library .page-heading h1,
+.fielddesk-page-career-evidence .page-heading h1 { font: 700 30px/1.15 system-ui, sans-serif; letter-spacing: -.03em; }

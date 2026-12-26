@@ -624,6 +624,9 @@ export function WorkspacePage(): React.JSX.Element {
                 )}
               </section>
               {detailsDirty && activity !== "job" && <p className="workspace-unsaved" role="status">Job edits are not saved. <button type="button" onClick={() => handleActivitySelect("job")}>Return to job details</button> to save them.</p>}
+              {new URLSearchParams(window.location.search).has("materials") && (
+                <a className="button button-secondary" href={`/jobs/${snapshot.job.id}?preparation`}>Return to preparation</a>
+              )}
               <nav className="workspace-tabs" aria-label="Application activities">
                 {(["job", "documents", "questions", "apply", "applied"] as const).map((tab) => (
                   <button

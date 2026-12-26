@@ -130,10 +130,10 @@ export function OpportunityReview({ jobId, workspace, onReadTitle }: {
         <>
           {review.title && !jobId && <h2>{review.title}</h2>}
           <div className="posting-review-section">
-            <h2>Posting details</h2>
+            <h2>From the posting</h2>
             <p className="small-muted">{sourceLabels[review.source]}</p>
             {!review.source ? (
-              <p>Open the original posting or select text from the page to review it here.</p>
+              <p>Highlight responsibilities or requirements in the employer page, then choose Review selected text.</p>
             ) : (
               <>
                 {review.details?.length ? <details open>
@@ -144,13 +144,13 @@ export function OpportunityReview({ jobId, workspace, onReadTitle }: {
                   <summary>Requirements and preferences</summary>
                   <ul>{requirements.map(renderExcerpt)}</ul>
                 </details>}
-                <p className="small-muted">Excerpts are limited to the text YourMove could read. Check the full employer posting.</p>
+                <p className="small-muted">These are excerpts. Check the full posting for context.</p>
               </>
             )}
           </div>
-          <div className="posting-review-section">
-            <h2>Your career material</h2>
-            <p className="small-muted">Related items share wording with the posting. Check each source for context.</p>
+          {(review.source || evidence.length > 0 || review.writing?.length || selectedResume || review.resume.resumeId > 0) ? <div className="posting-review-section">
+            <h2>Related career material</h2>
+            <p className="small-muted">Suggested by shared wording. Open the sources to judge relevance.</p>
             {evidence.length ? <ul>
               {evidence.map((hit) => <li key={hit.id} id={`posting-evidence-${hit.id}`}>
                 <details>
@@ -177,9 +177,9 @@ export function OpportunityReview({ jobId, workspace, onReadTitle }: {
               </p>
             )}
             {!selectedResume && review.resume.resumeId === 0 && <p className="small-muted">No résumé suggestion from your routing rules.</p>}
-          </div>
+          </div> : null}
           <div className="posting-review-section">
-            <h2>Before you decide</h2>
+            <h2>What to check</h2>
             {requirements.length === 0 ? <p>Check the employer’s requirements. None were identified in the available text.</p> :
               openRequirements.length > 0 ? <details open>
                 <summary>{openRequirements.length} {openRequirements.length === 1 ? "excerpt" : "excerpts"} to investigate</summary>

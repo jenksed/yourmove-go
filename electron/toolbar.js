@@ -1,6 +1,5 @@
 const api = window.yourmoveBrowser;
 const address = document.querySelector("#address");
-const opportunity = document.querySelector("#opportunity");
 const status = document.querySelector("#status");
 const companion = document.querySelector("#companion");
 companion.addEventListener("click", () => api.command("companion"));
@@ -22,16 +21,11 @@ document.querySelector("#reload").addEventListener("click", () => api.command("r
 
 api.onState((state) => {
   if (document.activeElement !== address) address.value = state.browserVisible ? state.url || "" : "";
-  companion.hidden = !state.browserVisible;
-  companion.textContent = state.opportunity ? "Preparation desk" : "Companion";
+  companion.hidden = !state.browserVisible && !state.opportunityOpen;
+  document.documentElement.dataset.theme = state.appearance;
   back.disabled = !state.browserVisible || !state.canGoBack;
   forward.disabled = !state.browserVisible || !state.canGoForward;
   document.querySelector("#reload").disabled = !state.browserVisible;
-  opportunity.textContent = state.opportunity
-    ? state.opportunity.title
-    : "";
-  opportunity.parentElement.hidden = !state.opportunity;
-  opportunity.title = state.opportunity?.url || "";
   status.textContent = state.error || "";
   status.hidden = !state.error;
 });

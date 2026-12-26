@@ -130,11 +130,12 @@ export async function addOpportunity(
   url: string,
   title: string,
   focus = false,
+  company = "",
 ): Promise<{ id: number; added: boolean; duplicate: boolean }> {
   const response = await fetch("/api/opportunities", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ url, title, focus }),
+    body: JSON.stringify({ url, title, focus, company }),
   });
   if (!response.ok) throw new Error(await readError(response));
   return (await response.json()) as {
