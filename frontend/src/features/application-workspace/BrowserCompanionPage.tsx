@@ -92,10 +92,9 @@ export function BrowserCompanionPage(): React.JSX.Element {
 
   return (
     <main className={associatedID ? "browser-companion application-desk" : "browser-companion"}>
-      <header className="companion-header">
-        <span className="companion-brand">YourMove</span>
-        {associatedID > 0 && <span className="companion-open-state">Saved opportunity</span>}
-      </header>
+      {!associatedID && (
+        <header className="companion-header"><span className="companion-brand">YourMove</span></header>
+      )}
 
       {!current || error && !jobsLoaded ? (
         <p className="companion-error" role="alert">{error || "YourMove could not identify this page."}</p>
@@ -125,7 +124,7 @@ export function BrowserCompanionPage(): React.JSX.Element {
         <section className="companion-save" aria-labelledby="companion-save-title">
           <p className="companion-section-label">{new URL(current).hostname}</p>
           <h1 id="companion-save-title">Save this posting</h1>
-          <p className="companion-save-copy">Keep it in YourMove, then review the opportunity details before you rely on them.</p>
+          <p className="companion-save-copy">Add this page to Fielddesk to prepare your application.</p>
           <button className="companion-primary" onClick={() => void keepCurrent()} disabled={busy}>
             {busy ? "Saving…" : "Add to opportunities"}
           </button>
@@ -170,7 +169,9 @@ function ApplicationDesk({ workspace, continuation }: { workspace: WorkspaceSnap
     <>
       <div className="desk-materials">
         <span>Résumé: {selectedResume?.name || "None selected"}</span>
-        {!dirty && <a href={`/jobs/${id}#documents`}>Manage documents</a>}
+        {continuation.letter?.hasBody && <span>Cover letter saved</span>}
+        <a href={`/jobs/${id}#documents`}>Manage documents</a>
+        <a href={`/jobs/${id}?posting`}>Original posting</a>
       </div>
       <nav className="desk-actions" aria-label="Application preparation">
         <button type="button" className="button" aria-pressed={view === "questions"} onClick={() => setView("questions")}>
@@ -185,7 +186,6 @@ function ApplicationDesk({ workspace, continuation }: { workspace: WorkspaceSnap
           </button>
         )}
       </nav>
-      {dirty && <p className="small-muted" role="status">Save or discard your answer before transfer review.</p>}
       <div hidden={view !== "questions"}>
         {captureNotice && <p className="companion-status" role="status">{captureNotice}</p>}
         {captureError && <p className="companion-error" role="alert">{captureError}</p>}

@@ -12,8 +12,8 @@ button:disabled { opacity: .42; cursor: default; }
 .address-form input:focus { border-color: #36715c; box-shadow: 0 0 0 2px #36715c22; }
 .address-form button { padding: 0 12px; }
 .context { min-width: 168px; max-width: 310px; display: flex; flex-direction: column; overflow: hidden; padding-left: 8px; border-left: 1px solid #d8d5ce; }
-.context-label { color: #737974; font-size: 10px; text-transform: uppercase; letter-spacing: .06em; }
+.context[hidden] { display: none; }
 .context-value { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
-.status { position: absolute; top: 54px; z-index: 5; width: 100%; padding: 7px 12px; background: #fff2e7; color: #743b14; box-shadow: 0 2px 5px #0002; }
+.status { height: 32px; padding: 7px 12px; overflow: auto; background: #fff2e7; color: #743b14; }
 .status[hidden] { display: none; }
 @media (max-width: 1000px) { .context { min-width: 120px; max-width: 190px; } .bar { gap: 6px; padding: 0 8px; } }

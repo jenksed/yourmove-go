@@ -1,3 +1,5 @@
+import { fetchWorkspace, type WorkspaceReadiness } from "../application-workspace/api";
+import { yourmoveDesktop } from "../../shared/yourmoveDesktop";
 import { AppNavigation, AppTopbar } from "../../shared/AppNavigation";
 import { ATSPlatformIcon } from "../../shared/ATSPlatformIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -59,10 +61,50 @@ function isClosed(job: OpportunityJob): boolean {
   return job.stage === "closed";
 }
 
+function ResumeApplicationRow({ job }: { job: OpportunityJob }) {
+  const [readiness, setReadiness] = useState<WorkspaceReadiness | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchWorkspace(job.id).then((workspace) => {
+      if (active) setReadiness(workspace.readiness);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [job.id]);
+
+  const details = readiness ? [
+    readiness.needsAnswerCount > 0 && `${readiness.needsAnswerCount} to answer`,
+    readiness.preparedCount > 0 && `${readiness.preparedCount} saved`,
+    readiness.resumeReady && "Résumé selected",
+    readiness.coverLetterSaved && "Letter saved",
+  ].filter(Boolean).join(" · ") : "";
+
+  return (
+    <li>
+      <div>
+        <strong>{job.displayTitle}</strong>
+        <div className="small-muted">{[job.companyOrHost, details].filter(Boolean).join(" · ")}</div>
+      </div>
+      <a className="button button-secondary" href={`/jobs/${job.id}`} aria-label={`Resume ${job.displayTitle}`}>Resume application</a>
+    </li>
+  );
+}
+
 export function OpportunitiesPage(): React.JSX.Element {
   const [data, setData] = useState<OpportunitiesResponse | null>(null);
   const [loadError, setLoadError] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
+  const [recentVisits, setRecentVisits] = useState<{ id: number; posting: string }[]>([]);
+
+  useEffect(() => {
+    void yourmoveDesktop?.recentApplications().then(setRecentVisits).catch(() => {});
+  }, []);
+
+  const recentApplications = recentVisits.flatMap(({ id, posting }) => {
+    const job = data?.jobs.find((item) => item.id === id && item.url === posting);
+    return job && !isApplied(job) && !isClosed(job) ? [job] : [];
+  });
+
 
   const [query, setQuery] = useState<string>("");
   const [attention, setAttention] = useState<AttentionFilter>("focus");
@@ -524,8 +566,7 @@ export function OpportunitiesPage(): React.JSX.Element {
         <main id="main-content" className="page-container">
           <div className="page-heading">
             <div>
-                <h1>Your work, in motion</h1>
-                <p className="page-description">Roles, application materials, and the next conversation you’re preparing for.</p>
+                <h1>Opportunities</h1>
             </div>
             <div className="heading-actions">
               <a className="text-link" href="/resumes">
@@ -555,6 +596,14 @@ export function OpportunitiesPage(): React.JSX.Element {
 
           {data && (
             <>
+              {recentApplications.length > 0 && (
+                <section className="fielddesk-resume" aria-labelledby="resume-applications">
+                  <h2 id="resume-applications">Continue applications</h2>
+                  <ul>
+                    {recentApplications.slice(0, 3).map((job) => <ResumeApplicationRow key={job.id} job={job} />)}
+                  </ul>
+                </section>
+              )}
               <section className="fielddesk-overview" aria-label="Search overview">
                 <div className="fielddesk-overview-topline">
                   <span className="fielddesk-date">YOUR SEARCH · LOCAL WORKSPACE</span>
@@ -563,7 +612,7 @@ export function OpportunitiesPage(): React.JSX.Element {
                 <div className="fielddesk-overview-body">
                   <div className="fielddesk-focus">
                     <div className="fielddesk-focus-copy">
-                      <p className="fielddesk-kicker">A GOOD NEXT MOVE</p>
+                      <p className="fielddesk-kicker">SUGGESTED OPPORTUNITY</p>
                       {data.next ? (
                         <>
                           <h2>{data.next.title}</h2>
@@ -575,8 +624,8 @@ export function OpportunitiesPage(): React.JSX.Element {
                         </>
                       ) : (
                         <>
-                          <h2>Your applications are recorded.</h2>
-                          <p className="fielddesk-next-reason">Your open search is clear. Review a past application or save another role when it feels right.</p>
+                          <h2>No opportunities in Focus</h2>
+                          <p className="fielddesk-next-reason">Check Saved for Later or add an opportunity.</p>
                           <a className="fielddesk-open-link" href="/applications">Review application history <span aria-hidden="true">↗</span></a>
                         </>
                       )}
@@ -1069,7 +1118,7 @@ export function OpportunitiesPage(): React.JSX.Element {
                               </button>
                             )}
                             <a className="button button-primary row-primary" href={`/jobs/${job.id}`}>
-                              Open workspace <span aria-hidden="true">→</span>
+                              {recentApplications.some((item) => item.id === job.id) ? "Resume application" : "Open workspace"} <span aria-hidden="true">→</span>
                             </a>
                           </div>
                         </article>

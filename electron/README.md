@@ -30,7 +30,8 @@ The launch helper removes `ELECTRON_RUN_AS_NODE` from the Electron child environ
 - Opening a saved opportunity shows its website next to the YourMove companion. The companion shows the selected résumé, captured questions, saved-answer status, and controls that need manual review. For an unassociated page, use **Add to opportunities** to keep it.
 - The app-owned toolbar provides back, forward, reload, editable destination, and return to Fielddesk. Enter an unassociated address directly for normal browsing.
 - The employer view uses `persist:yourmove-employer`, separate from the Fielddesk view. It has Node integration off, context isolation on, sandboxing on, normal web security/certificate checks, no preload, and denied permission requests. New windows are redirected into the embedded view when their destination is HTTP(S).
-- Returning to Fielddesk ends the current automation session. The browser profile is stored under `electron-session/` in the selected workspace. Reopening loads the saved posting and durable preparation. Unsaved employer form values may be lost.
+- Return to Fielddesk and use **Continue applications** to reopen recent unfinished opportunities. Each opens the preparation desk alongside the last eligible page on the posting’s origin. **Original posting** returns to the saved posting. Login, cross-origin, query/fragment-dependent and failed pages may require navigating again from the last eligible page or opening the original posting.
+- Switching opportunities or leaving for Fielddesk ends the automation session. The shared browser profile lives under `electron-session/` in the selected workspace. Go keeps saved questions, answers and document selections with their opportunity. Save or discard a YourMove draft before leaving or quitting. Employer page inputs and attachments may need to be entered again.
 
 ## Controlled form fixture
 
@@ -46,8 +47,8 @@ Then enter `http://127.0.0.1:4174/form` in the toolbar. It has long synthetic po
 
 1. Open a saved opportunity in Fielddesk. Use the embedded page to reach the employer application form.
 2. Select **Capture questions** in the desk beside the employer page. Pick a question, browse **Previous writing** or **Reviewed Career Evidence**, and save your answer. **Use as starting draft** copies the selected writing into the editor for revision.
-3. Use **Manage documents** to choose a résumé and **Companion** in the toolbar to return. Open **Review and fill** in the desk, verify the displayed material and destination, then select **Fill Application**.
-4. Check the exact values and attachment on the employer page. Handle unsupported controls manually. Use **YourMove** to return to Fielddesk.
+3. Use **Manage documents** to choose a résumé and **Preparation desk** in the toolbar to return. Open **Review and fill** in the desk, verify the displayed material and destination, then select **Fill Application**.
+4. Check the exact values and attachment on the employer page. Handle unsupported controls manually. Use **Fielddesk** to return to your opportunities.
 
 Go uses the existing Chromium inspection and guarded transfer code over an inherited process pipe. Electron restricts the allowed CDP methods and binds each operation to the selected opportunity and current page. The Go HTTP service requires a fresh host credential supplied by Electron’s trusted app session.
 
@@ -57,13 +58,13 @@ The reproducible macOS check uses a qualification build and fresh synthetic work
 sh scripts/qualify.sh
 ```
 
-The check enters synthetic text in the embedded form, captures through the companion, selects a question, opens reviewed evidence, reuses previous writing, saves the answer in the companion, and activates the existing **Fill Application** button. It checks the resulting answer, preservation of existing text, exact attached file bytes, a refused Capture after navigation away, and zero submit events.
+The check enters synthetic text in the embedded form, captures through the companion, selects a question, opens reviewed evidence, reuses previous writing, saves the answer in the companion, and activates the existing **Fill Application** button. It checks the resulting answer, preservation of existing text, exact attached file bytes, a refused Capture after navigation away, and zero submit events. It also checks draft protection, switches between two opportunities, then launches the same build on the same synthetic workspace to verify the return destination, persistent cookie, selected résumé, saved answers and continued preparation.
 
 ## Current boundaries
 
 - Existing opportunity, career evidence, previous writing, documents, submissions, and other Go/React screens remain available in Fielddesk.
 - Existing Wails-only native Go callbacks (system browser open, native resume picker, native export dialog, updater lifecycle) are not yet wired to Electron. Standard HTML file selection and download routes are still available through Chromium.
-- Capture and Fill use existing ATS support and controls. Qualification covers a synthetic form and résumé attachment. Live ATS behavior, cover-letter attachment, authentication, and browser profile recovery after restart require separate qualification.
+- Capture and Fill use existing ATS support and controls. Qualification covers a synthetic form and résumé attachment. Live ATS behavior, cover-letter attachment, and real employer authentication require separate qualification.
 - No applicant info was used in the qualification run. Do not log into employer sites, upload a real résumé, accept consent, solve CAPTCHA, or submit an application as part of this experiment.
 
 ## Runtime and updates

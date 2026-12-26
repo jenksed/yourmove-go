@@ -9,7 +9,7 @@
   </head>
   <body>
     <header class="bar">
-      <button id="fielddesk" class="fielddesk" title="Return to Fielddesk">YourMove</button>
+      <button id="fielddesk" class="fielddesk" title="Return to Fielddesk">Fielddesk</button>
       <div class="navigation" aria-label="Browser navigation">
         <button id="back" aria-label="Back" title="Back">←</button>
         <button id="forward" aria-label="Forward" title="Forward">→</button>
@@ -21,11 +21,10 @@
       </form>
       <button id="companion" type="button" hidden>Companion</button>
       <div class="context">
-        <span class="context-label">Opportunity</span>
-        <span id="opportunity" class="context-value">Choose one in Fielddesk</span>
+        <span id="opportunity" class="context-value"></span>
       </div>
     </header>
-    <div id="status" class="status" role="status" aria-live="polite"></div>
+    <div id="status" class="status" role="status" aria-live="polite" hidden></div>
     <script src="toolbar.js"></script>
   </body>
 </html>

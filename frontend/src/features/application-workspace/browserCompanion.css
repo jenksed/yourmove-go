@@ -27,11 +27,6 @@
   letter-spacing: -.025em;
 }
 
-.companion-open-state {
-  color: var(--color-muted);
-  font-size: 11px;
-}
-
 .companion-opportunity { padding: 17px 0 15px; }
 .companion-section-label {
   margin: 0 0 5px;

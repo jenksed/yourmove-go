@@ -656,6 +656,7 @@ export function WritingSection({
   if (!snapshot) return <></>;
 
   const answerTasks = allQuestions.filter((q) => triageOf(q) === "answer");
+  const outstanding = answerTasks.filter((q) => q.value === "").length;
   const employerItems = allQuestions.filter((q) => triageOf(q) === "employer");
   const reviewItems = allQuestions.filter((q) => triageOf(q) === "review");
 
@@ -700,6 +701,9 @@ export function WritingSection({
       <div className="section-heading">
         <div>
           <h2 id="writing-title">Questions</h2>
+          {embeddedDesk && answerTasks.length > 0 && (
+            <p className="section-subtitle">{outstanding} to answer · {answerTasks.length - outstanding} saved</p>
+          )}
           <p className="section-subtitle">
             {snapshot.available
               ? snapshot.activeContext === "live"
@@ -890,7 +894,7 @@ export function WritingSection({
           {dirty && selected && (
             <div className="question-dirty-note">
               <p className="small-muted" role="alert">
-                {navNotice !== "" ? navNotice : "Unsaved edits on this question — save or discard them to move to another question."}
+                {navNotice !== "" ? navNotice : "Unsaved answer. Save it or discard your edits."}
               </p>
               <div className="form-actions">
                 <button className="button button-secondary" type="button" onClick={discardEdits}>

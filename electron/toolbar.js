@@ -21,13 +21,16 @@ forward.addEventListener("click", () => api.command("forward"));
 document.querySelector("#reload").addEventListener("click", () => api.command("reload"));
 
 api.onState((state) => {
-  if (document.activeElement !== address) address.value = state.url || "";
+  if (document.activeElement !== address) address.value = state.browserVisible ? state.url || "" : "";
   companion.hidden = !state.browserVisible;
-  back.disabled = !state.canGoBack;
-  forward.disabled = !state.canGoForward;
+  companion.textContent = state.opportunity ? "Preparation desk" : "Companion";
+  back.disabled = !state.browserVisible || !state.canGoBack;
+  forward.disabled = !state.browserVisible || !state.canGoForward;
+  document.querySelector("#reload").disabled = !state.browserVisible;
   opportunity.textContent = state.opportunity
-    ? `${state.opportunity.id} · ${state.opportunity.title}`
-    : (state.browserVisible ? "Unassociated browsing" : "Choose one in Fielddesk");
+    ? state.opportunity.title
+    : "";
+  opportunity.parentElement.hidden = !state.opportunity;
   opportunity.title = state.opportunity?.url || "";
   status.textContent = state.error || "";
   status.hidden = !state.error;
