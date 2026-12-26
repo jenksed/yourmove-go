@@ -79,6 +79,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await toolbarView.webContents.executeJavaScript(`document.querySelector('#address').value = ${JSON.stringify(platform)};
     document.querySelector('#address-form').requestSubmit();`, true);
   await waitFor(() => employer.getURL() === platform && !employer.isLoadingMainFrame(), "platform employer page");
+  await captureWindow("18-embedded-browsing");
   await button("Read posting");
   await text("Employer posting data");
   await text("Improve incident response for production services.");
@@ -93,14 +94,13 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await captureWindow("07-populated-posting-review");
   const editor = trusted.debugger;
   editor.attach("1.3");
-  // Find the employer field by its visible label, not DOM position. The typed
-  // sentinel is distinct from any posting metadata (the fixture page carries
-  // no company and its host/title differ), so asserting it below fails if the
-  // Go manual-company path in single_intake.go is dropped.
+  const employerInput = "[...document.querySelectorAll('.posting-retain label')].find(label => label.textContent.trimStart().startsWith('Employer'))?.querySelector('input')";
+  await waitFor(() => evaluate(`${employerInput}?.value === 'Synthetic Platform Works'`), "employer metadata prefilled");
+  await evaluate(`${employerInput}.focus(); ${employerInput}.select()`);
   const manualEmployer = "Manually Typed Employer XYZ-4821";
-  await evaluate(`[...document.querySelectorAll('.posting-retain label')]
-    .find((label) => label.textContent.trimStart().startsWith('Employer'))?.querySelector('input')?.focus()`);
   await editor.sendCommand("Input.insertText", { text: manualEmployer });
+  await evaluate("document.querySelector('#save-opportunity').scrollIntoView({block:'end', behavior:'instant'})");
+  await captureWindow("19-retention-correction");
   await button("Add to opportunities");
   await text("Preparation");
   const { jobs } = await request("/api/opportunities");
@@ -122,6 +122,8 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => trusted.getURL() === backendURL + "/jobs" && !trusted.isLoadingMainFrame(), "return to Fielddesk");
   await waitFor(() => evaluate("Boolean(document.querySelector('.attention-tabs button:nth-child(2)'))"), "Saved for Later");
   await evaluate("document.querySelector('.attention-tabs button:nth-child(2)').click()");
+  await text("Warehouse Operations Coordinator");
+  await captureWindow("20-opportunity-management");
   const savedLink = `document.querySelector('.job-title[href="/jobs/${second.id}"]')`;
   await waitFor(() => evaluate(`Boolean(${savedLink})`), "saved warehouse opportunity");
   await evaluate(`${savedLink}.click()`);
@@ -138,6 +140,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await text("No related previous writing surfaced.");
   await text("No résumé suggestion from your routing rules.");
   await text("2 excerpts to investigate");
+  await captureWindow("21-selected-text-review");
   assert.equal(await evaluate("document.body.innerText.includes('Incident response rotation')"), false);
   await button("Preparation");
   await text("Manage documents");
@@ -157,6 +160,17 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await text("Synthetic technical interview");
     await text("Prepare incident response examples");
     await captureWindow("10-fielddesk-follow-through");
+    await trusted.loadURL(backendURL + "/applications");
+    await text("Submission recorded locally");
+    await captureWindow("22-submission-history");
+    await evaluate(`location.href = '/jobs/${historical.id}#history'`);
+    await text("Synthetic technical interview");
+    await text("Prepare incident response examples");
+    await evaluate("document.querySelector('#interviews-heading').scrollIntoView({block:'center', behavior:'instant'})");
+    await captureWindow("23-interviews-and-next-actions");
+    const complete = "[...document.querySelectorAll('[aria-labelledby=next-actions-heading] button')].find(item => item.textContent === 'Complete')";
+    await evaluate(`${complete}.click()`);
+    await waitFor(() => evaluate("Boolean(document.querySelector('[aria-labelledby=next-actions-heading] li.is-complete'))"), "local next action completed");
   }
   console.log("PASS: two Electron posting reviews. Platform: reviewed incident evidence, previous writing, routed résumé, clearance open, retained from the browser. Warehouse: missing metadata, selected-text recovery, reviewed audit evidence, forklift and weekend requirements open, no writing or résumé suggestion. Preparation accessible for both; no capture, Fill, or submission triggered by review.");
 };

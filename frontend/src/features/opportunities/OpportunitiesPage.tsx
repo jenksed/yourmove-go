@@ -71,17 +71,14 @@ function ResumeApplicationRow({ job }: { job: OpportunityJob }) {
     void fetchWorkspace(job.id).then((workspace) => {
       if (active) setReadiness(workspace.readiness);
     }).catch(() => {});
-    void fetchQuestions(job.id).then(({ questions }) => {
-      if (!active || !questions) return;
-      const answerable = questions.filter((row) => row.triageCategory === "answer");
-      const saved = answerable.filter((row) => row.value.trim() !== "" && !row.libraryAutoPrepared).length;
-      if (answerable.length) setProgress({ saved, open: answerable.length - saved });
+    void fetchQuestions(job.id).then(({ progress: current }) => {
+      if (active) setProgress(current);
     }).catch(() => {});
     return () => { active = false; };
   }, [job.id]);
 
-  const open = progress?.open ?? readiness?.needsAnswerCount ?? 0;
-  const saved = progress?.saved ?? readiness?.preparedCount ?? 0;
+  const open = progress?.open ?? 0;
+  const saved = progress?.saved ?? 0;
   const details = [
     open > 0 && `${open} to answer`,
     saved > 0 && `${saved} saved`,
@@ -92,7 +89,7 @@ function ResumeApplicationRow({ job }: { job: OpportunityJob }) {
   return (
     <li>
       <div>
-        <a className="resume-role" href={`/jobs/${job.id}`}>{job.displayTitle}</a>
+        <strong className="resume-role">{job.displayTitle}</strong>
         <div className="small-muted">{[job.companyOrHost, details].filter(Boolean).join(" · ")}</div>
       </div>
       <a className="button button-secondary" href={`/jobs/${job.id}`} aria-label={`Resume ${job.displayTitle}`}>Resume application</a>

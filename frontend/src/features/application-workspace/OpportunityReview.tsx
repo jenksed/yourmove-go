@@ -149,7 +149,7 @@ export function OpportunityReview({ jobId, workspace, onReadTitle }: {
             )}
           </div>
           {(review.source || evidence.length > 0 || review.writing?.length || selectedResume || review.resume.resumeId > 0) ? <div className="posting-review-section">
-            <h2>Related career material</h2>
+            <h2>Reviewed evidence and previous writing</h2>
             <p className="small-muted">Suggested by shared wording. Open the sources to judge relevance.</p>
             {evidence.length ? <ul>
               {evidence.map((hit) => <li key={hit.id} id={`posting-evidence-${hit.id}`}>
@@ -169,10 +169,13 @@ export function OpportunityReview({ jobId, workspace, onReadTitle }: {
                 <p>{item.Excerpt}</p>
               </li>)}</ul>
             </details> : <p className="small-muted">No related previous writing surfaced.</p>}
+          </div> : null}
+          {(review.source || selectedResume || review.resume.resumeId > 0) ? <div className="posting-review-section">
+            <h2>Application materials</h2>
             {selectedResume && <p>{selectedResume.transferReady ? "Selected résumé" : "Selected résumé needs review"} · {selectedResume.name}</p>}
             {workspace?.readiness.coverLetterSaved && <p>A cover letter is saved for this opportunity.</p>}
             {review.resume.resumeId > 0 && (
-              <p>Résumé suggestion · <a href={`/resumes/${review.resume.resumeId}/download`}>{review.resume.resumeName}</a>
+              <p>Suggested by résumé routing · <a href={`/resumes/${review.resume.resumeId}/download`}>{review.resume.resumeName}</a>
                 <span className="small-muted"> · {review.resume.familyName}, title phrase “{review.resume.titleEvidence}”</span>
               </p>
             )}

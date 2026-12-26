@@ -320,3 +320,11 @@
 @media (max-width: 950px) {
   .dedicated-preparation #writing .writing-editor textarea { min-height: 176px; }
 }
+
+.question-provenance { margin-top: 5px; font-size: 13px; color: var(--color-muted); }
+.question-provenance summary { color: var(--color-primary); padding-block: 3px; }
+.question-provenance p { margin: 5px 0 0; max-width: 65ch; }
+.companion-recovery { border-inline-start: 2px solid var(--color-attention); padding: 10px 12px; margin-block: 12px; }
+.companion-recovery a { display: block; margin-top: 8px; }
+#save-opportunity { scroll-margin-top: 12px; }
+#save-opportunity .small-muted { margin: 0; }

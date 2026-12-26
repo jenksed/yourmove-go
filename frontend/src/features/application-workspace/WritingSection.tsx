@@ -674,7 +674,6 @@ export function WritingSection({
   if (!snapshot) return <></>;
 
   const answerTasks = allQuestions.filter((q) => triageOf(q) === "answer");
-  const outstanding = answerTasks.filter((q) => q.value === "" || q.libraryAutoPrepared).length;
   const employerItems = allQuestions.filter((q) => triageOf(q) === "employer");
   const reviewItems = allQuestions.filter((q) => triageOf(q) === "review");
 
@@ -723,9 +722,6 @@ export function WritingSection({
       <div className="section-heading">
         <div>
           <h2 id="writing-title">Questions</h2>
-          {embeddedDesk && answerTasks.length > 0 && (
-            <p className="section-subtitle">{outstanding} to answer · {answerTasks.length - outstanding} saved</p>
-          )}
           {!embeddedDesk && <p className="section-subtitle">
             {snapshot.available
               ? snapshot.activeContext === "live"
@@ -734,7 +730,17 @@ export function WritingSection({
               : "Saved writing below is preserved."}
             {snapshot.partial ? " Partial inspection." : ""}
           </p>}
-          {embeddedDesk && snapshot.partial && <p className="section-subtitle">Only some questions were observed.</p>}
+          {embeddedDesk && (
+            <>
+              {snapshot.partial && <p className="section-subtitle">Only some questions were observed.</p>}
+              <details className="question-provenance">
+                <summary>Question sources and capture status</summary>
+                <p>{snapshot.source || "No employer form has been observed for this question list."}</p>
+                {snapshot.captureState?.message && <p>{snapshot.captureState.message}</p>}
+                {snapshot.activeContext === "early" && <p>Published preview. Check these questions on the employer form.</p>}
+              </details>
+            </>
+          )}
         </div>
         <div className="heading-actions">
           {!embeddedDesk && <button className="button" type="button" disabled={viewBusy || readOnly || !snapshot.editingAllowed || !snapshot.ownsPosting} onClick={async () => {
@@ -963,7 +969,7 @@ export function WritingSection({
                       The saved answer changed in another window (now revision {selected.revision}). Your edits are kept; saving uses your original revision {baselineRevision} and will ask you to review first.
                     </p>
                   )}
-                  {!embeddedDesk && selected.source !== "" && !selected.isEarly && !selected.isManual && (
+                  {selected.source !== "" && !selected.isEarly && !selected.isManual && (
                     <p className="small-muted">Source: {selected.source}</p>
                   )}
                   {selected.isEarly && selected.reconciliationStatus !== "" && (

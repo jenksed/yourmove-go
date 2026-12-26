@@ -122,6 +122,7 @@ export interface WritingPrevious {
 }
 
 export interface QuestionsSnapshot {
+  progress: { saved: number; open: number; manual: number };
   browserActive: boolean;
   captureState?: { phase: string; message: string };
   available: boolean;

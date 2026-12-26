@@ -58,6 +58,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     const original = jobs.find((job) => (job.displayTitle || job.title) === applicationTitle);
     assert.ok(original);
     await resume(applicationTitle, nextStep);
+    await captureWindow("12-resumed-preparation");
     assert.equal(await employer.executeJavaScript("document.cookie"), "yourmove_fixture=continued");
     await waitFor(() => evalDesk("document.body.innerText.includes('synthetic-electron.pdf')"), "recovered résumé");
     await waitFor(() => evalDesk("document.body.innerText.includes('1 to answer · 2 saved')"), "outstanding and saved answers");
@@ -97,7 +98,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => trusted.executeJavaScript("document.body.innerText.includes('Questions refreshed from the open application.')"));
   assert.equal(await evalDesk("document.querySelector('#writing-answer')?.checkVisibility() ?? false"), false);
   await captureWindow("00-capture-and-readiness");
-  await click("Preparation");
+  await click("Prepare captured answers");
   await waitFor(() => appView.getBounds().width === mainWindow.getContentBounds().width, "full-width preparation");
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
   const { questions } = await request(job + "/questions");
@@ -139,6 +140,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await trusted.loadURL(companionURL);
   await waitFor(() => evalDesk("document.body.innerText.includes('synthetic-electron.pdf')"), "selected résumé");
   await waitFor(() => evalDesk("Boolean(document.querySelector('#question-select-value'))"), "question picker");
+  await captureWindow("13-preparation-overview");
   // Select the employer prompt in the actual question picker.
   await evalDesk("document.querySelector('.question-select-trigger').click()");
   const option = `[...document.querySelectorAll('[role=option]')].find(e => e.textContent.includes(${JSON.stringify(prompt)}))`;
@@ -214,12 +216,18 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
       ["selected", "present"].includes(browser.resume_status);
   });
 
+  await waitFor(() => evalDesk("document.querySelector('#continuation-title')?.textContent !== 'Filling…'"), "settled transfer display");
+  await captureWindow("14-successfully-filled-form");
   await employer.loadURL("data:text/html,<h1>Different destination</h1>");
   const refused = await backendFetch(job + "/browser", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ action: "observe" }),
   });
   assert.equal((await refused.json()).ok, false);
+  await click("Employer application");
+  await click("Review and fill");
+  await waitFor(() => evalDesk("document.querySelector('.companion-error[role=alert]')?.innerText.includes('Could not inspect')"), "visible transfer refusal");
+  await captureWindow("15-transfer-refusal");
   await employer.loadURL(destination);
   await employer.executeJavaScript("document.cookie = 'yourmove_fixture=continued; Max-Age=3600; Path=/'");
   await employer.executeJavaScript("document.querySelector('a').click()", true);
@@ -274,6 +282,17 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await trusted.loadURL(`${backendURL}/career-evidence`);
     await waitFor(() => evalDesk("document.body.innerText.includes('Synthetic integration evidence')"));
     await captureWindow("09-career-evidence");
+    await trusted.loadURL(`${backendURL}/resumes`);
+    await waitFor(() => evalDesk("document.body.innerText.includes('synthetic-electron.pdf')"), "document library populated");
+    await captureWindow("16-document-library");
+    await request(job + "/letters/manual", { body: "Dear hiring team, I would bring practical browser workflow experience to this opportunity. Thank you for your consideration." });
+    await evalDesk(`location.href = '/jobs/${id}?materials#documents'`);
+    await waitFor(() => evalDesk("document.body.innerText.includes('synthetic-electron.pdf') && document.body.innerText.includes('Cover letter')"), "application materials");
+    await captureWindow("17-application-materials");
+    await click("Change résumé");
+    await waitFor(() => evalDesk("Boolean(document.querySelector('dialog[open] .chooser-row'))"), "résumé selector");
+    await captureWindow("25-résumé-selection");
+    await click("Close");
   }
   console.log("PASS: companion preparation and guarded Fill; exact résumé bytes, preserved employer text, foreign destination refusal, zero submits; draft protected during Fielddesk navigation and window close; two opportunities and document library switch-back");
 };

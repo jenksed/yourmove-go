@@ -684,6 +684,26 @@ func (a *App) buildWritingQuestions(jobID int64) (map[string]any, error) {
 	}
 	unified = append(unified, manual...)
 
+	// Count the same applicant-facing inventory on every preparation surface.
+	// Library suggestions are drafts until an application answer is saved.
+	progress := struct {
+		Saved  int `json:"saved"`
+		Open   int `json:"open"`
+		Manual int `json:"manual"`
+	}{}
+	for _, question := range unified {
+		switch question.TriageCategory {
+		case "answer":
+			if strings.TrimSpace(question.Value) == "" || question.LibraryAutoPrepared {
+				progress.Open++
+			} else {
+				progress.Saved++
+			}
+		case "employer", "review":
+			progress.Manual++
+		}
+	}
+
 	previous := make([]writingPreviousJSON, 0, len(live.Previous)+len(early.Previous))
 	for _, p := range live.Previous {
 		previous = append(previous, writingPreviousJSON{Key: p.Key, Label: p.Label, Value: p.Value, Revision: p.Revision})
@@ -725,6 +745,7 @@ func (a *App) buildWritingQuestions(jobID int64) (map[string]any, error) {
 		"live":                 liveJSON,
 		"early":                earlyJSON,
 		"questions":            unified,
+		"progress":             progress,
 		"unidentifiedCount":    unidentified,
 		"previous":             previous,
 		"profileCount":         len(live.ProfileQuestions()) + len(early.ProfileQuestions()),

@@ -1,3 +1,4 @@
+const captureWindow = require("./window-capture.cjs");
 const assert = require("node:assert/strict");
 const { setTimeout: delay } = require("node:timers/promises");
 
@@ -123,6 +124,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   }).catch(() => {});
   await click("Keep for future applications");
   await text("Incident response evidence");
+  await captureWindow("24-reusable-writing");
   await type("#reusable-copy-answer", reusable);
   await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
   await waitFor(() => toolbarView.webContents.executeJavaScript("document.querySelector('#status').textContent.includes('Save or discard')"), "library draft guard");

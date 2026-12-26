@@ -1429,3 +1429,7 @@ h1,.job-hero h1 {font-size:28px;line-height:1.2;margin-bottom:8px}
 .fielddesk-page-answer-library .library-master a[aria-current="true"] { box-shadow: inset 2px 0 var(--color-primary); }
 .fielddesk-page-answer-library .page-heading h1,
 .fielddesk-page-career-evidence .page-heading h1 { font: 700 30px/1.15 system-ui, sans-serif; letter-spacing: -.03em; }
+
+.fielddesk-page-applications .application-heading h1 { font: 700 30px/1.15 system-ui, sans-serif; letter-spacing: -.03em; }
+.fielddesk-page-applications .job-title,
+.fielddesk-page-career-evidence .career-evidence-row h3 { font: 650 16px/1.4 system-ui, sans-serif; }

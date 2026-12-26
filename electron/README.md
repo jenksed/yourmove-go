@@ -22,7 +22,7 @@ npm run package:mac
 
 The result is under `electron/release/mac-arm64/YourMove Electron.app`. It is a local candidate, not signed, notarized, or ready for distribution. Launch it with Finder or the executable inside `Contents/MacOS`.
 
-The launch helper removes `ELECTRON_RUN_AS_NODE` from the Electron child environment. This shell variable is set in some coding environments and otherwise makes Electron load its main file as plain Node.
+For an isolated ordinary packaged launch, run `sh scripts/launch-packaged.sh /absolute/path/to/synthetic-workspace` from the Electron directory. An alternate bundle path can be supplied as the second argument. Both launch helpers clear `ELECTRON_RUN_AS_NODE`, which can otherwise make a direct executable launch run as Node and exit without opening a window.
 
 ## Browser behavior
 

@@ -108,6 +108,7 @@ const opportunityPlatformFixture = `<!doctype html>
 {
   "@type": "JobPosting",
   "title": "Platform Reliability Engineer",
+  "hiringOrganization": {"@type": "Organization", "name": "Synthetic Platform Works"},
   "description": "<h2>Responsibilities</h2><p>Improve incident response for production services.</p><h2>Requirements</h2><ul><li>Lead incident response and coordinate service recovery.</li><li>Active security clearance is required.</li></ul>"
 }
 </script>

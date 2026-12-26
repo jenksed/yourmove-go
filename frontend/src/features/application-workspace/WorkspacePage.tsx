@@ -514,6 +514,7 @@ export function WorkspacePage(): React.JSX.Element {
     return groups;
   }, [snapshot, chooserQuery, chooserFamily, chooserFamilies]);
 
+  const selectingMaterials = activity === "documents" && new URLSearchParams(window.location.search).has("materials");
   const showSuggested =
     activity === "job" &&
     snapshot !== null &&
@@ -558,13 +559,13 @@ export function WorkspacePage(): React.JSX.Element {
                   </p>
                 </div>
                 <div className="heading-actions">
-                  <a className="text-link" href="/resumes">
-                    Document library
-                  </a>
+                  {selectingMaterials
+                    ? <a className="button button-secondary" href={`/jobs/${snapshot.job.id}?preparation`}>Return to preparation</a>
+                    : <a className="text-link" href="/resumes">Document library</a>}
                 </div>
               </div>
 
-              <section className="panel workspace-materials" aria-label="Current materials">
+              <section className="panel workspace-materials" aria-label="Current materials" hidden={selectingMaterials}>
                 <dl className="workspace-materials-grid">
                   <div>
                     <dt>Résumé</dt>
@@ -624,10 +625,7 @@ export function WorkspacePage(): React.JSX.Element {
                 )}
               </section>
               {detailsDirty && activity !== "job" && <p className="workspace-unsaved" role="status">Job edits are not saved. <button type="button" onClick={() => handleActivitySelect("job")}>Return to job details</button> to save them.</p>}
-              {new URLSearchParams(window.location.search).has("materials") && (
-                <a className="button button-secondary" href={`/jobs/${snapshot.job.id}?preparation`}>Return to preparation</a>
-              )}
-              <nav className="workspace-tabs" aria-label="Application activities">
+              <nav className="workspace-tabs" aria-label="Application activities" hidden={selectingMaterials}>
                 {(["job", "documents", "questions", "apply", "applied"] as const).map((tab) => (
                   <button
                     key={tab}

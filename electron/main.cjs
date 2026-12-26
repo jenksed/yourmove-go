@@ -352,7 +352,7 @@ async function showAssociatedEmployer(opportunity) {
 
 function publishEmployerLocation(url) {
   sendToolbarState({ url });
-  if (!activeOpportunity && browserVisible) openCompanion();
+
 }
 
 function navigateEmployer(rawURL) {
@@ -447,6 +447,9 @@ function createWindow() {
         employerRequest.url !== url) return;
     const destination = returnDestination(activeOpportunity, url);
     if (destination) recordApplicationVisit(activeOpportunity, destination);
+  });
+  employerView.webContents.on("did-stop-loading", () => {
+    if (!activeOpportunity && browserVisible) openCompanion();
   });
   employerView.webContents.on("did-navigate-in-page", (_event, url, isMainFrame) => {
     if (isMainFrame) publishEmployerLocation(url);
@@ -617,7 +620,9 @@ function readPostingPage(useSelection) {
     "Posting description",
     plain(posting.description),
   ].join("\n").slice(0, limit).trim();
-  return description === "Posting description" ? null : { title, description };
+  const organization = posting.hiringOrganization;
+  const company = plain(typeof organization === "string" ? organization : organization?.name).slice(0, 200);
+  return { title, company, description: description === "Posting description" ? "" : description };
 }
 
 ipcMain.handle("fielddesk:read-posting", async (event, selection) => {

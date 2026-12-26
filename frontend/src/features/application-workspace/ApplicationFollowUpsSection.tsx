@@ -244,7 +244,7 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
     <section className="panel application-follow-ups" aria-labelledby="application-follow-ups-title">
         <div className="section-heading">
         <div>
-          <h2 id="application-follow-ups-title">Interview and next action</h2>
+          <h2 id="application-follow-ups-title">Follow-through</h2>
             <p className="small-muted">Interviews and next steps stay attached to the application you recorded.</p>
         </div>
       </div>
