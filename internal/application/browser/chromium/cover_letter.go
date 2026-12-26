@@ -28,7 +28,7 @@ func (s *Session) FillCoverLetter(ctx context.Context, body string) (AttachmentR
 	if err != nil {
 		return AttachmentResult{}, err
 	}
-	ws, err := dialCDP(c, target.WebSocketURL)
+	ws, err := s.connect(c, target)
 	if err != nil {
 		return AttachmentResult{}, err
 	}

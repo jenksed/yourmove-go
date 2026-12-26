@@ -10,7 +10,10 @@ import (
 
 func (a *App) browserRuntimeStatusAPI(w http.ResponseWriter, r *http.Request) {
 	state := chromium.BrowserProvisionState()
-	if chromium.ManagedRuntimeAvailable() {
+	if a.browsers.embedded != nil {
+		state.Phase = "ready"
+		state.Message = "YourMove’s embedded browser is ready."
+	} else if chromium.ManagedRuntimeAvailable() {
 		state.Phase = "ready"
 		state.Message = "YourMove browser is ready."
 	}
@@ -19,6 +22,10 @@ func (a *App) browserRuntimeStatusAPI(w http.ResponseWriter, r *http.Request) {
 	_ = json.NewEncoder(w).Encode(state)
 }
 func (a *App) browserRuntimeInstallAPI(w http.ResponseWriter, r *http.Request) {
+	if a.browsers.embedded != nil {
+		writeResumeError(w, http.StatusConflict, "Electron supplies the browser runtime")
+		return
+	}
 	if err := chromium.StartBrowserProvision(context.Background()); err != nil {
 		writeResumeError(w, http.StatusConflict, err.Error())
 		return

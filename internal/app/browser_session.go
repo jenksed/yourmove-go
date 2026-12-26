@@ -82,6 +82,7 @@ type browserRunState struct {
 }
 
 type sessionHost struct {
+	embedded chromium.EmbeddedCall
 	answers  map[int64]*applicationAnswerTransfer
 	letters  map[int64]*coverLetterTransfer
 	mu       sync.Mutex
@@ -180,6 +181,11 @@ func (h *sessionHost) start(ctx context.Context, jobID int64, jobURL string) err
 	h.starting = true
 	factory := h.factory
 	h.mu.Unlock()
+	if h.embedded != nil {
+		factory = func(c context.Context, u string) (readOnlySession, error) {
+			return chromium.ConnectEmbedded(c, jobID, u, h.embedded)
+		}
+	}
 	if factory == nil {
 		resolve := h.engine
 		if resolve == nil {

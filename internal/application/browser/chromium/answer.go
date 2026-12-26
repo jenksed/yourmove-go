@@ -35,7 +35,7 @@ func (s *Session) FillAnswer(ctx context.Context, answer browser.AnswerValue) (b
 	if err != nil {
 		return out, err
 	}
-	ws, err := dialCDP(c, target.WebSocketURL)
+	ws, err := s.connect(c, target)
 	if err != nil {
 		return out, err
 	}

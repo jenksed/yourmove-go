@@ -8,12 +8,14 @@ import (
 	"net/http"
 	"strings"
 
+	"github.com/jenksed/yourmove-go/internal/application/browser/chromium"
 	"github.com/jenksed/yourmove-go/internal/updates"
 )
 
 // Config supplies workspace dependencies, embedded resources, and native callbacks.
 // The caller owns the database and closes it after the application.
 type Config struct {
+	EmbeddedBrowser               chromium.EmbeddedCall
 	DB                            *sql.DB
 	ResumeDir                     string
 	TemplateFiles                 fs.FS
@@ -93,6 +95,7 @@ func New(config Config) (*App, error) {
 		openPosting: config.OpenPosting,
 		updates:     updates.NewManager(CurrentAppVersion()),
 	}
+	a.browsers.embedded = config.EmbeddedBrowser
 	a.browsers.engine = a.resolveApplicationBrowser
 	return a, nil
 }

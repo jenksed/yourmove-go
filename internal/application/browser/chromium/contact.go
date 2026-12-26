@@ -34,7 +34,7 @@ func (s *Session) FillContacts(ctx context.Context, approved browser.ContactValu
 	if err != nil {
 		return browser.ContactResult{}, err
 	}
-	ws, err := dialCDP(c, target.WebSocketURL)
+	ws, err := s.connect(c, target)
 	if err != nil {
 		return browser.ContactResult{}, err
 	}

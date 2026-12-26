@@ -17,7 +17,16 @@ import (
 	"github.com/jenksed/yourmove-go/internal/storage"
 )
 
+var startElectronFixture func() (func(), error)
+
 func main() {
+	if startElectronFixture != nil && os.Getenv("YOURMOVE_ELECTRON_QUALIFY") == "1" && os.Getenv("YOURMOVE_ELECTRON_HOST") != "" {
+		stop, err := startElectronFixture()
+		if err != nil {
+			log.Fatal(err)
+		}
+		defer stop()
+	}
 	dbPath, resumeDir, err := storage.ApplicationStorage()
 	if err != nil {
 		log.Fatal(err)
@@ -28,10 +37,15 @@ func main() {
 	}
 	defer db.Close()
 
-	application, err := app.New(app.Config{
+	hostKey := os.Getenv("YOURMOVE_ELECTRON_HOST")
+	config := app.Config{
 		DB: db, ResumeDir: resumeDir, TemplateFiles: templateFiles,
 		StaticFiles: staticFiles, FrontendDist: frontendDist, CoverLetterInstructions: coverLetterInstructions, ApplicationAnswerInstructions: applicationAnswerInstructions,
-	})
+	}
+	if hostKey != "" {
+		config.EmbeddedBrowser = electronConnection()
+	}
+	application, err := app.New(config)
 	if err != nil {
 		log.Fatal(err)
 	}
@@ -47,7 +61,11 @@ func main() {
 		log.Fatalf("YourMove HTTP server listen on %s: %v", addr, err)
 	}
 	fmt.Printf("Open http://%s\n", listener.Addr().String())
-	server := &http.Server{Handler: application.Handler()}
+	handler := application.Handler()
+	if hostKey != "" {
+		handler = protectElectronAPI(handler, hostKey)
+	}
+	server := &http.Server{Handler: handler}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	done := make(chan error, 1)

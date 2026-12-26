@@ -1,4 +1,6 @@
 const { app, BrowserWindow, WebContentsView, ipcMain, session } = require("electron");
+const { randomBytes } = require("node:crypto");
+const { createInterface } = require("node:readline");
 const { spawn } = require("node:child_process");
 const { existsSync } = require("node:fs");
 const path = require("node:path");
@@ -21,6 +23,13 @@ const dataDir = dataDirArg?.slice("--data-dir=".length) ||
     ? path.join(app.getPath("userData"), "workspace")
     : path.join(__dirname, ".data", "synthetic"));
 
+const hostKey = randomBytes(32).toString("hex");
+const allowedCDP = new Set([
+  "Runtime.evaluate", "Runtime.callFunctionOn", "DOM.getDocument",
+  "DOM.requestNode", "DOM.setFileInputFiles", "Page.bringToFront",
+]);
+let navigationEpoch = 0;
+let opportunityRequest = 0;
 let backend;
 let backendURL;
 let mainWindow;
@@ -74,7 +83,7 @@ function layout() {
       height: Math.max(100, height - toolbarHeight),
     });
   }
-  console.log(`[layout] content=${width}x${height} browser=${browserVisible}`);
+
 }
 
 function setBrowserVisible(visible) {
@@ -83,6 +92,7 @@ function setBrowserVisible(visible) {
     else mainWindow.contentView.removeChildView(employerView);
     employerViewAttached = visible;
   }
+  if (visible !== browserVisible) navigationEpoch++;
   browserVisible = visible;
   if (visible && appView && !appView.webContents.isDestroyed()) {
     void appView.webContents.insertCSS(compactContextCSS).catch(() => {});
@@ -94,47 +104,95 @@ function setBrowserVisible(visible) {
 async function startBackend() {
   const binaryPath = app.isPackaged
     ? path.join(process.resourcesPath, "backend", "yourmove-backend")
-    : path.join(__dirname, "dist-bin", "yourmove-backend");
+    : process.env.YOURMOVE_ELECTRON_QUALIFY === "1"
+      ? path.join(dataDir, "yourmove-backend")
+      : path.join(__dirname, "dist-bin", "yourmove-backend");
   if (!existsSync(binaryPath)) throw new Error(`YourMove backend is missing: ${binaryPath}. Run npm run build first.`);
 
   return new Promise((resolve, reject) => {
-    let output = "";
     backend = spawn(binaryPath, [], {
       cwd: app.getPath("userData"),
-      env: { ...process.env, YOURMOVE_DATA_DIR: dataDir, YOURMOVE_HTTP_PORT: "0" },
-      stdio: ["ignore", "pipe", "pipe"],
+      env: { ...process.env, YOURMOVE_DATA_DIR: dataDir, YOURMOVE_HTTP_PORT: "0", YOURMOVE_ELECTRON_HOST: hostKey },
+      stdio: ["pipe", "pipe", "pipe"],
     });
-    backend.stdout.setEncoding("utf8");
-    backend.stdout.on("data", (chunk) => {
-      output += chunk;
-      const match = output.match(/Open http:\/\/(127\.0\.0\.1:\d+)/);
+    backend.stdin.on("error", () => {});
+    createInterface({ input: backend.stdout }).on("line", (line) => {
+      const match = line.match(/^Open http:\/\/(127\.0\.0\.1:\d+)$/);
       if (match) {
         backendURL = `http://${match[1]}`;
         resolve(backendURL);
+      } else if (line.startsWith("Electron CDP ")) {
+        void replyToBackend(JSON.parse(line.slice("Electron CDP ".length)));
       }
     });
     backend.stderr.on("data", (chunk) => process.stderr.write(`[yourmove] ${chunk}`));
     backend.once("error", reject);
     backend.once("exit", (code, signal) => {
-      if (!serverStopping && code !== 0) {
-        const failure = new Error(`YourMove backend exited (${signal || code}) before startup completed: ${output}`);
-        reject(failure);
-        if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("toolbar:error", failure.message);
-      }
+      if (!serverStopping) reject(new Error(`YourMove backend exited (${signal || code})`));
     });
   });
 }
 
+async function replyToBackend(request) {
+  const { id, jobID, posting, token, method, params } = request;
+  let reply;
+  try {
+    const view = employerView?.webContents;
+    if (!browserVisible || !view || view.isDestroyed() || view.isLoadingMainFrame() ||
+        jobID !== activeOpportunity?.id || posting !== activeOpportunity.savedURL) {
+      throw new Error("Open the associated employer page before using browser actions.");
+    }
+    const url = view.getURL();
+    const currentToken = `${view.id}:${navigationEpoch}`;
+    if (method === "target") {
+      reply = { id, result: { url, token: currentToken } };
+    } else {
+      if (token !== currentToken || !allowedCDP.has(method)) {
+        throw new Error("The employer page changed or the browser command is unavailable.");
+      }
+      if (!view.debugger.isAttached()) view.debugger.attach("1.3");
+      const result = await view.debugger.sendCommand(method, params ?? {});
+      if (navigationEpoch !== Number(token.split(":")[1])) {
+        throw new Error("The employer page changed during the browser command.");
+      }
+      reply = { id, result };
+    }
+  } catch (error) {
+    reply = { id, error: error.message };
+  }
+  const encoded = JSON.stringify(reply);
+  backend.stdin.write((Buffer.byteLength(encoded) <= (2 << 20)
+    ? encoded : JSON.stringify({ id, error: "Browser response too large." })) + "\n");
+}
+
+function backendFetch(route, options = {}) {
+  return fetch(`${backendURL}${route}`, {
+    ...options, redirect: "error",
+    headers: { ...options.headers, "X-YourMove-Host": hostKey },
+  });
+}
+
+async function releaseOpportunity() {
+  const prior = activeOpportunity;
+  activeOpportunity = null;
+  navigationEpoch++;
+  if (prior) {
+    await backendFetch(`/jobs/${prior.id}/browser/stop`, {
+      method: "POST", headers: { Accept: "application/json" },
+    }).catch(() => {});
+  }
+}
+
 async function fetchOpportunity(id) {
   if (!/^\d+$/.test(String(id))) return null;
-  const response = await fetch(`${backendURL}/api/jobs/${id}/workspace`, { cache: "no-store" });
+  const response = await backendFetch(`/api/jobs/${id}/workspace`, { cache: "no-store" });
   if (!response.ok) return null;
   const snapshot = await response.json();
   const job = snapshot.job;
   if (!job || Number(job.id) !== Number(id)) return null;
   const postingURL = safeWebURL(job.url);
   if (!postingURL) return null;
-  return { id: Number(job.id), title: job.displayTitle || job.title || job.companyOrHost || "Saved opportunity", url: postingURL };
+  return { id: Number(job.id), title: job.displayTitle || job.title || job.companyOrHost || "Saved opportunity", url: postingURL, savedURL: job.url };
 }
 
 async function openOpportunityFromAppURL(rawURL) {
@@ -144,16 +202,16 @@ async function openOpportunityFromAppURL(rawURL) {
   if (url.origin !== backendURL) return;
   const match = url.pathname.match(/^\/jobs\/(\d+)\/?$/);
   if (!match) return;
-  setBrowserVisible(true);
-  const next = await fetchOpportunity(match[1]);
+  if (activeOpportunity?.id === Number(match[1])) return;
+  const request = ++opportunityRequest;
+  await releaseOpportunity();
+  const next = await fetchOpportunity(match[1]).catch(() => null);
+  if (request !== opportunityRequest) return;
   if (!next) {
     sendToolbarState({ error: "Could not load the saved opportunity destination." });
     return;
   }
-  if (activeOpportunity?.id === next.id && employerView.webContents.getURL() === next.url) {
-    sendToolbarState();
-    return;
-  }
+  setBrowserVisible(true);
   activeOpportunity = next;
   sendToolbarState({ url: next.url });
   try { await employerView.webContents.loadURL(next.url); }
@@ -191,8 +249,17 @@ function createWindow() {
       sandbox: true,
     },
   });
+  const trustedSession = session.fromPartition("yourmove-fielddesk");
+  trustedSession.webRequest.onBeforeRequest((details, callback) => {
+    callback({ cancel: new URL(details.url).origin !== backendURL });
+  });
+  trustedSession.webRequest.onBeforeSendHeaders((details, callback) => {
+    const headers = details.requestHeaders;
+    if (new URL(details.url).origin === backendURL) headers["X-YourMove-Host"] = hostKey;
+    callback({ requestHeaders: headers });
+  });
   appView = new WebContentsView({
-    webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true },
+    webPreferences: { session: trustedSession, contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
   const employerSession = session.fromPartition("persist:yourmove-employer");
   employerView = new WebContentsView({
@@ -211,6 +278,12 @@ function createWindow() {
 
   toolbarView.webContents.loadFile(path.join(__dirname, "toolbar.html"));
   appView.webContents.loadURL(`${backendURL}/jobs`);
+  employerSession.webRequest.onBeforeRequest((details, callback) => {
+    callback({ cancel: new URL(details.url).origin === backendURL });
+  });
+  employerView.webContents.on("did-start-navigation", (details) => {
+    if (details.isMainFrame) navigationEpoch++;
+  });
   employerView.webContents.on("did-navigate", (_event, url) => sendToolbarState({ url }));
   employerView.webContents.on("did-navigate-in-page", (_event, url) => sendToolbarState({ url }));
   employerView.webContents.on("page-title-updated", (_event, title) => sendToolbarState({ title }));
@@ -230,7 +303,10 @@ function createWindow() {
     if (browserVisible) void appView.webContents.insertCSS(compactContextCSS).catch(() => {});
   });
   appView.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(`${backendURL}/`)) return { action: "allow" };
+    if (url.startsWith(`${backendURL}/`)) {
+      void appView.webContents.loadURL(url);
+      return { action: "deny" };
+    }
     const target = safeWebURL(url);
     if (target) navigateEmployer(target);
     return { action: "deny" };
@@ -242,8 +318,19 @@ function createWindow() {
       if (target) navigateEmployer(target);
     }
   });
+  appView.webContents.on("will-redirect", (event) => {
+    if (!event.url.startsWith(`${backendURL}/`)) event.preventDefault();
+  });
   mainWindow.on("resize", layout);
-  mainWindow.on("closed", () => { mainWindow = null; });
+  mainWindow.on("closed", () => {
+    opportunityRequest++;
+    void releaseOpportunity();
+    for (const view of [appView, toolbarView, employerView]) {
+      if (!view.webContents.isDestroyed()) view.webContents.close();
+    }
+    employerViewAttached = browserVisible = false;
+    mainWindow = null;
+  });
   mainWindow.once("ready-to-show", () => mainWindow.show());
   appView.webContents.once("did-finish-load", () => mainWindow.show());
 }
@@ -256,7 +343,8 @@ ipcMain.on("toolbar:command", (event, command, value) => {
     case "forward": if (employerView.webContents.navigationHistory.canGoForward()) employerView.webContents.navigationHistory.goForward(); break;
     case "reload": employerView.webContents.reload(); break;
     case "fielddesk":
-      activeOpportunity = null;
+      opportunityRequest++;
+      void releaseOpportunity();
       setBrowserVisible(false);
       appView.webContents.loadURL(`${backendURL}/jobs`);
       break;
@@ -273,8 +361,13 @@ app.whenReady().then(async () => {
   try {
     await startBackend();
     createWindow();
+    if (!app.isPackaged && process.env.YOURMOVE_ELECTRON_QUALIFY === "1") {
+      await require("./fixtures/qualify.cjs")({ backendFetch, backendURL, appView, employerView });
+      app.quit();
+    }
   } catch (error) {
     console.error(error);
+    process.exitCode = 1;
     app.quit();
   }
 });

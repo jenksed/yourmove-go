@@ -33,6 +33,8 @@ var ErrNoPageTargets = browser.ErrNoPageTargets
 var ErrBrowserUnavailable = browser.ErrBrowserUnavailable
 
 type Session struct {
+	embedded   EmbeddedCall
+	jobID      int64
 	mu         sync.Mutex
 	cmd        *exec.Cmd
 	dir        string
@@ -280,7 +282,7 @@ func (s *Session) Close() error {
 		_ = s.cmd.Process.Kill()
 		_ = s.cmd.Wait()
 	}
-	if s.persistent {
+	if s.persistent || s.embedded != nil {
 		return nil
 	}
 	return os.RemoveAll(s.dir)
@@ -312,12 +314,16 @@ func (s *Session) rememberCurrentPage() {
 }
 
 type target struct {
+	token        string
 	Type         string `json:"type"`
 	URL          string `json:"url"`
 	WebSocketURL string `json:"webSocketDebuggerUrl"`
 }
 
 func (s *Session) target(ctx context.Context) (target, error) {
+	if s.embedded != nil {
+		return s.embeddedTarget(ctx)
+	}
 	request, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/json/list", s.port), nil)
 	if err != nil {
 		return target{}, err
@@ -406,7 +412,7 @@ func (s *Session) Focus(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	ws, err := dialCDP(c, t.WebSocketURL)
+	ws, err := s.connect(c, t)
 	if err != nil {
 		return err
 	}
@@ -429,7 +435,7 @@ func (s *Session) Observe(ctx context.Context) (browser.Observation, error) {
 	if err != nil {
 		return browser.Observation{}, err
 	}
-	ws, err := dialCDP(c, t.WebSocketURL)
+	ws, err := s.connect(c, t)
 	if err != nil {
 		return browser.Observation{}, fmt.Errorf("connect to local inspection tab: %w", err)
 	}
@@ -522,4 +528,9 @@ func (s *Session) lockContext(ctx context.Context) error {
 }
 
 // Engine reports the managed browser type for session status.
-func (s *Session) Engine() string { return "chromium" }
+func (s *Session) Engine() string {
+	if s.embedded != nil {
+		return "electron"
+	}
+	return "chromium"
+}

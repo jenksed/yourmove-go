@@ -34,7 +34,7 @@ var chooseDocumentInput = browser.ChooseDocumentInput
 var sameFileInputs = browser.SameFileInputs
 
 // cdpCall correlates each response by ID. Chrome may emit unrelated events.
-func cdpCall(ctx context.Context, ws *websocket.Conn, id int, method string, params any, dst any) error {
+func cdpCall(ctx context.Context, ws cdpWire, id int, method string, params any, dst any) error {
 	payload, _ := json.Marshal(map[string]any{"id": id, "method": method, "params": params})
 	if err := ws.Write(ctx, websocket.MessageText, payload); err != nil {
 		return err
@@ -66,7 +66,7 @@ func cdpCall(ctx context.Context, ws *websocket.Conn, id int, method string, par
 		return nil
 	}
 }
-func evaluateRead(ctx context.Context, ws *websocket.Conn, id int, expression string, out any) error {
+func evaluateRead(ctx context.Context, ws cdpWire, id int, expression string, out any) error {
 	var result struct {
 		Result struct {
 			Value json.RawMessage `json:"value"`
@@ -109,7 +109,7 @@ func (s *Session) attachDocument(ctx context.Context, path string, cover bool, d
 	if err != nil {
 		return AttachmentResult{}, err
 	}
-	ws, err := dialCDP(c, target.WebSocketURL)
+	ws, err := s.connect(c, target)
 	if err != nil {
 		return AttachmentResult{}, &PreflightError{Cause: err}
 	}
