@@ -1026,9 +1026,9 @@ export function WorkspacePage(): React.JSX.Element {
               </div>
 
               <div hidden={activity !== "apply" && activity !== "applied"} id="history">
-                {snapshot.job.id > 0 && <SubmissionSection jobId={snapshot.job.id} onRecorded={completionRecorded} onCorrected={correctionApplied} />}
-                {snapshot.job.id > 0 && <ApplicationFollowUpsSection jobId={snapshot.job.id} />}
-                <a className="button button-secondary" href="/jobs">Back to Opportunities</a>
+                {snapshot.job.id > 0 && applied && <ApplicationFollowUpsSection key="follow-ups" jobId={snapshot.job.id} />}
+                {snapshot.job.id > 0 && <SubmissionSection key="submission" jobId={snapshot.job.id} onRecorded={completionRecorded} onCorrected={correctionApplied} />}
+                {snapshot.job.id > 0 && !applied && <ApplicationFollowUpsSection key="follow-ups" jobId={snapshot.job.id} />}
               </div>
 
 

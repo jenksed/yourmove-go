@@ -126,6 +126,7 @@ export function WritingSection({
   const [loadError, setLoadError] = useState<string>("");
   const [selectedId, setSelectedId] = useState<string>("");
   const selectedIdRef = useRef("");
+  const referencesRef = useRef<HTMLDetailsElement>(null);
   selectedIdRef.current = selectedId;
   const [draft, setDraft] = useState<string>("");
   const [dirty, setDirty] = useState<boolean>(false);
@@ -356,7 +357,7 @@ export function WritingSection({
       setDirty(dirtyRef.current);
       setPendingOrigin(origin);
       setPendingSourceLabel(label);
-      setSaveNotice(origin ? `Started from ${label}. Review employer-specific wording, then save.` : "");
+      setSaveNotice("");
       setSaveError("");
     },
     [selected, dirty, draft],
@@ -369,7 +370,7 @@ export function WritingSection({
     setDirty(dirtyRef.current);
     setPendingOrigin(replaceCandidate.origin);
     setPendingSourceLabel(replaceCandidate.label);
-    setSaveNotice(`Started from ${replaceCandidate.label}. Review employer-specific wording, then save.`);
+    setSaveNotice("");
     setSaveError("");
     setReplaceCandidate(null);
   }, [selected, replaceCandidate]);
@@ -935,11 +936,11 @@ export function WritingSection({
           </div>
 
           <div className="writing-desk">
-            <div className="writing-editor" aria-live="polite">
+            <div className="writing-editor">
               {selected ? (
                 <>
                   <h3>{selected.label}</h3>
-                  <p className="small-muted">
+                  <p className="small-muted answer-save-state" aria-live="polite">
                     {embeddedDesk
                       ? [dirty ? "Unsaved edits" : selected.libraryAutoPrepared ? "Suggested answer · Review before saving" : selected.value !== "" ? "Answer saved" : "Needs answer",
                         selected.required ? "Required by employer" : "", selected.isManual ? "Manual entry on employer site" : ""].filter(Boolean).join(" · ")
@@ -1004,6 +1005,43 @@ export function WritingSection({
                       </div>
                     </div>
                   )}
+                  {embeddedDesk && (
+                    <button className="text-link writing-reference-link" type="button" aria-controls="question-references" onClick={() => {
+                      const references = referencesRef.current;
+                      if (!references) return;
+                      references.open = true;
+                      references.querySelector("summary")?.focus();
+                    }}>Find writing and evidence</button>
+                  )}
+                  <div className="fielddesk-answer-actions">
+                    <button
+                      className="button button-primary"
+                      type="button"
+                      disabled={saving || !canSave}
+                      onClick={() => void handleSave()}
+                    >
+                      {saving ? "Saving…" : "Save for this application only"}
+                    </button>
+                    {selected.libraryEligible && !selected.libraryAutoPrepared && selected.revision > 0 &&
+                      selected.value.trim() !== "" && selected.editable && snapshot.editingAllowed && !readOnly && (
+                        <button className="button button-secondary" type="button" disabled={dirty || saving || retaining}
+                          onClick={() => void retainSavedAnswer()}>{retaining ? "Keeping…" : "Keep for future applications"}</button>
+                      )}
+                    <details className="fielddesk-answer-more">
+                      <summary>More</summary>
+                      <div className="fielddesk-answer-more-menu">
+                        {selected.isManual && snapshot.editingAllowed && !readOnly && !editingQuestionText && <button className="button button-secondary" type="button" disabled={dirty} onClick={() => { setEditingQuestionText(true); setQuestionDraft(selected.label); }}>Edit question wording</button>}
+                        {dirty && <button className="button button-secondary" type="button" onClick={discardEdits}>Discard edits</button>}
+                        {selected.isManual && <button className="button button-secondary" type="button" disabled={dirty && draft.trim() === "" && selected.value === ""} onClick={() => void handleCopyManualAnswer()}>Copy answer</button>}
+                        {selected.isManual && snapshot.editingAllowed && !readOnly && (confirmingRemove ? (
+                          <>
+                            <button className="button button-danger" type="button" disabled={saving || dirty} onClick={() => void handleRemoveManualQuestion()}>{saving ? "Removing…" : "Confirm remove"}</button>
+                            <button className="button button-secondary" type="button" onClick={() => setConfirmingRemove(false)}>Keep question</button>
+                          </>
+                        ) : <button className="button button-danger" type="button" disabled={dirty} onClick={() => setConfirmingRemove(true)}>Remove question</button>)}
+                      </div>
+                    </details>
+                  </div>
                   <QuestionEditor
                     question={selected}
                     value={draft}
@@ -1039,35 +1077,6 @@ export function WritingSection({
                       {saveNotice}
                     </p>
                   )}
-                  <div className="fielddesk-answer-actions">
-                    <button
-                      className="button button-primary"
-                      type="button"
-                      disabled={saving || !canSave}
-                      onClick={() => void handleSave()}
-                    >
-                      {saving ? "Saving…" : "Save for this application only"}
-                    </button>
-                    {selected.libraryEligible && !selected.libraryAutoPrepared && selected.revision > 0 &&
-                      selected.value.trim() !== "" && selected.editable && snapshot.editingAllowed && !readOnly && (
-                        <button className="button button-secondary" type="button" disabled={dirty || saving || retaining}
-                          onClick={() => void retainSavedAnswer()}>{retaining ? "Keeping…" : "Keep for future applications"}</button>
-                      )}
-                    <details className="fielddesk-answer-more">
-                      <summary>More</summary>
-                      <div className="fielddesk-answer-more-menu">
-                        {selected.isManual && snapshot.editingAllowed && !readOnly && !editingQuestionText && <button className="button button-secondary" type="button" disabled={dirty} onClick={() => { setEditingQuestionText(true); setQuestionDraft(selected.label); }}>Edit question wording</button>}
-                        {dirty && <button className="button button-secondary" type="button" onClick={discardEdits}>Discard edits</button>}
-                        {selected.isManual && <button className="button button-secondary" type="button" disabled={dirty && draft.trim() === "" && selected.value === ""} onClick={() => void handleCopyManualAnswer()}>Copy answer</button>}
-                        {selected.isManual && snapshot.editingAllowed && !readOnly && (confirmingRemove ? (
-                          <>
-                            <button className="button button-danger" type="button" disabled={saving || dirty} onClick={() => void handleRemoveManualQuestion()}>{saving ? "Removing…" : "Confirm remove"}</button>
-                            <button className="button button-secondary" type="button" onClick={() => setConfirmingRemove(false)}>Keep question</button>
-                          </>
-                        ) : <button className="button button-danger" type="button" disabled={dirty} onClick={() => setConfirmingRemove(true)}>Remove question</button>)}
-                      </div>
-                    </details>
-                  </div>
                   {selected.isManual && copyNotice !== "" && (
                     <p className="form-notice" role="status">
                       {copyNotice}
@@ -1101,7 +1110,8 @@ export function WritingSection({
             </div>
 
             {selected && (
-              <details className={embeddedDesk ? "desk-references" : "desk-references desk-references-inline"} open={!embeddedDesk || undefined}>
+              <details ref={referencesRef} id="question-references"
+                className={embeddedDesk ? "desk-references" : "desk-references desk-references-inline"} open={!embeddedDesk || undefined}>
                 <summary>Previous writing and evidence</summary>
                 <aside className="previous-column" aria-label="Writing and evidence">
                 <PreviousWriting
@@ -1141,7 +1151,7 @@ export function WritingSection({
                           <p><strong>Situation</strong>{record.situation}</p>
                           <p><strong>Actions</strong>{record.actions}</p>
                           <p><strong>Outcome</strong>{record.outcome_state === "recorded" && record.outcome !== "" ? record.outcome : record.outcome_state === "unknown" ? "Unknown" : "Not recorded"}</p>
-                          <small>Reviewed by you · revision {record.revision}</small>
+                          <small>Reviewed by you</small>
                         </details>
                       ))}
                     </div>

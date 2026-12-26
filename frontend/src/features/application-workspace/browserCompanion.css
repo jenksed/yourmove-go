@@ -328,3 +328,48 @@
 .companion-recovery a { display: block; margin-top: 8px; }
 #save-opportunity { scroll-margin-top: 12px; }
 #save-opportunity .small-muted { margin: 0; }
+
+.companion-save { padding-top: 3px; }
+.posting-save-link { margin-top: 10px; }
+.posting-review .posting-source { color: var(--color-muted); margin-bottom: 10px; }
+.posting-review .posting-review-role { font-size: 19px; line-height: 1.25; }
+.posting-review .posting-checks {
+  background: var(--color-surface-muted);
+  border: 0;
+  border-inline-start: 2px solid var(--color-attention);
+  padding-inline: 12px;
+  margin-block: 12px;
+}
+.posting-checks li { line-height: 1.4; }
+.application-desk .desk-history { padding: 7px 2px; }
+.dedicated-preparation .preparation-materials { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 20px; }
+.preparation-status, .preparation-document-link { display: grid; gap: 2px; align-content: start; }
+.preparation-status span, .preparation-document-link span { color: var(--color-muted); font-size: 13px; overflow-wrap: anywhere; }
+.preparation-document-link { justify-self: end; }
+.preparation-document-link strong { text-decoration: underline; text-underline-offset: 3px; }
+.application-desk #writing .writing-reference-link { display: inline-block; min-height: 32px; padding-inline: 0; margin-bottom: 3px; }
+.dedicated-preparation #writing .writing-editor textarea {
+  font-size: 16px;
+  line-height: 1.65;
+  padding: 14px 16px;
+  min-height: clamp(175px, 29vh, 300px);
+}
+.dedicated-preparation #writing .writing-editor { padding-top: 12px; }
+@media (max-width: 620px) {
+  .dedicated-preparation .preparation-materials { grid-template-columns: 1fr; }
+  .preparation-document-link { justify-self: start; }
+}
+
+.application-desk #writing .writing-reference-link {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.preparation-document-link { text-decoration: none; }
+
+.dedicated-preparation #writing .writing-editor { gap: 6px; }
+.dedicated-preparation #writing .fielddesk-answer-actions { padding-block: 2px 6px; }

@@ -61,7 +61,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await captureWindow("12-resumed-preparation");
     assert.equal(await employer.executeJavaScript("document.cookie"), "yourmove_fixture=continued");
     await waitFor(() => evalDesk("document.body.innerText.includes('synthetic-electron.pdf')"), "recovered résumé");
-    await waitFor(() => evalDesk("document.body.innerText.includes('1 to answer · 2 saved')"), "outstanding and saved answers");
+    await waitFor(() => evalDesk("document.body.innerText.includes('2 saved, 1 to answer')"), "outstanding and saved answers");
     assert.equal(await evalDesk("document.querySelector('#question-select-value').textContent.trim()"), outstandingPrompt);
     await click("Employer application");
     await employer.executeJavaScript("document.querySelector('a').click()", true);
@@ -90,6 +90,12 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   input.attach("1.3");
   await input.sendCommand("Runtime.evaluate", { expression: "document.querySelector('#topic').focus()" });
   await input.sendCommand("Input.insertText", { text: "Existing applicant text" });
+  assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
+  await toolbarView.webContents.executeJavaScript("document.querySelector('#companion').click()");
+  await waitFor(() => employerView.getBounds().width === mainWindow.getContentBounds().width, "full-width employer site");
+  await captureWindow("04-employer-reading-mode");
+  await toolbarView.webContents.executeJavaScript("document.querySelector('#companion').click()");
+  await waitFor(() => appView.getBounds().width > 0, "restored companion");
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
   await waitFor(() => trusted.getURL().startsWith(`${backendURL}/workspace-companion?`) && !trusted.isLoadingMainFrame(), "automatic desk opening");
   const companionURL = trusted.getURL();
@@ -147,7 +153,8 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => evalDesk(`Boolean(${option})`), "project question option");
   await evalDesk(`${option}.click()`);
   assert.equal(await evalDesk("document.querySelector('#question-select-value').textContent.trim()"), prompt);
-  await evalDesk("document.querySelector('.desk-references summary').click()");
+  await click("Find writing and evidence");
+  assert.ok(await evalDesk("document.querySelector('.desk-references').open"));
   const validateLayout = async () => {
     assert.ok(await evalDesk(`(() => {
       const editor = document.querySelector('.writing-editor').getBoundingClientRect();
@@ -247,7 +254,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   assert.ok(await toolbarView.webContents.executeJavaScript(
     "document.querySelector('#status').getBoundingClientRect().bottom <= window.innerHeight"
   ));
-  await evalDesk("[...document.querySelectorAll('a')].find(a => a.textContent === 'Manage documents').click()");
+  await evalDesk("document.querySelector('.preparation-document-link').click()");
   assert.equal(trusted.getURL(), companionURL);
   mainWindow.close();
   assert.equal(mainWindow.isDestroyed(), false);
@@ -265,7 +272,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => trusted.getURL() === `${backendURL}/resumes` && !trusted.isLoadingMainFrame(), "document library");
   await fielddesk();
   await resume(applicationTitle, nextStep);
-  await waitFor(() => evalDesk("document.body.innerText.includes('1 to answer · 2 saved')"), "switch-back question progress");
+  await waitFor(() => evalDesk("document.body.innerText.includes('2 saved, 1 to answer')"), "switch-back question progress");
   if (process.env.YOURMOVE_SCREENSHOT_DIR) {
     await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
     await waitFor(() => trusted.getURL() === `${backendURL}/jobs` && !trusted.isLoadingMainFrame());

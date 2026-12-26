@@ -141,10 +141,6 @@ export function BrowserCompanionPage(): React.JSX.Element {
     <main className={associatedID
       ? `browser-companion application-desk ${activity === "preparation" ? "dedicated-preparation" : "employer-companion"}`
       : "browser-companion"}>
-      {!associatedID && (
-        <header className="companion-header"><span className="companion-brand">YourMove</span></header>
-      )}
-
       {!current || error && !jobsLoaded ? (
         <p className="companion-error" role="alert">{error || "YourMove could not identify this page."}</p>
       ) : !jobsLoaded ? (
@@ -172,6 +168,7 @@ export function BrowserCompanionPage(): React.JSX.Element {
                   onClick={() => setActivity("posting")}>Review posting</button>
                 <button type="button" aria-pressed={activity === "employer" || activity === "transfer"} disabled={draftDirty || capturing}
                   onClick={() => setActivity("employer")}>Employer application</button>
+                {matched.submissionCount > 0 && <a className="desk-history" href={`/jobs/${matched.id}#history`}>Application history</a>}
               </nav>
               {openingBrowser && activity !== "preparation" && <p className="companion-loading" role="status">Opening employer page…</p>}
               {browserError && activity !== "preparation" && (
@@ -201,7 +198,7 @@ export function BrowserCompanionPage(): React.JSX.Element {
         <section className="companion-save" aria-labelledby="companion-save-title">
           <p className="companion-section-label">{new URL(current).hostname}</p>
           <h1 id="companion-save-title">Review this posting</h1>
-          <a className="desk-link" href="#save-opportunity">Save opportunity</a>
+          <a className="button button-secondary posting-save-link" href="#save-opportunity">Save opportunity</a>
           <OpportunityReview jobId={0} workspace={null} onReadTitle={(title) => { if (!titleEdited) setPostingTitle(title); }} />
           <form id="save-opportunity" className="posting-retain" onSubmit={(event) => { event.preventDefault(); void keepCurrent(); }}>
             <h2>Save opportunity</h2>
@@ -286,12 +283,16 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, capturing, on
     <>
       <div hidden={activity !== "preparation"}>
         <div className="preparation-materials">
-          <div>
-            <strong>Application materials</strong>
-            {questionProgress && <p>{open} to answer · {saved} saved{manual > 0 && ` · ${manual} to check on employer site`}</p>}
-            <p>{selectedResume?.name || "No résumé selected"} · {continuation.letter?.hasBody ? "Cover letter saved" : "No cover letter saved"}</p>
+          <div className="preparation-status">
+            <strong>Preparation status</strong>
+            <span>{questionProgress ? saved || open ? `${saved} saved, ${open} to answer` : "No questions saved yet" : "Checking answers…"}</span>
+            {manual > 0 && <span>{manual} to check on the employer site</span>}
           </div>
-          <a className="button button-secondary" href={`/jobs/${id}?materials#documents`}>Manage documents</a>
+          <a className="preparation-document-link" href={`/jobs/${id}?materials#documents`}>
+            <strong>Manage documents</strong>
+            <span>{selectedResume?.name || "No résumé selected"}</span>
+            <span>{continuation.letter?.hasBody ? "Cover letter saved" : "No cover letter saved"}</span>
+          </a>
         </div>
         <WritingSection jobId={id} destination={url} active={activity === "preparation"}
           readOnly={!workspace.answerEditingAllowed}

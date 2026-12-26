@@ -10,12 +10,14 @@
   <body>
     <header class="bar">
       <button id="fielddesk" class="fielddesk" title="Return to Fielddesk">Fielddesk</button>
-      <div class="navigation" aria-label="Browser navigation">
+      <span id="opportunity" class="opportunity" hidden></span>
+      <button id="browse" type="button" aria-expanded="false" aria-controls="address-form">Open website…</button>
+      <div class="navigation" aria-label="Browser navigation" hidden>
         <button id="back" aria-label="Back" title="Back">←</button>
         <button id="forward" aria-label="Forward" title="Forward">→</button>
         <button id="reload" aria-label="Reload" title="Reload">↻</button>
       </div>
-      <form id="address-form" class="address-form">
+      <form id="address-form" class="address-form" hidden>
         <input id="address" type="text" inputmode="url" aria-label="Current destination" placeholder="Open an employer posting" autocomplete="url" spellcheck="false" />
         <button type="submit" title="Go">Go</button>
       </form>

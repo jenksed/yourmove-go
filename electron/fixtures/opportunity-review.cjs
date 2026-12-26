@@ -76,13 +76,13 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await request(`/api/resumes/${resume.id}/family`, { family_id: families[0].id, primary: true });
 
   await waitFor(() => trusted.getURL() === backendURL + "/jobs" && !trusted.isLoadingMainFrame(), "Fielddesk");
-  await toolbarView.webContents.executeJavaScript(`document.querySelector('#address').value = ${JSON.stringify(platform)};
+  await toolbarView.webContents.executeJavaScript(`document.querySelector('#browse').click();
+    document.querySelector('#address').value = ${JSON.stringify(platform)};
     document.querySelector('#address-form').requestSubmit();`, true);
   await waitFor(() => employer.getURL() === platform && !employer.isLoadingMainFrame(), "platform employer page");
   await captureWindow("18-embedded-browsing");
   await button("Read posting");
   await text("Employer posting data");
-  await text("Improve incident response for production services.");
   await text("Incident response rotation");
   await text("Previous writing (1)");
   await text("platform-reliability.pdf");
@@ -92,6 +92,8 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await text("Coordinated incident response and service recovery.");
   assert.equal(await evaluate(`document.querySelector('#posting-evidence-${reviewedIncident} a').getAttribute('href')`), `/career-evidence/${reviewedIncident}`);
   await captureWindow("07-populated-posting-review");
+  await evaluate("document.querySelector('.posting-review-section:last-child details').open = true");
+  await text("Improve incident response for production services.");
   const editor = trusted.debugger;
   editor.attach("1.3");
   const employerInput = "[...document.querySelectorAll('.posting-retain label')].find(label => label.textContent.trimStart().startsWith('Employer'))?.querySelector('input')";
@@ -150,6 +152,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   if (process.env.YOURMOVE_SCREENSHOT_DIR) {
     // Seed a confirmed local history item, with no employer submission.
     const historyPath = `/api/jobs/${historical.id}`;
+    await request(historyPath + "/resume", { resume_id: resume.id });
     const { token } = await request(historyPath + "/submission-review", {});
     await request(historyPath + "/submit", { confirm: "yes", notes: "Synthetic history only", submission_token: token });
     const { submissions } = await request(historyPath + "/submissions");
@@ -166,11 +169,20 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await evaluate(`location.href = '/jobs/${historical.id}#history'`);
     await text("Synthetic technical interview");
     await text("Prepare incident response examples");
+    await waitFor(() => evaluate("Boolean(document.querySelector('#submission details'))"), "recorded submission details");
+    await evaluate("document.querySelector('#submission details').open = true");
+    await text("Download exact résumé");
     await evaluate("document.querySelector('#interviews-heading').scrollIntoView({block:'center', behavior:'instant'})");
     await captureWindow("23-interviews-and-next-actions");
     const complete = "[...document.querySelectorAll('[aria-labelledby=next-actions-heading] button')].find(item => item.textContent === 'Complete')";
     await evaluate(`${complete}.click()`);
     await waitFor(() => evaluate("Boolean(document.querySelector('[aria-labelledby=next-actions-heading] li.is-complete'))"), "local next action completed");
+    await button("Add interview");
+    await evaluate(`const field = document.querySelector('input[type=datetime-local]');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(field, ${JSON.stringify(future)});
+      field.dispatchEvent(new Event('input', { bubbles: true }));`);
+    await button("Save interview");
+    await text("Interview saved.");
   }
   console.log("PASS: two Electron posting reviews. Platform: reviewed incident evidence, previous writing, routed résumé, clearance open, retained from the browser. Warehouse: missing metadata, selected-text recovery, reviewed audit evidence, forklift and weekend requirements open, no writing or résumé suggestion. Preparation accessible for both; no capture, Fill, or submission triggered by review.");
 };

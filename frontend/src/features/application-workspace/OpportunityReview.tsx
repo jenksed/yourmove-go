@@ -128,29 +128,20 @@ export function OpportunityReview({ jobId, workspace, onReadTitle }: {
       {error && <p role="alert" className="companion-error">{error}</p>}
       {review && (
         <>
-          {review.title && !jobId && <h2>{review.title}</h2>}
-          <div className="posting-review-section">
-            <h2>From the posting</h2>
-            <p className="small-muted">{sourceLabels[review.source]}</p>
-            {!review.source ? (
-              <p>Highlight responsibilities or requirements in the employer page, then choose Review selected text.</p>
-            ) : (
-              <>
-                {review.details?.length ? <details open>
-                  <summary>Role and posting details</summary>
-                  <ul>{review.details.map(renderExcerpt)}</ul>
-                </details> : <p>No role details surfaced in this text.</p>}
-                {requirements.length > 0 && <details open>
-                  <summary>Requirements and preferences</summary>
-                  <ul>{requirements.map(renderExcerpt)}</ul>
-                </details>}
-                <p className="small-muted">These are excerpts. Check the full posting for context.</p>
-              </>
-            )}
+          {review.title && !jobId && <h2 className="posting-review-role">{review.title}</h2>}
+          {review.source && <p className="posting-source">{sourceLabels[review.source]}</p>}
+          <div className="posting-review-section posting-checks">
+            <h2>What to check</h2>
+            {requirements.length === 0 ? <p>Check the employer’s requirements. None were identified in the available text.</p> :
+              openRequirements.length > 0 ? <details open>
+                <summary>{openRequirements.length} {openRequirements.length === 1 ? "excerpt" : "excerpts"} to investigate</summary>
+                <p className="small-muted">No reviewed evidence surfaced for these excerpts. Check your records and whether each item is mandatory.</p>
+                <ul>{openRequirements.map((item) => <li key={item.heading + item.text}>{item.text}</li>)}</ul>
+              </details> : <p>Related evidence surfaced for each extracted requirement. Check scope and proficiency against the full posting before deciding.</p>}
           </div>
           {(review.source || evidence.length > 0 || review.writing?.length || selectedResume || review.resume.resumeId > 0) ? <div className="posting-review-section">
-            <h2>Reviewed evidence and previous writing</h2>
-            <p className="small-muted">Suggested by shared wording. Open the sources to judge relevance.</p>
+            <h2>From your career records</h2>
+            <p className="small-muted">Shared wording suggests where to look. Open a record to judge relevance.</p>
             {evidence.length ? <ul>
               {evidence.map((hit) => <li key={hit.id} id={`posting-evidence-${hit.id}`}>
                 <details>
@@ -182,13 +173,23 @@ export function OpportunityReview({ jobId, workspace, onReadTitle }: {
             {!selectedResume && review.resume.resumeId === 0 && <p className="small-muted">No résumé suggestion from your routing rules.</p>}
           </div> : null}
           <div className="posting-review-section">
-            <h2>What to check</h2>
-            {requirements.length === 0 ? <p>Check the employer’s requirements. None were identified in the available text.</p> :
-              openRequirements.length > 0 ? <details open>
-                <summary>{openRequirements.length} {openRequirements.length === 1 ? "excerpt" : "excerpts"} to investigate</summary>
-                <p className="small-muted">No reviewed evidence surfaced for these excerpts. Check your records and whether each item is mandatory.</p>
-                <ul>{openRequirements.map((item) => <li key={item.heading + item.text}>{item.text}</li>)}</ul>
-              </details> : <p>Related evidence surfaced for each extracted requirement. Check scope and proficiency against the full posting before deciding.</p>}
+            <h2>Posting excerpts</h2>
+            {!review.source && <p className="small-muted">{sourceLabels[review.source]}</p>}
+            {!review.source ? (
+              <p>Highlight responsibilities or requirements in the employer page, then choose Review selected text.</p>
+            ) : (
+              <>
+                {review.details?.length ? <details>
+                  <summary>Role and posting details</summary>
+                  <ul>{review.details.map(renderExcerpt)}</ul>
+                </details> : <p>No role details surfaced in this text.</p>}
+                {requirements.length > 0 && <details>
+                  <summary>Requirements and preferences</summary>
+                  <ul>{requirements.map(renderExcerpt)}</ul>
+                </details>}
+                <p className="small-muted">These are excerpts. Check the full posting for context.</p>
+              </>
+            )}
           </div>
         </>
       )}

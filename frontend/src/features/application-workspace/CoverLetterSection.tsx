@@ -373,7 +373,6 @@ export function CoverLetterSection({
       <div className="section-heading">
         <div>
           <h2 id="letters-title">Cover letter</h2>
-          <p className="section-subtitle">Saved letter for this opportunity, or start a new one from a blank page or a prior letter.</p>
         </div>
       </div>
 
@@ -414,7 +413,7 @@ export function CoverLetterSection({
             </p>
           )}
           <div className="field field-full">
-            <label htmlFor="letter-body">Letter text</label>
+            <label htmlFor="letter-body">Letter text <span className="small-muted" aria-live="polite">{dirty ? "· Unsaved edits" : "· Saved"}</span></label>
             <textarea
               id="letter-body"
               rows={14}

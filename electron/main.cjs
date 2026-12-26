@@ -7,7 +7,7 @@ const path = require("node:path");
 
 app.setName("YourMove Electron");
 
-const toolbarHeight = 54;
+const toolbarHeight = 47;
 const toolbarNoticeHeight = 32;
 const draftNotice = "Save or discard your draft before leaving.";
 const sidebarWidth = 420;
@@ -45,6 +45,7 @@ let toolbarView;
 let employerViewAttached = false;
 let activeOpportunity = null;
 let browserVisible = false;
+let companionVisible = true;
 let serverStopping = false;
 let draftDirty = false;
 
@@ -119,7 +120,8 @@ function sendToolbarState(extra = {}) {
     canGoBack: Boolean(employerView?.webContents.navigationHistory.canGoBack()),
     canGoForward: Boolean(employerView?.webContents.navigationHistory.canGoForward()),
     browserVisible,
-    opportunityOpen: Boolean(activeOpportunity),
+    companionVisible,
+    opportunityTitle: activeOpportunity?.title || "",
     appearance,
     error: toolbarNotice,
     ...extra,
@@ -130,9 +132,10 @@ function sendToolbarState(extra = {}) {
 function layout() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const { width, height } = mainWindow.getContentBounds();
-  const deskWidth = Math.min(sidebarWidth, Math.max(320, Math.round(width * .32)));
+  const deskWidth = companionVisible ? Math.min(sidebarWidth, Math.max(320, Math.round(width * .32))) : 0;
   const top = toolbarHeight + (toolbarNotice ? toolbarNoticeHeight : 0);
   toolbarView.setBounds({ x: 0, y: 0, width, height: top });
+  appView.setVisible(!browserVisible || companionVisible);
   appView.setBounds({
     x: 0,
     y: top,
@@ -151,6 +154,7 @@ function layout() {
 }
 
 function setBrowserVisible(visible) {
+  if (!visible) companionVisible = true;
   if (mainWindow && employerView && visible !== employerViewAttached) {
     if (visible) mainWindow.contentView.addChildView(employerView);
     else mainWindow.contentView.removeChildView(employerView);
@@ -529,7 +533,13 @@ ipcMain.on("toolbar:command", (event, command, value) => {
         void appView.webContents.loadURL(`${backendURL}/jobs`).catch(() => {});
       }
       break;
-    case "companion": if (browserVisible || activeOpportunity) openCompanion(); break;
+    case "companion":
+      if (browserVisible) {
+        companionVisible = !companionVisible;
+        layout();
+        sendToolbarState();
+      }
+      break;
     default: break;
   }
 });

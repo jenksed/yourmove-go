@@ -61,10 +61,12 @@ See `RULES.md` R6–R10 for specific failure modes and verification criteria.
 
 Full-width Preparation is the primary application workspace. It shows saved and open answers from Go’s question projection, with materials and a direct route to the existing document selector. The active question and editor lead. Previous writing and reviewed evidence are available on demand, and question provenance stays accessible beside the editor.
 
-The employer application presents the live page and a compact companion. Capture can lead directly back to Preparation, and returning to the employer application keeps the open page. Transfer review displays the destination and included material before the applicant authorizes Fill. Errors remain visible in the activity where they block the next step. Submission stays with the applicant.
+The desktop opens with task navigation. The address and browser navigation appear during browsing, and an explicit Open website control makes them available from other views. The employer application presents the live page and a compact companion. Hide workspace gives the employer page the full window. Show workspace restores the same view and preserves the live page. Capture can lead directly back to Preparation, and returning to the employer application keeps the open page. Transfer review displays the destination and included material before the applicant authorizes Fill. Errors remain visible in the activity where they block the next step. Submission stays with the applicant.
 
 ## Fielddesk: continue work first
 
-Fielddesk leads with unfinished applications and their Go-projected progress. Two side-by-side panels below keep the suggested opportunity and follow-through visible. At narrow widths the panels stack. Search, filters and bulk controls belong with the opportunity list.
+Fielddesk pairs unfinished applications and their Go-projected progress with a dated follow-through column. The existing suggestion appears beside the active work and the rationale follows the resume entry when it refers to the same opportunity. The two working regions stack at constrained widths. Search, filters and bulk controls belong with Saved opportunities.
 
 Use the forest-green accent for focus and meaningful actions in both appearances. Keep comfortable writing measures, plain section hierarchy and restrained separators. Preserve effective collection-and-detail layouts in the libraries.
+
+Posting review leads with requirements to investigate and related career material, with original excerpts available for inspection. Recorded opportunities lead with interviews and next actions while preserving access to the local submission and its materials.

@@ -105,16 +105,13 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
     setError("");
     setNotice("");
     try {
-      const interviewStartsAt = editingInterviewId === null
-        ? startsAt.trim().replace(" ", "T")
-        : startsAt;
       if (editingInterviewId === null) {
-        await saveInterview(jobId, { submissionId, title: interviewTitle, startsAt: interviewStartsAt });
+        await saveInterview(jobId, { submissionId, title: interviewTitle, startsAt });
       } else {
         const current = data?.interviews.find((item) => item.id === editingInterviewId);
         await updateInterview(jobId, editingInterviewId, {
           title: interviewTitle,
-          startsAt: interviewStartsAt,
+          startsAt,
           completed: current?.completed ?? false,
         });
       }
@@ -245,7 +242,6 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
         <div className="section-heading">
         <div>
           <h2 id="application-follow-ups-title">Follow-through</h2>
-            <p className="small-muted">Interviews and next steps stay attached to the application you recorded.</p>
         </div>
       </div>
       {loading && <p role="status">Loading application follow-ups…</p>}
@@ -284,21 +280,8 @@ export function ApplicationFollowUpsSection({ jobId }: { jobId: number }): React
                 <input maxLength={120} required value={interviewTitle} onChange={(event) => setInterviewTitle(event.target.value)} />
               </label>
               <label className="field">
-                Date and time <span className="small-muted">(local)</span>
-                {editingInterviewId === null ? (
-                  <input
-                    required
-                    type="text"
-                    inputMode="text"
-                    pattern="[0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}"
-                    placeholder="2026-12-29 10:00"
-                    value={startsAt}
-                    onChange={(event) => setStartsAt(event.target.value)}
-                  />
-                ) : (
-                  <input type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
-                )}
-                <span className="field-hint">For a new interview, enter YYYY-MM-DD HH:MM in 24-hour local time.</span>
+                Date and time <span className="small-muted">(local time)</span>
+                <input required type="datetime-local" value={startsAt} onChange={(event) => setStartsAt(event.target.value)} />
               </label>
               <div className="follow-up-form-actions">
                 <button className="button button-primary" type="submit" disabled={busy}>
