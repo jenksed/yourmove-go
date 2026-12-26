@@ -48,7 +48,7 @@ type manualQuestionSaveInput struct {
 	OriginClear    bool   `json:"origin_clear"`
 }
 
-type manualQuestionDeleteInput struct {
+type manualQuestionRevisionInput struct {
 	Revision int64 `json:"revision"`
 }
 
@@ -87,15 +87,17 @@ func toManualWritingQuestion(q manualApplicationQuestion, suggestions []answerLi
 func (a *App) manualWritingRow(q manualApplicationQuestion) (writingQuestionJSON, error) {
 	out := toManualWritingQuestion(q, nil)
 	field := manualQuestionField(q.Key, q.Question)
-	if out.Value == "" && answerLibraryEligible(field, true) {
-		if entry, ok := a.libraryAutoForLabel(q.Question); ok {
-			out.Value = entry.Answer
-			out.Source = libraryAutoSource
-			out.LocalStatus = "Automatically prepared from Answer Library; review and save locally. Complete it on the employer website yourself; automatic Fill is unavailable."
-			out.LibraryAutoEntryID = entry.ID
-			out.LibraryAutoRevision = entry.Revision
-			out.LibraryAutoQuestion = entry.OriginalQuestion
-			out.LibraryAutoPrepared = true
+	if out.LibraryEligible {
+		if out.Value == "" {
+			if entry, ok := a.libraryAutoForLabel(q.Question); ok {
+				out.Value = entry.Answer
+				out.Source = libraryAutoSource
+				out.LocalStatus = "Automatically prepared from Answer Library; review and save locally. Complete it on the employer website yourself; automatic Fill is unavailable."
+				out.LibraryAutoEntryID = entry.ID
+				out.LibraryAutoRevision = entry.Revision
+				out.LibraryAutoQuestion = entry.OriginalQuestion
+				out.LibraryAutoPrepared = true
+			}
 		}
 		synthetic := preparedQuestion{JobID: q.JobID, Destination: q.Destination, Field: field, Key: q.Key, Value: out.Value, Revision: q.Revision, Editable: true}
 		if suggestions, err := a.answerLibrarySuggestionsForQuestions([]preparedQuestion{synthetic}); err != nil {
@@ -322,9 +324,77 @@ func (a *App) saveManualWritingLibrary(tx *sql.Tx, job Job, key, question, answe
 	if existing > 0 {
 		return nil
 	}
-	now := answerLibraryTimestamp()
-	_, err = tx.Exec(`INSERT INTO answer_library(original_question,answer,source_employer,source_job_title,source_host,source_job_id,source_destination,source_provider,source_question_key,source_revision,source_inspection_id,source_inspection_fingerprint,source_field_id,source_field_kind,source_kind,early_discovery_source,early_fingerprint,early_source_question_id,early_answer_revision,question_terms,answer_terms,search_index_version,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)`, question, answer, job.Company, job.Title, job.Host, job.ID, job.URL, browser.PostingPlatform(job.URL), key, revision, 0, "", key, "manual", "manual", "", "", "", 0, answerLibraryIndexTerms(question), answerLibraryIndexTerms(answer), answerLibrarySearchIndexVersion, now, now)
+	_, err = insertManualLibraryCopy(tx, job, key, question, answer, revision)
 	return err
+}
+
+func insertManualLibraryCopy(tx *sql.Tx, job Job, key, question, answer string, revision int64) (sql.Result, error) {
+	now := answerLibraryTimestamp()
+	return tx.Exec(`INSERT INTO answer_library(original_question,answer,source_employer,source_job_title,source_host,source_job_id,source_destination,source_provider,source_question_key,source_revision,source_inspection_id,source_inspection_fingerprint,source_field_id,source_field_kind,source_kind,early_discovery_source,early_fingerprint,early_source_question_id,early_answer_revision,question_terms,answer_terms,search_index_version,created_at,updated_at,revision) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,1)
+		ON CONFLICT(source_job_id,source_destination,source_provider,source_question_key,source_revision) DO NOTHING`, question, answer, job.Company, job.Title, job.Host, job.ID, job.URL, browser.PostingPlatform(job.URL), key, revision, 0, "", key, "manual", "manual", "", "", "", 0, answerLibraryIndexTerms(question), answerLibraryIndexTerms(answer), answerLibrarySearchIndexVersion, now, now)
+}
+
+// manualQuestionLibraryAPI retains the saved revision independently. The
+// legacy combined save still applies its separate equivalence policy.
+func (a *App) manualQuestionLibraryAPI(w http.ResponseWriter, r *http.Request) {
+	job, ok := a.manualJob(w, r)
+	if !ok {
+		return
+	}
+	key := r.PathValue("key")
+	if !validManualQuestionKey(key) {
+		writeResumeError(w, http.StatusNotFound, "Unknown manual question")
+		return
+	}
+	var input manualQuestionRevisionInput
+	if !decodeResumeJSON(w, r, 4<<10, &input) {
+		return
+	}
+	tx, err := a.db.Begin()
+	if err != nil {
+		writeResumeError(w, http.StatusInternalServerError, "Unable to keep reusable writing")
+		return
+	}
+	defer tx.Rollback()
+	var question, answer string
+	var revision int64
+	err = tx.QueryRow(`SELECT question,answer,revision FROM manual_application_questions
+		WHERE job_id=? AND destination=? AND question_key=?`, job.ID, job.URL, key).Scan(&question, &answer, &revision)
+	if errors.Is(err, sql.ErrNoRows) || (err == nil && revision != input.Revision) {
+		writeResumeError(w, http.StatusConflict, "This saved answer changed. Review the current answer before keeping it.")
+		return
+	}
+	if err != nil {
+		writeResumeError(w, http.StatusInternalServerError, "Unable to read the saved answer")
+		return
+	}
+	if strings.TrimSpace(answer) == "" || !validAnswerLibraryText(answer) || !answerLibraryEligible(manualQuestionField(key, question), true) {
+		writeResumeError(w, http.StatusUnprocessableEntity, "Only eligible saved narrative answers can be kept.")
+		return
+	}
+	result, err := insertManualLibraryCopy(tx, job, key, question, answer, revision)
+	if err != nil {
+		writeResumeError(w, http.StatusInternalServerError, "Unable to keep reusable writing")
+		return
+	}
+	inserted, err := result.RowsAffected()
+	if err != nil {
+		writeResumeError(w, http.StatusInternalServerError, "Unable to keep reusable writing")
+		return
+	}
+	var entry AnswerLibraryEntry
+	err = scanAnswerLibraryEntry(tx.QueryRow(`SELECT `+answerLibrarySelectColumns+` FROM answer_library
+		WHERE source_job_id=? AND source_destination=? AND source_question_key=? AND source_revision=? AND source_kind='manual'`,
+		job.ID, job.URL, key, revision), &entry)
+	if err != nil {
+		writeResumeError(w, http.StatusInternalServerError, "Unable to read the reusable copy")
+		return
+	}
+	if err := tx.Commit(); err != nil {
+		writeResumeError(w, http.StatusInternalServerError, "Unable to keep reusable writing")
+		return
+	}
+	writeLibraryPromotion(w, entry, inserted == 1)
 }
 
 // DELETE /api/jobs/{id}/manual-questions/{key} removes one applicant-authored
@@ -343,7 +413,7 @@ func (a *App) manualQuestionDeleteAPI(w http.ResponseWriter, r *http.Request) {
 		writeResumeError(w, http.StatusNotFound, "Unknown manual question")
 		return
 	}
-	var input manualQuestionDeleteInput
+	var input manualQuestionRevisionInput
 	if !decodeResumeJSON(w, r, 4<<10, &input) {
 		return
 	}

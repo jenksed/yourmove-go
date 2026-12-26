@@ -80,6 +80,19 @@ sh scripts/qualify.sh
 
 The check enters synthetic text in the embedded form, captures through the companion, selects a question, opens reviewed evidence, reuses previous writing, saves the answer in the companion, and activates the existing **Fill Application** button. It checks the resulting answer, preservation of existing text, exact attached file bytes, a refused Capture after navigation away, and zero submit events. It also checks draft protection, switches between two opportunities, then launches the same build on the same synthetic workspace to verify the return destination, persistent cookie, selected résumé, saved answers and continued preparation. A separate synthetic workspace checks two posting reviews in Electron, including retention, missing metadata, selected text, evidence sources, and different writing and résumé results.
 
+## Keep useful writing
+
+Save the answer for the current application first. On an eligible saved
+narrative, choose **Keep for future applications**. The preparation desk
+opens the reusable copy with its source and any linked Career Evidence.
+Use **Save reusable copy** to remove employer-specific details or revise
+the wording. The application answer keeps its original text.
+
+For a later role, check **Previous writing** in posting review or beside the
+question you are preparing. **Preview full text** and **Use as starting draft**
+place the reusable wording into that application's editor for adaptation.
+Keeping writing does not create a reviewed Career Evidence record.
+
 ## Current boundaries
 
 - Existing opportunity, career evidence, previous writing, documents, submissions, and other Go/React screens remain available in Fielddesk.

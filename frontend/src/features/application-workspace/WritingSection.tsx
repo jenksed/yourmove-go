@@ -15,6 +15,7 @@ import {
   fetchBrief,
   fetchQuestions,
   captureQuestions,
+  promoteToLibrary,
   saveAnswer,
   saveManualAnswer,
   type AssistanceSnapshot,
@@ -23,6 +24,7 @@ import {
   type WritingQuestion,
 } from "./writingApi";
 import { browserAction } from "./continuationApi";
+import { ReusableWritingDialog } from "./ReusableWritingDialog";
 import { PreviousWriting, type PendingSource } from "./PreviousWriting";
 import { setUnsaved } from "../../shared/unsaved";
 import { fetchStudioEvidence, type StudioEvidenceRecord } from "../career/studioApi";
@@ -135,6 +137,8 @@ export function WritingSection({
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
   const [saveError, setSaveError] = useState<string>("");
+  const [retaining, setRetaining] = useState(false);
+  const [retainedEntryId, setRetainedEntryId] = useState(0);
   const [saveNotice, setSaveNotice] = useState<string>("");
   const [navNotice, setNavNotice] = useState<string>("");
   const [saving, setSaving] = useState<boolean>(false);
@@ -370,7 +374,7 @@ export function WritingSection({
     setReplaceCandidate(null);
   }, [selected, replaceCandidate]);
 
-  const handleSave = useCallback(async (toLibrary = false) => {
+  const handleSave = useCallback(async () => {
     if (!selected || !snapshot?.editingAllowed || readOnly) return;
     setSaveError("");
     setSaveNotice("");
@@ -387,7 +391,6 @@ export function WritingSection({
           question: questionChanged ? questionDraft.trim() : undefined,
           answer: draft,
           revision: baselineRevision,
-          save_to_library: toLibrary,
           origin_entry_id: autoEntryId || undefined,
           origin_revision: autoRevision || undefined,
         });
@@ -398,13 +401,12 @@ export function WritingSection({
         setReplaceCandidate(null);
         setEditingQuestionText(false);
         setBaselineRevision(result.question.revision);
-        setSaveNotice(toLibrary ? "Saved for this application and available in the Answer Library." : "Saved for this application only. Complete it on the employer website yourself; nothing was filled automatically.");
+        setSaveNotice("Saved for this application only.");
         onMaterialSaved();
         await reload();
         return;
       }
       const result = await saveAnswer(jobId, {
-        save_to_library: toLibrary,
         question_key: selected.key,
         revision: baselineRevision,
         destination,
@@ -423,7 +425,7 @@ export function WritingSection({
       setPendingOrigin(null);
       setReplaceCandidate(null);
       setBaselineRevision(result.revision);
-      setSaveNotice(toLibrary ? "Saved for this application and available in the Answer Library. Existing reusable answers remain unchanged; edit them explicitly in the library." : "Saved for this application only. Nothing was filled on the employer website.");
+      setSaveNotice("Saved for this application only.");
       onMaterialSaved();
       await reload();
       void result;
@@ -433,6 +435,22 @@ export function WritingSection({
       setSaving(false);
     }
   }, [selected, snapshot, jobId, destination, draft, reusable, baselineRevision, pendingOrigin, reload, onMaterialSaved, readOnly, editingQuestionText, questionDraft]);
+
+  async function retainSavedAnswer() {
+    if (!selected || dirtyRef.current || saving || retaining) return;
+    setRetaining(true);
+    setSaveError("");
+    try {
+      const retained = await promoteToLibrary(jobId, {
+        question_key: selected.key, revision: selected.revision, early: selected.isEarly, manual: selected.isManual,
+      });
+      setRetainedEntryId(retained.entryId);
+    } catch (reason) {
+      setSaveError(reason instanceof Error ? reason.message : "Unable to keep reusable writing.");
+    } finally {
+      setRetaining(false);
+    }
+  }
 
   const handleAddManualQuestion = useCallback(async () => {
     if (!snapshot?.editingAllowed || readOnly || manualQuestionText.trim() === "") return;
@@ -698,6 +716,10 @@ export function WritingSection({
 
   return (
     <section className="panel fielddesk-question-desk" aria-labelledby="writing-title" id="writing">
+      {retainedEntryId > 0 && <ReusableWritingDialog entryId={retainedEntryId} onClose={() => {
+        setRetainedEntryId(0);
+        void reload();
+      }} />}
       <div className="section-heading">
         <div>
           <h2 id="writing-title">Questions</h2>
@@ -1017,11 +1039,15 @@ export function WritingSection({
                     >
                       {saving ? "Saving…" : "Save for this application only"}
                     </button>
+                    {selected.libraryEligible && !selected.libraryAutoPrepared && selected.revision > 0 &&
+                      selected.value.trim() !== "" && selected.editable && snapshot.editingAllowed && !readOnly && (
+                        <button className="button button-secondary" type="button" disabled={dirty || saving || retaining}
+                          onClick={() => void retainSavedAnswer()}>{retaining ? "Keeping…" : "Keep for future applications"}</button>
+                      )}
                     <details className="fielddesk-answer-more">
                       <summary>More</summary>
                       <div className="fielddesk-answer-more-menu">
                         {selected.isManual && snapshot.editingAllowed && !readOnly && !editingQuestionText && <button className="button button-secondary" type="button" disabled={dirty} onClick={() => { setEditingQuestionText(true); setQuestionDraft(selected.label); }}>Edit question wording</button>}
-                        {selected.libraryEligible && <button className="button button-secondary" type="button" disabled={saving || !selected.editable || !snapshot.editingAllowed || readOnly || !draft.trim()} onClick={() => void handleSave(true)}>{saving ? "Saving…" : "Save to Answer Library"}</button>}
                         {dirty && <button className="button button-secondary" type="button" onClick={discardEdits}>Discard edits</button>}
                         {selected.isManual && <button className="button button-secondary" type="button" disabled={dirty && draft.trim() === "" && selected.value === ""} onClick={() => void handleCopyManualAnswer()}>Copy answer</button>}
                         {selected.isManual && snapshot.editingAllowed && !readOnly && (confirmingRemove ? (

@@ -202,6 +202,10 @@
   background: rgba(0, 0, 0, 0.45);
 }
 
+.reusable-writing-dialog { padding: 16px; }
+.reusable-writing-dialog textarea { display: block; width: 100%; resize: vertical; }
+.reusable-writing-dialog .form-actions { margin-top: 12px; }
+
 .resume-chooser-head {
   display: flex;
   justify-content: space-between;

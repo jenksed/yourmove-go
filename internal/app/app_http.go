@@ -138,6 +138,7 @@ func newMux(app *App) http.Handler {
 	mux.HandleFunc("POST /api/jobs/{id}/manual-questions", app.manualQuestionsCreateAPI)
 	mux.HandleFunc("POST /api/jobs/{id}/manual-questions/{key}", app.manualQuestionSaveAPI)
 	mux.HandleFunc("DELETE /api/jobs/{id}/manual-questions/{key}", app.manualQuestionDeleteAPI)
+	mux.HandleFunc("POST /api/jobs/{id}/manual-questions/{key}/library", app.manualQuestionLibraryAPI)
 	mux.HandleFunc("POST /api/jobs/{id}/manual-questions/{key}/starting-point", app.manualQuestionStartingPointAPI)
 	mux.HandleFunc("GET /api/jobs/{id}/letters", app.writingLettersAPI)
 	mux.HandleFunc("POST /api/jobs/{id}/letters", app.writingLetterGenerateAPI)

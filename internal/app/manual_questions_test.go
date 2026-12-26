@@ -397,3 +397,49 @@ func TestManualQuestionDeletionRemovesOnlyManualRows(t *testing.T) {
 		t.Fatalf("deleted manual question still readable: %v", err)
 	}
 }
+
+func TestRetainSavedManualAnswerIndependently(t *testing.T) {
+	a, _ := testWorkspace(t)
+	if err := a.saveJob(Job{URL: unsupportedPostingURL, Host: "careers.example.test", Title: "Operations Lead"}); err != nil {
+		t.Fatal(err)
+	}
+	job, err := a.jobByID(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	question, err := a.createManualQuestion(job, "Describe how you coordinated incident response")
+	if err != nil {
+		t.Fatal(err)
+	}
+	answerPath := "/api/jobs/1/manual-questions/" + question.Key
+	save := postManualJSON(t, a, http.MethodPost, answerPath, `{"answer":"I briefed the incident response team.","revision":1}`)
+	if save.Code != http.StatusOK {
+		t.Fatalf("save status=%d body=%s", save.Code, save.Body)
+	}
+	retain := func(revision int) *httptest.ResponseRecorder {
+		return postManualJSON(t, a, http.MethodPost, answerPath+"/library", `{"revision":`+strconv.Itoa(revision)+`}`)
+	}
+	if stale := retain(1); stale.Code != http.StatusConflict {
+		t.Fatalf("stale retention status=%d body=%s", stale.Code, stale.Body)
+	}
+	for range 2 {
+		if result := retain(2); result.Code != http.StatusOK {
+			t.Fatalf("retain status=%d body=%s", result.Code, result.Body)
+		}
+	}
+	entries, err := a.answerLibraryEntries()
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("expected one retained copy: %+v %v", entries, err)
+	}
+	copy := entries[0]
+	if copy.SourceRevision != 2 || copy.SourceJobID != job.ID || copy.SourceQuestionKey != question.Key || copy.SourceKind != "manual" {
+		t.Fatalf("incorrect retained origin: %+v", copy)
+	}
+	if err := a.updateAnswerLibrary(copy.ID, copy.Revision, "I coordinated briefing the incident response team."); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := a.manualQuestionByKey(job, question.Key)
+	if err != nil || saved.Revision != 2 || saved.Answer != "I briefed the incident response team." {
+		t.Fatalf("retention or editing changed the application answer: %+v %v", saved, err)
+	}
+}

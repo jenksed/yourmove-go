@@ -615,7 +615,10 @@ app.whenReady().then(async () => {
     await startBackend();
     createWindow();
     if (!app.isPackaged && process.env.YOURMOVE_ELECTRON_QUALIFY === "1") {
-      const qualification = process.env.YOURMOVE_ELECTRON_REVIEW === "1" ? "./fixtures/opportunity-review.cjs" : "./fixtures/qualify.cjs";
+      const qualification = {
+        review: "./fixtures/opportunity-review.cjs",
+        writing: "./fixtures/reusable-writing.cjs",
+      }[process.env.YOURMOVE_ELECTRON_SCENARIO] ?? "./fixtures/qualify.cjs";
       await require(qualification)({ backendFetch, backendURL, appView, employerView, toolbarView, mainWindow });
       app.quit();
     }

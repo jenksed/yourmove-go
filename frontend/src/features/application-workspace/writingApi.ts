@@ -81,6 +81,7 @@ export interface LibraryFullExample {
   early_source_question_id: string;
   created_at: string;
   updated_at: string;
+  evidence: { id: number; title: string; status: string }[];
 }
 
 export interface LibraryBrowseEntry {
@@ -456,20 +457,29 @@ export async function browseLibrary(
   return (await response.json()) as LibraryBrowseResult;
 }
 
+export async function editLibraryCopy(entryId: number, revision: number, answer: string): Promise<{ revision: number }> {
+  const response = await fetch(`/answer-library/${entryId}/edit`, {
+    method: "POST",
+    headers: { Accept: "application/json" },
+    body: new URLSearchParams({ revision: String(revision), answer }),
+  });
+  if (!response.ok) throw new Error(await readError(response));
+  return (await response.json()) as { revision: number };
+}
+
 export async function promoteToLibrary(
   jobId: number,
-  input: { question_key: string; revision: number; early: boolean },
+  input: { question_key: string; revision: number; early: boolean; manual: boolean },
 ): Promise<PromotionResult> {
-  const body = new URLSearchParams();
-  body.set("question_key", input.question_key);
-  body.set("revision", String(input.revision));
-  const path = input.early
-    ? `/jobs/${jobId}/answers/early-library`
-    : `/jobs/${jobId}/answers/library`;
+  const path = input.manual
+    ? `/api/jobs/${jobId}/manual-questions/${encodeURIComponent(input.question_key)}/library`
+    : `/jobs/${jobId}/answers/${input.early ? "early-library" : "library"}`;
   const response = await fetch(path, {
     method: "POST",
-    headers: { "Content-Type": "application/x-www-form-urlencoded", Accept: "application/json" },
-    body: body.toString(),
+    headers: { Accept: "application/json", "Content-Type": input.manual ? "application/json" : "application/x-www-form-urlencoded" },
+    body: input.manual
+      ? JSON.stringify({ revision: input.revision })
+      : new URLSearchParams({ question_key: input.question_key, revision: String(input.revision) }),
   });
   if (!response.ok) throw new Error(await readError(response));
   return (await response.json()) as PromotionResult;
