@@ -75,6 +75,16 @@ func (a *App) serveOpportunities(w http.ResponseWriter, r *http.Request) {
 	a.jobForm(w, r)
 }
 
+func (a *App) serveBrowserCompanion(w http.ResponseWriter, r *http.Request) {
+	if len(a.resources.frontendIndex) == 0 {
+		http.Error(w, "The browser companion requires the React application build", http.StatusServiceUnavailable)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	_, _ = w.Write(a.resources.frontendIndex)
+}
+
 func (a *App) serveFrontendAssets() http.Handler {
 	sub := a.frontendDistFS()
 	if sub == nil {

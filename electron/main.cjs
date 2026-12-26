@@ -2,7 +2,7 @@ const { app, BrowserWindow, WebContentsView, ipcMain, session } = require("elect
 const { randomBytes } = require("node:crypto");
 const { createInterface } = require("node:readline");
 const { spawn } = require("node:child_process");
-const { existsSync } = require("node:fs");
+const { existsSync, mkdirSync } = require("node:fs");
 const path = require("node:path");
 
 app.setName("YourMove Electron");
@@ -22,6 +22,10 @@ const dataDir = dataDirArg?.slice("--data-dir=".length) ||
   process.env.YOURMOVE_DATA_DIR || (app.isPackaged
     ? path.join(app.getPath("userData"), "workspace")
     : path.join(__dirname, ".data", "synthetic"));
+
+const sessionDir = path.join(path.resolve(dataDir), "electron-session");
+mkdirSync(sessionDir, { recursive: true, mode: 0o700 });
+app.setPath("sessionData", sessionDir);
 
 const hostKey = randomBytes(32).toString("hex");
 const allowedCDP = new Set([
@@ -152,7 +156,7 @@ async function replyToBackend(request) {
       }
       if (!view.debugger.isAttached()) view.debugger.attach("1.3");
       const result = await view.debugger.sendCommand(method, params ?? {});
-      if (navigationEpoch !== Number(token.split(":")[1])) {
+      if (currentToken !== `${view.id}:${navigationEpoch}` || view.getURL() !== url) {
         throw new Error("The employer page changed during the browser command.");
       }
       reply = { id, result };
@@ -214,8 +218,24 @@ async function openOpportunityFromAppURL(rawURL) {
   setBrowserVisible(true);
   activeOpportunity = next;
   sendToolbarState({ url: next.url });
-  try { await employerView.webContents.loadURL(next.url); }
+  try {
+    await employerView.webContents.loadURL(next.url);
+    if (request === opportunityRequest && !url.hash) openCompanion();
+  }
   catch (error) { sendToolbarState({ error: `Could not open saved posting: ${error.message}` }); }
+}
+
+function openCompanion() {
+  const current = safeWebURL(employerView.webContents.getURL());
+  if (!current) return;
+  const params = new URLSearchParams({ current });
+  if (activeOpportunity) params.set("job", String(activeOpportunity.id));
+  void appView.webContents.loadURL(`${backendURL}/workspace-companion?${params}`);
+}
+
+function publishEmployerLocation(url) {
+  sendToolbarState({ url });
+  if (!activeOpportunity && browserVisible) openCompanion();
 }
 
 function navigateEmployer(rawURL) {
@@ -284,8 +304,8 @@ function createWindow() {
   employerView.webContents.on("did-start-navigation", (details) => {
     if (details.isMainFrame) navigationEpoch++;
   });
-  employerView.webContents.on("did-navigate", (_event, url) => sendToolbarState({ url }));
-  employerView.webContents.on("did-navigate-in-page", (_event, url) => sendToolbarState({ url }));
+  employerView.webContents.on("did-navigate", (_event, url) => publishEmployerLocation(url));
+  employerView.webContents.on("did-navigate-in-page", (_event, url) => publishEmployerLocation(url));
   employerView.webContents.on("page-title-updated", (_event, title) => sendToolbarState({ title }));
   employerView.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
     if (isMainFrame && code !== -3) sendToolbarState({ error: `Page load failed (${code}): ${description}`, url });
@@ -348,7 +368,7 @@ ipcMain.on("toolbar:command", (event, command, value) => {
       setBrowserVisible(false);
       appView.webContents.loadURL(`${backendURL}/jobs`);
       break;
-    case "open-current-opportunity": void openOpportunityFromAppURL(appView.webContents.getURL()); break;
+    case "companion": if (browserVisible) openCompanion(); break;
     default: break;
   }
 });
@@ -362,13 +382,14 @@ app.whenReady().then(async () => {
     await startBackend();
     createWindow();
     if (!app.isPackaged && process.env.YOURMOVE_ELECTRON_QUALIFY === "1") {
-      await require("./fixtures/qualify.cjs")({ backendFetch, backendURL, appView, employerView });
+      await require("./fixtures/qualify.cjs")({ backendFetch, backendURL, appView, employerView, toolbarView });
       app.quit();
     }
   } catch (error) {
     console.error(error);
-    process.exitCode = 1;
-    app.quit();
+    serverStopping = true;
+    backend?.kill("SIGTERM");
+    app.exit(1);
   }
 });
 

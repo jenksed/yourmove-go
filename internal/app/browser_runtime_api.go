@@ -19,7 +19,10 @@ func (a *App) browserRuntimeStatusAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
-	_ = json.NewEncoder(w).Encode(state)
+	_ = json.NewEncoder(w).Encode(struct {
+		chromium.ProvisionState
+		Embedded bool `json:"embedded"`
+	}{state, a.browsers.embedded != nil})
 }
 func (a *App) browserRuntimeInstallAPI(w http.ResponseWriter, r *http.Request) {
 	if a.browsers.embedded != nil {

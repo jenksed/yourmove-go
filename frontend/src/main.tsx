@@ -2,6 +2,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { CareerPage } from "./features/career/CareerPage";
 import { StudioPage } from "./features/career/StudioPage";
+import { BrowserCompanionPage } from "./features/application-workspace/BrowserCompanionPage";
 import { WorkspacePage } from "./features/application-workspace/WorkspacePage";
 import { OpportunitiesPage } from "./features/opportunities/OpportunitiesPage";
 import { ResumesPage } from "./features/resumes/ResumesPage";
@@ -44,7 +45,7 @@ const legacyJobPage =
 function isJobWorkspace(p: string): boolean {
   return /^\/jobs\/\d+(?:\/)?$/.test(p);
 }
-const Page =
+const Page = path === "/workspace-companion" ? BrowserCompanionPage :
   careerDiscoveryEnabled && (path === "/career/studio" || path.startsWith("/career/studio/"))
     ? StudioPage
     : careerDiscoveryEnabled && (path === "/career" || path.startsWith("/career/"))

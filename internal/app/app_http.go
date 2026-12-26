@@ -46,6 +46,9 @@ func newMux(app *App) http.Handler {
 		http.FileServer(http.FS(app.resources.staticFiles)))
 	mux.HandleFunc("/", home)
 	mux.HandleFunc("/jobs", app.serveOpportunities)
+	if app.browsers.embedded != nil {
+		mux.HandleFunc("GET /workspace-companion", app.serveBrowserCompanion)
+	}
 	mux.HandleFunc("POST /jobs/import", app.importJobs)
 	mux.HandleFunc("POST /jobs/delete", app.deleteSelectedJobs)
 	mux.Handle("/app/", http.StripPrefix("/app/", app.serveFrontendAssets()))

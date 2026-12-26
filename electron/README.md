@@ -12,7 +12,7 @@ pnpm --dir ../frontend install --frozen-lockfile
 npm start
 ```
 
-`npm start` builds the existing Vite frontend and Go backend, then opens the Electron app. In development, the app uses `electron/.data/synthetic/`; it does not touch the Wails workspace. Packaged builds default to the separate `YourMove Electron` application-support directory. You can choose a different workspace with `--data-dir=/absolute/path` or `YOURMOVE_DATA_DIR=/absolute/path`.
+`npm start` builds the existing Vite frontend and Go backend, then opens the Electron app. In development, the app uses `electron/.data/synthetic/`. Packaged builds default to the separate `YourMove Electron` application-support directory. Choose an isolated synthetic workspace with `--data-dir=/absolute/path` or `YOURMOVE_DATA_DIR=/absolute/path`.
 
 To prepare an unsigned local macOS `.app` folder:
 
@@ -27,10 +27,10 @@ The launch helper removes `ELECTRON_RUN_AS_NODE` from the Electron child environ
 ## Browser behavior
 
 - Fielddesk uses the real Go HTTP app at an ephemeral `127.0.0.1` port.
-- Opening an existing `/jobs/{id}` opportunity in Fielddesk opens that saved URL in the embedded browser and labels the association from the Go workspace API.
+- Opening a saved opportunity shows its website next to the YourMove companion. The companion shows the selected résumé, captured questions, saved-answer status, and controls that need manual review. For an unassociated page, use **Add to opportunities** to keep it.
 - The app-owned toolbar provides back, forward, reload, editable destination, and return to Fielddesk. Enter an unassociated address directly for normal browsing.
 - The employer view uses `persist:yourmove-employer`, separate from the Fielddesk view. It has Node integration off, context isolation on, sandboxing on, normal web security/certificate checks, no preload, and denied permission requests. New windows are redirected into the embedded view when their destination is HTTP(S).
-- Returning to Fielddesk hides the employer view. Electron's session partition keeps ordinary browser profile data across app restarts; unsaved form values are not claimed to persist.
+- Returning to Fielddesk ends the current automation session. The browser profile is stored under `electron-session/` in the selected workspace. Reopening loads the saved posting and durable preparation. Unsaved employer form values may be lost.
 
 ## Controlled form fixture
 
@@ -42,11 +42,28 @@ node fixtures/form/server.mjs
 
 Then enter `http://127.0.0.1:4174/form` in the toolbar. It has long synthetic posting text, a text input, textarea, checkbox, and a client-only review button that never submits to an employer.
 
+## Capture and Fill walkthrough
+
+1. Open a saved opportunity in Fielddesk. Use the embedded page to reach the employer application form.
+2. Select **Capture questions** in the companion. Open **Prepare answers** and save an answer, or reuse existing writing through the Questions screen.
+3. Use **Select documents** to choose a résumé. Open **Review and fill**, review the Go-projected scope and destination, and select **Fill Application**.
+4. Check the exact values and attachment on the employer page. Handle unsupported controls manually. Use **YourMove** to return to Fielddesk.
+
+Go uses the existing Chromium inspection and guarded transfer code over an inherited process pipe. Electron restricts the allowed CDP methods and binds each operation to the selected opportunity and current page. The Go HTTP service requires a fresh host credential supplied by Electron’s trusted app session.
+
+The reproducible macOS check uses a qualification build and fresh synthetic workspace:
+
+```sh
+sh scripts/qualify.sh
+```
+
+The check enters synthetic text in the embedded form, captures through the companion, examines the existing Questions screen, saves answers through the Go API, and activates the existing **Fill Application** button. It checks the resulting answer, preservation of existing text, exact attached file bytes, a refused Capture after navigation away, and zero submit events.
+
 ## Current boundaries
 
 - Existing opportunity, career evidence, previous writing, documents, submissions, and other Go/React screens remain available in Fielddesk.
 - Existing Wails-only native Go callbacks (system browser open, native resume picker, native export dialog, updater lifecycle) are not yet wired to Electron. Standard HTML file selection and download routes are still available through Chromium.
-- Existing Go Capture/Fill currently targets the configured external Chromium/Playwright runtime. The embedded Electron `WebContentsView` has not been connected to that transport. Do not treat the browser page or an opportunity association as Capture or Fill authority.
+- Capture and Fill use existing ATS support and controls. Qualification covers a synthetic form and résumé attachment. Live ATS behavior, cover-letter attachment, authentication, and browser profile recovery after restart require separate qualification.
 - No applicant info was used in the qualification run. Do not log into employer sites, upload a real résumé, accept consent, solve CAPTCHA, or submit an application as part of this experiment.
 
 ## Runtime and updates

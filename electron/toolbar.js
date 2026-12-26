@@ -2,6 +2,8 @@ const api = window.yourmoveBrowser;
 const address = document.querySelector("#address");
 const opportunity = document.querySelector("#opportunity");
 const status = document.querySelector("#status");
+const companion = document.querySelector("#companion");
+companion.addEventListener("click", () => api.command("companion"));
 const back = document.querySelector("#back");
 const forward = document.querySelector("#forward");
 
@@ -9,7 +11,9 @@ address.addEventListener("focus", () => address.select());
 
 document.querySelector("#address-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  api.command("navigate", address.value);
+  const destination = address.value;
+  address.blur();
+  api.command("navigate", destination);
 });
 document.querySelector("#fielddesk").addEventListener("click", () => api.command("fielddesk"));
 back.addEventListener("click", () => api.command("back"));
@@ -18,6 +22,7 @@ document.querySelector("#reload").addEventListener("click", () => api.command("r
 
 api.onState((state) => {
   if (document.activeElement !== address) address.value = state.url || "";
+  companion.hidden = !state.browserVisible;
   back.disabled = !state.canGoBack;
   forward.disabled = !state.canGoForward;
   opportunity.textContent = state.opportunity
