@@ -388,7 +388,7 @@ function createWindow() {
     minWidth: 860,
     minHeight: 560,
     title: "YourMove",
-    backgroundColor: "#f4f2ed",
+    backgroundColor: "#f5f4ed",
     show: false,
   });
 

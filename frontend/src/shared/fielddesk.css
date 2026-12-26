@@ -39,7 +39,7 @@ body { background: var(--color-bg); }
 .opportunity-dashboard .progress-metric strong { color: #f4f0df; font-family: Georgia, "Iowan Old Style", serif; font-size: 29px; font-weight: 500; }
 .opportunity-dashboard .progress-metric span { color: #b5c7bb; }
 .opportunity-dashboard .next-opportunity { color: #f4f0df; }
-.opportunity-follow-ups { background: #dce5db; border: 0; border-left: 4px solid #bd9e4d; box-shadow: none; }
+.opportunity-follow-ups { background: #dce5db; border: 0; border-left: 4px solid #977e3e; box-shadow: none; }
 .opportunity-follow-ups > .section-heading { padding: 17px 20px 8px; }
 .opportunity-follow-ups > .section-heading h2 { font-family: Georgia, "Iowan Old Style", serif; font-size: 21px; font-weight: 500; }
 .opportunity-follow-up-columns { gap: 0; padding: 0 20px 15px; }
