@@ -3,11 +3,15 @@ import { addOpportunity, fetchOpportunities, type OpportunityJob } from "../oppo
 import { fetchWorkspace, type WorkspaceSnapshot } from "./api";
 import { browserAction, fetchContinuation, type ContinuationSnapshot } from "./continuationApi";
 import { ContinuationSection } from "./ContinuationSection";
-import { yourmoveDesktop } from "../../shared/yourmoveDesktop";
+import { yourmoveDesktop, type ObservedWritingPrompt } from "../../shared/yourmoveDesktop";
 import { OpportunityReview } from "./OpportunityReview";
 import { WritingSection } from "./WritingSection";
-import { fetchQuestions } from "./writingApi";
+import { createManualQuestion, fetchQuestions } from "./writingApi";
 import "./browserCompanion.css";
+
+function workablePromptLabel(label: string): string {
+  return label.trim().replace(/\s*\((?:optional|required)\)\s*$/i, "").trim().toLowerCase();
+}
 
 interface PostingContext {
   marketplace: string;
@@ -74,6 +78,7 @@ export function BrowserCompanionPage(): React.JSX.Element {
     if (!associatedID || !yourmoveDesktop) return;
     let live = true;
     setBrowserError("");
+    setBrowserReady(false);
     if (browserMode !== "preparation") setOpeningBrowser(true);
     void yourmoveDesktop.setWorkspaceView(browserMode).then((ready) => {
       if (!live) return;
@@ -268,6 +273,9 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
   onBackToEmployer: () => void;
 }) {
   const { id, url } = workspace.job;
+  const [workablePrompts, setWorkablePrompts] = useState<ObservedWritingPrompt[]>([]);
+  const [manualLabels, setManualLabels] = useState<string[]>([]);
+  const isWorkable = new URL(url).origin === "https://apply.workable.com";
   const [captureNotice, setCaptureNotice] = useState("");
   const [captureError, setCaptureError] = useState("");
   const [materialRevision, setMaterialRevision] = useState(0);
@@ -279,9 +287,46 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
     void fetchQuestions(id).then((snapshot) => {
       if (!active) return;
       setQuestionProgress(snapshot.progress);
+      setManualLabels(snapshot.questions.filter((question) => question.isManual).map((question) => question.label));
     }).catch(() => {});
     return () => { active = false; };
   }, [id, activity, captureNotice, materialRevision]);
+
+  async function readWorkable(): Promise<void> {
+    onCaptureChange(true);
+    setCaptureError("");
+    setCaptureNotice("");
+    setWorkablePrompts([]);
+    try {
+      const prompts = await yourmoveDesktop?.readWorkablePrompts();
+      if (!prompts) throw new Error("Open this opportunity’s Application tab on Workable, then try again.");
+      setWorkablePrompts(prompts);
+      if (prompts.length === 0) setCaptureNotice("No visible writing fields were found. You can add a prompt manually.");
+    } catch (reason) {
+      setCaptureError(reason instanceof Error ? reason.message : "Could not read the application.");
+    } finally {
+      onCaptureChange(false);
+    }
+  }
+
+  function hasManualPrompt(label: string): boolean {
+    return manualLabels.some((savedLabel) => workablePromptLabel(savedLabel) === workablePromptLabel(label));
+  }
+
+  async function keepWorkablePrompt(label: string): Promise<void> {
+    if (hasManualPrompt(label)) return;
+    onCaptureChange(true);
+    setCaptureError("");
+    try {
+      await createManualQuestion(id, label);
+      setManualLabels((labels) => [...labels, label]);
+      setMaterialRevision((revision) => revision + 1);
+    } catch (reason) {
+      setCaptureError(reason instanceof Error ? reason.message : "Could not save the prompt.");
+    } finally {
+      onCaptureChange(false);
+    }
+  }
 
   async function inspectEmployer(reviewTransfer = false): Promise<void> {
     if (reviewTransfer && (!continuation.editingAllowed || !continuation.ownsPosting)) {
@@ -321,7 +366,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
         <div className="preparation-materials">
           <div className="preparation-status">
             <span className="preparation-material-label">Preparation status</span>
-            <strong>{questionProgress ? saved || open ? `${saved} saved, ${open} to answer` : "No questions saved yet" : "Checking answers…"}</strong>
+            <strong>{questionProgress ? saved || open ? `${saved} saved locally, ${open} unanswered` : "No questions saved yet" : "Checking answers…"}</strong>
             {manual > 0 && <span>{manual} to check on the employer site</span>}
             {draftDirty && <span className="preparation-draft-status">Unsaved answer edits</span>}
           </div>
@@ -355,9 +400,10 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
       </div>
       {activity === "employer" && (
         <section className="execution-summary" aria-label="Employer application">
-          <h2>Application readiness</h2>
+          <h2>Application materials</h2>
+          {saved > 0 && <p className="small-muted">Review saved responses for completeness before using them on the employer site.</p>}
           <dl>
-            <div><dt>Answers</dt><dd>{!questionProgress ? "Readiness unavailable" : saved || open ? `${saved} saved · ${open} to answer` : "No questions saved yet"}</dd></div>
+            <div><dt>Answers</dt><dd>{!questionProgress ? "Readiness unavailable" : saved || open ? `${saved} saved locally · ${open} unanswered` : "No questions saved yet"}</dd></div>
             <div><dt>Résumé</dt><dd>{selectedResume?.name || "None selected"}</dd></div>
             <div><dt>Cover letter</dt><dd>{continuation.letter?.hasBody ? "Saved" : "None saved"}</dd></div>
             {manual > 0 && <div><dt>Employer site</dt><dd>{manual} {manual === 1 ? "item" : "items"} to check or complete manually</dd></div>}
@@ -366,6 +412,25 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
             <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void inspectEmployer()}>
               {capturing ? "Reading application…" : "Capture questions"}
             </button>
+          ) : isWorkable && continuation.editingAllowed && yourmoveDesktop ? (
+            <div>
+              <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void readWorkable()}>
+                {capturing ? "Reading application…" : "Find writing fields"}
+              </button>
+              <p className="small-muted">Open the Workable Application tab to find visible writing fields. Save the ones you want to prepare. Complete the form yourself on Workable.</p>
+              {workablePrompts.length > 0 && (
+                <ul className="workable-writing-prompts">
+                  {workablePrompts.map((prompt, index) => (
+                    <li key={index}>
+                      <strong>{prompt.label}</strong>
+                      <p className="small-muted">{prompt.required ? "Required" : "Not marked required"}{prompt.maxLength ? ` · ${prompt.maxLength} character limit` : ""}</p>
+                      <button type="button" className="button button-secondary" disabled={capturing || hasManualPrompt(prompt.label)}
+                        onClick={() => void keepWorkablePrompt(prompt.label)}>{hasManualPrompt(prompt.label) ? "Saved in Preparation" : "Add to Preparation"}</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           ) : <p className="small-muted">Automatic Capture and Fill are unavailable for this posting. You can add questions and prepare answers in YourMove.</p>}
           {captureNotice && <p className="companion-status" role="status">{captureNotice}</p>}
           {captureError && <p className="companion-error" role="alert">{captureError}</p>}

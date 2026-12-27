@@ -26,35 +26,46 @@ var requirementWording = regexp.MustCompile(`(?i)\b(required|requirement|require
 // posting details unless it explicitly signals a requirement.
 func opportunityPostingExcerpts(description string) (details, requirements []postingExcerpt) {
 	heading := ""
+	var explicit, unsectioned []postingExcerpt
 	for _, line := range strings.Split(description, "\n") {
 		line = strings.TrimSpace(line)
-		label := strings.TrimSuffix(strings.ToLower(line), ":")
-		switch label {
-		case "posting description", "responsibilities", "what you'll do", "about the role", "benefits", "about us",
-			"requirements", "qualifications", "minimum qualifications", "preferred qualifications", "required qualifications",
-			"skills", "experience requirements", "what you'll need", "what you bring":
-			heading = strings.TrimSuffix(line, ":")
-			continue
-		}
 		if line == "" {
 			continue
 		}
+		label := strings.TrimSuffix(strings.ToLower(line), ":")
+		switch label {
+		case "posting description", "responsibilities", "what you'll do", "about the role", "benefits", "about us",
+			"how success is measured", "equal employment opportunity statement", "criminal history consideration",
+			"relevance to job responsibilities", "rights under the fair chance act",
+			"requirements", "qualifications", "qualifications & skills", "qualifications and skills", "minimum qualifications",
+			"preferred qualifications", "required qualifications", "nice to have", "skills",
+			"experience requirements", "what you'll need", "what you bring":
+			heading = strings.TrimSuffix(line, ":")
+			continue
+		}
 		item := postingExcerpt{Text: line, Heading: heading}
-		isRequirementSection := requirementWording.MatchString(heading) || labelIsRequirementHeading(heading)
-		if isRequirementSection || requirementWording.MatchString(line) {
-			if len(requirements) < 8 {
-				requirements = append(requirements, item)
+		if requirementWording.MatchString(heading) || labelIsRequirementHeading(heading) {
+			if len(explicit) < 8 {
+				explicit = append(explicit, item)
+			}
+		} else if (heading == "" || strings.EqualFold(heading, "Posting description")) && requirementWording.MatchString(line) {
+			if len(unsectioned) < 8 {
+				unsectioned = append(unsectioned, item)
 			}
 		} else if len(details) < 6 {
 			details = append(details, item)
 		}
+	}
+	requirements = explicit
+	if len(requirements) == 0 {
+		requirements = unsectioned
 	}
 	return details, requirements
 }
 
 func labelIsRequirementHeading(heading string) bool {
 	switch strings.ToLower(heading) {
-	case "skills", "what you'll need", "what you bring":
+	case "skills", "what you'll need", "what you bring", "nice to have":
 		return true
 	default:
 		return false

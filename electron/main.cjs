@@ -129,14 +129,16 @@ function sendToolbarState(extra = {}) {
     toolbarNotice = extra.error;
     layout();
   }
-  const location = employerView?.webContents.getURL() || "";
+  const location = browserVisible && activeOpportunity && !employerViewAttached
+    ? activeOpportunity.destination : employerView?.webContents.getURL() || "";
   const state = {
     url: location,
-    canGoBack: Boolean(employerView?.webContents.navigationHistory.canGoBack()),
-    canGoForward: Boolean(employerView?.webContents.navigationHistory.canGoForward()),
+    canGoBack: Boolean(employerViewAttached && employerView?.webContents.navigationHistory.canGoBack()),
+    canGoForward: Boolean(employerViewAttached && employerView?.webContents.navigationHistory.canGoForward()),
     browserVisible,
     addressOpen,
     currentSection,
+    employerViewAttached,
     railCompact: railCollapsed || browserVisible,
     companionVisible,
     opportunityTitle: activeOpportunity?.title || "",
@@ -159,11 +161,11 @@ function layout() {
   railView.setBounds({ x: 0, y: 0, width: railWidth, height });
   toolbarView.setVisible(top > 0);
   toolbarView.setBounds({ x: railWidth, y: 0, width: workWidth, height: Math.max(1, top) });
-  appView.setVisible(!browserVisible || companionVisible);
+  appView.setVisible(!employerViewAttached || companionVisible);
   appView.setBounds({
     x: railWidth,
     y: top,
-    width: browserVisible ? deskWidth : workWidth,
+    width: employerViewAttached ? deskWidth : workWidth,
     height: Math.max(100, height - top),
   });
   if (employerViewAttached) {
@@ -179,10 +181,12 @@ function layout() {
 
 function setBrowserVisible(visible) {
   if (!visible) companionVisible = true;
-  if (mainWindow && employerView && visible !== employerViewAttached) {
-    if (visible) mainWindow.contentView.addChildView(employerView);
+  const shouldAttach = visible && (!activeOpportunity || activeOpportunity.opened === true);
+  if (mainWindow && employerView && shouldAttach !== employerViewAttached) {
+    if (shouldAttach) mainWindow.contentView.addChildView(employerView);
     else mainWindow.contentView.removeChildView(employerView);
-    employerViewAttached = visible;
+    employerViewAttached = shouldAttach;
+    navigationEpoch++;
   }
   if (visible !== browserVisible) navigationEpoch++;
   browserVisible = visible;
@@ -231,7 +235,7 @@ async function replyToBackend(request) {
     const desk = appView?.webContents;
     const route = desk && !desk.isDestroyed() && !desk.isLoadingMainFrame() &&
       new URL(desk.getURL() || backendURL);
-    if (!browserVisible || !route || route.pathname !== "/workspace-companion" ||
+    if (!employerViewAttached || !route || route.pathname !== "/workspace-companion" ||
         route.searchParams.get("job") !== String(jobID) ||
         !view || view.isDestroyed() || view.isLoadingMainFrame() ||
         jobID !== activeOpportunity?.id || posting !== activeOpportunity.savedURL) {
@@ -362,7 +366,7 @@ function openCompanion(initialView = "preparation") {
   void appView.webContents.loadURL(`${backendURL}/workspace-companion?${params}`).catch(() => {});
 }
 
-async function showAssociatedEmployer(opportunity) {
+async function showAssociatedEmployer(opportunity, destination = opportunity.destination) {
   if (activeOpportunity !== opportunity) return false;
   setBrowserVisible(true);
   if (opportunity.opening) await opportunity.opening;
@@ -372,10 +376,11 @@ async function showAssociatedEmployer(opportunity) {
   const view = employerView.webContents;
   opportunity.opening = (async () => {
     try {
-      await view.loadURL(opportunity.destination);
+      await view.loadURL(destination);
       if (activeOpportunity !== opportunity) return false;
       if (!opportunity.opened) view.navigationHistory.clear();
       opportunity.opened = true;
+      if (browserVisible) setBrowserVisible(true);
       return true;
     } catch {
       if (activeOpportunity === opportunity) {
@@ -415,11 +420,15 @@ async function navigateEmployer(rawURL, general = false) {
     if (request !== opportunityRequest) return;
   }
   if (activeOpportunity) {
-    activeOpportunity.opened = true;
+    const opening = !activeOpportunity.opened ? showAssociatedEmployer(activeOpportunity, target) : null;
     if (new URL(appView.webContents.getURL()).pathname === "/workspace-companion") {
       appView.webContents.send("fielddesk:show-employer");
     } else {
       openCompanion("employer");
+    }
+    if (opening) {
+      await opening;
+      return;
     }
   }
   setBrowserVisible(true);
@@ -599,9 +608,9 @@ ipcMain.on("toolbar:command", (event, command, value) => {
       layout();
       sendToolbarState({ error: "" });
       break;
-    case "back": if (browserVisible && employerView.webContents.navigationHistory.canGoBack()) employerView.webContents.navigationHistory.goBack(); break;
-    case "forward": if (browserVisible && employerView.webContents.navigationHistory.canGoForward()) employerView.webContents.navigationHistory.goForward(); break;
-    case "reload": if (browserVisible) employerView.webContents.reload(); break;
+    case "back": if (employerViewAttached && employerView.webContents.navigationHistory.canGoBack()) employerView.webContents.navigationHistory.goBack(); break;
+    case "forward": if (employerViewAttached && employerView.webContents.navigationHistory.canGoForward()) employerView.webContents.navigationHistory.goForward(); break;
+    case "reload": if (employerViewAttached) employerView.webContents.reload(); break;
     case "section": {
       if (!Object.hasOwn(shellRoutes, value) || keepDraft()) break;
       opportunityRequest++;
@@ -611,7 +620,7 @@ ipcMain.on("toolbar:command", (event, command, value) => {
       break;
     }
     case "companion":
-      if (browserVisible) {
+      if (employerViewAttached) {
         companionVisible = !companionVisible;
         layout();
         sendToolbarState();
@@ -714,7 +723,7 @@ function readPostingPage(useSelection) {
 }
 
 ipcMain.handle("fielddesk:read-posting", async (event, selection) => {
-  if (!isCompanionSender(event) || !browserVisible) return null;
+  if (!isCompanionSender(event) || !employerViewAttached) return null;
   const view = employerView.webContents;
   const expected = new URL(event.senderFrame.url).searchParams.get("current");
   if (!expected || view.isLoadingMainFrame()) return null;
@@ -730,6 +739,40 @@ ipcMain.handle("fielddesk:read-posting", async (event, selection) => {
     code: `(${readPostingPage.toString()})(${selection === true})`,
   }]).catch(() => null);
   return navigationEpoch === epoch && view.getURL() === address ? result : null;
+});
+
+// Workable writing prompts are observed as labels only. The existing manual
+// question workflow stores them and gives them no browser transfer authority.
+function readWorkableWritingPrompts() {
+  return [...document.querySelectorAll("form textarea")].flatMap((field) => {
+    if (field.disabled || field.readOnly || !field.checkVisibility({ visibilityProperty: true, opacityProperty: true })) return [];
+    const label = [...field.labels].map((node) => node.innerText.trim()).filter(Boolean).join(" ");
+    return label && label.length <= 500 ? [{
+      label,
+      required: field.required || field.getAttribute("aria-required") === "true",
+      maxLength: field.maxLength > 0 ? field.maxLength : null,
+    }] : [];
+  }).slice(0, 40);
+}
+
+ipcMain.handle("fielddesk:read-workable-prompts", async (event) => {
+  if (!isCompanionSender(event) || !employerViewAttached || !activeOpportunity) return null;
+  const opportunity = activeOpportunity;
+  const job = new URL(event.senderFrame.url).searchParams.get("job");
+  const posting = new URL(opportunity.url);
+  const view = employerView.webContents;
+  const current = new URL(view.getURL());
+  const path = posting.pathname.replace(/\/$/, "");
+  if (job !== String(opportunity.id) || posting.origin !== "https://apply.workable.com" ||
+      !/^\/[a-z0-9-]+\/j\/[a-z0-9]+$/i.test(path) ||
+      current.origin !== posting.origin || current.pathname.replace(/\/$/, "") !== path + "/apply" ||
+      view.isLoadingMainFrame()) return null;
+  const epoch = navigationEpoch;
+  const result = await view.executeJavaScriptInIsolatedWorld(1001, [{
+    code: `(${readWorkableWritingPrompts.toString()})()`,
+  }]).catch(() => null);
+  return employerViewAttached && activeOpportunity === opportunity && navigationEpoch === epoch &&
+    view.getURL() === current.href ? result : null;
 });
 
 ipcMain.on("fielddesk:draft-dirty", (event, dirty) => {

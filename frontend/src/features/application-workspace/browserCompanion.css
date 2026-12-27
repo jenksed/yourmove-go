@@ -453,3 +453,34 @@
 .preparation-start p { color:var(--color-muted); margin:0 0 12px; max-width:55ch; }
 .preparation-start button,.preparation-start a { margin:0 12px 8px 0; }
 @media(max-width:800px) { .preparation-start { grid-template-columns:1fr; gap:12px } }
+
+.dedicated-preparation .preparation-question-list {
+  max-width: 760px;
+  margin: 0 0 14px;
+}
+.preparation-question-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  max-height: 9rem;
+  overflow: auto;
+}
+.preparation-question-list button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  text-align: left;
+  padding: 6px 10px;
+  border: 0;
+  color: var(--color-text);
+  background: transparent;
+}
+.preparation-question-list button[aria-current],
+.preparation-question-list button:hover {
+  background: var(--color-surface);
+}
+.preparation-question-list small {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}

@@ -25,8 +25,8 @@ func parseAshbyURL(rawURL string) (board, postingID string, err error) {
 
 	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
 
-	if len(parts) != 2 || !safeToken(parts[0]) || !ashbyUUID(parts[1]) {
-		return "", "", fmt.Errorf("invalid Ashby posting URL: expected full posting UUID")
+	if len(parts) != 2 || !safeToken(strings.ReplaceAll(parts[0], " ", "_")) || !ashbyUUID(parts[1]) {
+		return "", "", fmt.Errorf("invalid Ashby posting URL: expected board name and full posting UUID")
 	}
 
 	return parts[0], parts[1], nil

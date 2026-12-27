@@ -839,6 +839,22 @@ export function WritingSection({
 
       {answerTasks.length > 0 && (
         <>
+          {embeddedDesk && answerTasks.length > 1 && (
+            <details className="preparation-question-list" open>
+              <summary>All preparation items</summary>
+              <ul>
+                {answerTasks.map((question) => (
+                  <li key={questionId(question)}>
+                    <button type="button" aria-current={selectedId === questionId(question) ? "true" : undefined}
+                      onClick={() => pickQuestion(question)}>
+                      <span>{question.label}</span>
+                      <small>{question.libraryAutoPrepared ? "Suggested" : question.value.trim() ? "Saved locally" : question.required ? "Required · Unanswered" : "Unanswered"}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <div className="question-navigator" aria-label="Question navigation">
             <button
               className="button button-secondary"
@@ -942,7 +958,7 @@ export function WritingSection({
                   <h3>{selected.label}</h3>
                   <p className="small-muted answer-save-state" aria-live="polite">
                     {embeddedDesk
-                      ? [dirty ? "Unsaved edits" : selected.libraryAutoPrepared ? "Suggested answer · Review before saving" : selected.value !== "" ? "Answer saved" : "Needs answer",
+                      ? [dirty ? "Unsaved edits" : selected.libraryAutoPrepared ? "Suggested answer · Review before saving" : selected.value !== "" ? selected.isManual ? "Draft saved locally" : "Saved locally · Review before transfer" : "Needs answer",
                         selected.required ? "Required by employer" : "", selected.isManual ? "Manual entry on employer site" : ""].filter(Boolean).join(" · ")
                       : `${selected.isManual && !selected.libraryAutoPrepared
                         ? selected.value !== "" ? "Answer saved" : "Needs answer"

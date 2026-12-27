@@ -4,6 +4,7 @@ import "testing"
 
 func TestSupportedPostingOwnership(t *testing.T) {
 	for _, tc := range []struct{ posting, platform, application string }{
+		{"https://jobs.ashbyhq.com/example%20agency/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "ashby", "/application"},
 		{"https://job-boards.greenhouse.io/cordance/jobs/5423762008", "greenhouse", "#application"},
 		{"https://boards.greenhouse.io/cordance/jobs/5423762008", "greenhouse", "?gh_src=email#app"},
 		{"https://jobs.lever.co/acme/aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", "lever", "/apply?lever-source=email"},

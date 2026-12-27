@@ -1,6 +1,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("yourmoveDesktop", {
+  readWorkablePrompts: () => ipcRenderer.invoke("fielddesk:read-workable-prompts"),
   readPosting: (selection) => ipcRenderer.invoke("fielddesk:read-posting", selection === true),
   setWorkspaceView: (mode) => ipcRenderer.invoke("fielddesk:workspace-view", mode),
   onShowEmployer: (callback) => {

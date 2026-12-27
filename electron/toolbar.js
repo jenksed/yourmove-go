@@ -64,7 +64,8 @@ api.onState((state) => {
   opportunity.textContent = state.opportunityTitle;
   opportunity.title = state.opportunityTitle;
   opportunity.hidden = !browserVisible || state.companionVisible || !state.opportunityTitle;
-  companion.hidden = !browserVisible;
+  companion.hidden = !state.employerViewAttached;
+  document.querySelector("#reload").disabled = !state.employerViewAttached;
   companion.textContent = state.companionVisible ? "Hide workspace" : "Show workspace";
   companion.setAttribute("aria-pressed", String(state.companionVisible));
   document.documentElement.dataset.theme = state.appearance;

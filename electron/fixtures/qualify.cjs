@@ -61,7 +61,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await captureWindow("12-resumed-preparation");
     assert.equal(await employer.executeJavaScript("document.cookie"), "yourmove_fixture=continued");
     await waitFor(() => evalDesk("document.body.innerText.includes('synthetic-electron.pdf')"), "recovered résumé");
-    await waitFor(() => evalDesk("document.body.innerText.includes('2 saved, 1 to answer')"), "outstanding and saved answers");
+    await waitFor(() => evalDesk("document.body.innerText.includes('2 saved locally, 1 unanswered')"), "outstanding and saved answers");
     assert.equal(await evalDesk("document.querySelector('#question-select-value').textContent.trim()"), outstandingPrompt);
     await click("Employer application");
     await employer.executeJavaScript("document.querySelector('a').click()", true);
@@ -287,7 +287,11 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await fielddesk();
   await evalDesk(`location.href = '/jobs/${prior.id}'`);
   await waitFor(() => trusted.getURL().includes("/workspace-companion?") && !trusted.isLoadingMainFrame(), "second preparation");
+  const wasVisibleWhenSwitchStarted = new Promise((resolve) => {
+    employer.once("did-start-navigation", () => resolve(mainWindow.contentView.children.includes(employerView)));
+  });
   await click("Employer application");
+  assert.equal(await wasVisibleWhenSwitchStarted, false, "previous employer stays detached when the second employer starts loading");
   await waitFor(() => employer.getURL() === new URL("/earlier-opportunity", destination).href && !employer.isLoadingMainFrame(), "second opportunity");
   await waitFor(() => trusted.getURL().includes("/workspace-companion?") && !trusted.isLoadingMainFrame(), "second desk");
   // Navigate within YourMove as well as through the toolbar.
@@ -295,7 +299,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => trusted.getURL() === `${backendURL}/resumes` && !trusted.isLoadingMainFrame(), "document library");
   await fielddesk();
   await resume(applicationTitle, nextStep);
-  await waitFor(() => evalDesk("document.body.innerText.includes('2 saved, 1 to answer')"), "switch-back question progress");
+  await waitFor(() => evalDesk("document.body.innerText.includes('2 saved locally, 1 unanswered')"), "switch-back question progress");
   if (process.env.YOURMOVE_SCREENSHOT_DIR) {
     await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
     await waitFor(() => trusted.getURL() === `${backendURL}/jobs` && !trusted.isLoadingMainFrame());
