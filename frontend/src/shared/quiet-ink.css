@@ -52,25 +52,25 @@
   font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
 }
 :root[data-theme="dark"] {
-  --color-bg: #142523;
-  --color-surface: #1c302d;
-  --color-surface-muted: #243a36;
-  --color-surface-elevated: #29413b;
-  --color-hover: #304b43;
+  --color-bg: #191d20;
+  --color-surface: #23292b;
+  --color-surface-muted: #2d3434;
+  --color-surface-elevated: #353d3b;
+  --color-hover: #3a4742;
   --color-selected: #294c43;
   --color-navigation: #102321;
   --color-navigation-selected: #28534d;
   --color-text: #edf0e6;
   --color-muted: #b5c0b7;
   --color-metadata: #b5c0b7;
-  --color-border: #3d554d;
-  --color-border-strong: #657d72;
+  --color-border: #485452;
+  --color-border-strong: #778681;
   --color-primary: #a4d0b5;
   --color-primary-hover: #c1e2cb;
   --color-primary-soft: #294c43;
   --color-action: #a4d0b5;
   --color-action-hover: #c1e2cb;
-  --color-on-action: #142523;
+  --color-on-action: #191d20;
   --color-success: #a4d0b5;
   --color-success-soft: #294c43;
   --color-attention: #e3c56d;
@@ -88,25 +88,25 @@
   color-scheme: dark;
 }
 @media(prefers-color-scheme:dark){:root:not([data-theme]) {
-  --color-bg: #142523;
-  --color-surface: #1c302d;
-  --color-surface-muted: #243a36;
-  --color-surface-elevated: #29413b;
-  --color-hover: #304b43;
+  --color-bg: #191d20;
+  --color-surface: #23292b;
+  --color-surface-muted: #2d3434;
+  --color-surface-elevated: #353d3b;
+  --color-hover: #3a4742;
   --color-selected: #294c43;
   --color-navigation: #102321;
   --color-navigation-selected: #28534d;
   --color-text: #edf0e6;
   --color-muted: #b5c0b7;
   --color-metadata: #b5c0b7;
-  --color-border: #3d554d;
-  --color-border-strong: #657d72;
+  --color-border: #485452;
+  --color-border-strong: #778681;
   --color-primary: #a4d0b5;
   --color-primary-hover: #c1e2cb;
   --color-primary-soft: #294c43;
   --color-action: #a4d0b5;
   --color-action-hover: #c1e2cb;
-  --color-on-action: #142523;
+  --color-on-action: #191d20;
   --color-success: #a4d0b5;
   --color-success-soft: #294c43;
   --color-attention: #e3c56d;

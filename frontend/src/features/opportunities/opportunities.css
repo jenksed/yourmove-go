@@ -161,3 +161,69 @@ button.progress-metric:hover span{text-decoration:underline;color:var(--color-pr
 .batch-results li{border:1px solid var(--color-border);border-radius:8px;padding:8px 12px;display:grid;gap:4px}
 .batch-item-invalid{border-color:var(--color-danger);border-width:2px}
 .form-notice{color:var(--color-muted)}
+
+/* Fielddesk design recovery: compact, record-first hierarchy.
+   Presentation only. Tokens come from quiet-ink.css, so light, explicit
+   dark, and system dark all move together; no literal palette in this block.
+   The .opportunities-page root hook outranks shared/fielddesk.css, which
+   is imported after this file. */
+.fielddesk-shell.opportunities-page .page-container{padding-top:18px}
+.fielddesk-shell.opportunities-page .page-heading{margin-bottom:14px;align-items:center}
+.fielddesk-shell.opportunities-page .page-heading h1{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:clamp(26px,2.4vw,32px);font-weight:500;line-height:1.12;letter-spacing:-.02em;color:var(--color-text)}
+.fielddesk-shell.opportunities-page .heading-actions{gap:8px}
+.fielddesk-shell.opportunities-page .heading-actions .button{min-height:36px;padding:6px 12px;font-size:13px}
+
+/* Overview: small-caps section labels, tighter cadence, editorial lead role. */
+.fielddesk-shell.opportunities-page .fielddesk-start{gap:clamp(18px,3vw,36px);margin:4px 0 20px}
+.fielddesk-shell.opportunities-page .fielddesk-start h2{font-size:13px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--color-primary);padding-bottom:6px}
+.fielddesk-shell.opportunities-page .fielddesk-resume{margin-bottom:10px;padding-bottom:8px}
+.fielddesk-shell.opportunities-page .fielddesk-start .fielddesk-resume li{padding:8px 0}
+.fielddesk-shell.opportunities-page .fielddesk-start .fielddesk-resume li .resume-role{font-size:15px;font-weight:650;color:var(--color-text);text-decoration:none}
+.fielddesk-shell.opportunities-page .fielddesk-start .fielddesk-resume li .resume-role:hover{color:var(--color-primary);text-decoration:underline;text-underline-offset:3px}
+.fielddesk-shell.opportunities-page .fielddesk-employer{font-size:12px}
+.fielddesk-shell.opportunities-page .fielddesk-progress{margin-top:3px;font-size:12px}
+.fielddesk-shell.opportunities-page .fielddesk-suggestion{padding-top:10px}
+.fielddesk-shell.opportunities-page .fielddesk-suggestion-role{display:block;font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:clamp(20px,1.9vw,25px);font-weight:500;line-height:1.18;letter-spacing:-.015em;color:var(--color-text);text-decoration:none;overflow-wrap:anywhere}
+.fielddesk-shell.opportunities-page .fielddesk-suggestion-role:hover{color:var(--color-primary);text-decoration:underline;text-underline-offset:4px}
+.fielddesk-shell.opportunities-page .fielddesk-suggestion p{margin-top:4px;font-size:12px;line-height:1.5}
+.fielddesk-shell.opportunities-page .fielddesk-follow-through .fielddesk-timeline li{padding:7px 0}
+.fielddesk-shell.opportunities-page .fielddesk-follow-through .fielddesk-date{font-size:11px;font-weight:700;letter-spacing:.04em}
+.fielddesk-shell.opportunities-page .fielddesk-follow-through .fielddesk-timeline li strong{font-size:13px}
+.fielddesk-shell.opportunities-page .fielddesk-follow-through .small-muted{font-size:11px}
+.fielddesk-shell.opportunities-page .fielddesk-follow-through .fielddesk-submissions{font-size:12px}
+
+/* Intake panel: denser summary row and body. */
+.fielddesk-shell.opportunities-page .create-panel{margin-bottom:12px}
+.fielddesk-shell.opportunities-page .create-panel>summary{min-height:40px;padding:8px 16px}
+.fielddesk-shell.opportunities-page .create-body{padding:14px 16px 16px}
+.fielddesk-shell.opportunities-page .field{gap:4px}
+.fielddesk-shell.opportunities-page .field input,.fielddesk-shell.opportunities-page .field select,.fielddesk-shell.opportunities-page .field textarea{min-height:36px;padding:7px 10px;font-size:13px}
+
+/* Record list: restrained editorial title, tab-like views, dense rows. */
+.fielddesk-shell.opportunities-page #saved-jobs-title{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:20px;font-weight:500;letter-spacing:-.015em;margin:0 0 6px}
+.fielddesk-shell.opportunities-page .list-panel .section-heading{padding:8px 14px 6px}
+.fielddesk-shell.opportunities-page .attention-tabs{gap:2px}
+.fielddesk-shell.opportunities-page .attention-tabs .button{min-height:34px;padding:6px 12px;font-size:13px}
+.fielddesk-shell.opportunities-page .attention-tabs .button[aria-pressed="true"]{border-bottom-color:var(--color-primary);color:var(--color-text)}
+.fielddesk-shell.opportunities-page .list-toolbar{gap:8px;padding:8px 14px 10px}
+.fielddesk-shell.opportunities-page .list-toolbar .list-select-toggle{min-height:36px;padding:6px 11px}
+.fielddesk-shell.opportunities-page .job-row{padding:8px 14px;gap:10px}
+.fielddesk-shell.opportunities-page .job-row:hover{background:color-mix(in srgb,var(--color-primary) 6%,var(--color-surface))}
+.fielddesk-shell.opportunities-page .job-row h3{font-size:15px;line-height:1.35;margin-bottom:2px}
+.fielddesk-shell.opportunities-page .job-row-meta{gap:3px 7px}
+.fielddesk-shell.opportunities-page .company-label{font-size:12px}
+.fielddesk-shell.opportunities-page .job-row-detail{font-size:11px;line-height:1.45}
+.fielddesk-shell.opportunities-page .status{font-size:10px;padding:2px 7px}
+.fielddesk-shell.opportunities-page .job-row-actions{gap:5px 9px}
+.fielddesk-shell.opportunities-page .row-primary{min-height:32px;padding:5px 10px;font-size:12px}
+.fielddesk-shell.opportunities-page .row-secondary{font-size:12px}
+.fielddesk-shell.opportunities-page .empty-state{padding:30px 20px 34px}
+.fielddesk-shell.opportunities-page .empty-state h3{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:17px;font-weight:500}
+.fielddesk-shell.opportunities-page .job-title:focus-visible,.fielddesk-shell.opportunities-page .resume-role:focus-visible,.fielddesk-shell.opportunities-page .fielddesk-suggestion-role:focus-visible{outline:2px solid var(--color-focus);outline-offset:3px;border-radius:2px}
+@media(max-width:640px){
+ .fielddesk-shell.opportunities-page .page-heading h1{font-size:25px}
+ .fielddesk-shell.opportunities-page .fielddesk-start{margin-bottom:14px}
+ .fielddesk-shell.opportunities-page .job-row{padding:8px 10px}
+ .fielddesk-shell.opportunities-page .list-toolbar{padding-inline:10px}
+ .fielddesk-shell.opportunities-page .list-panel .section-heading{padding-inline:10px}
+}

@@ -82,8 +82,10 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const job = `/api/jobs/${id}`;
   await evalDesk(`location.href = "/jobs/${id}"`);
   await waitFor(() => trusted.getURL().includes("/workspace-companion?") && !trusted.isLoadingMainFrame(), "dedicated preparation");
+  await waitFor(() => evalDesk("document.body.innerText.includes('Start with the opportunity')"), "empty preparation actions");
+  await captureWindow("31-empty-preparation");
   assert.equal(employer.getURL(), "", "opening preparation leaves the employer page unopened");
-  assert.equal(appView.getBounds().width, mainWindow.getContentBounds().width);
+  assert.equal(appView.getBounds().width, mainWindow.getContentBounds().width - 205);
   await click("Employer application");
   await waitFor(() => employer.getURL() === destination && !employer.isLoadingMainFrame());
   const input = employer.debugger;
@@ -92,7 +94,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await input.sendCommand("Input.insertText", { text: "Existing applicant text" });
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
   await toolbarView.webContents.executeJavaScript("document.querySelector('#companion').click()");
-  await waitFor(() => employerView.getBounds().width === mainWindow.getContentBounds().width, "full-width employer site");
+  await waitFor(() => employerView.getBounds().width === mainWindow.getContentBounds().width - 54, "full-width employer site");
   await captureWindow("04-employer-reading-mode");
   await toolbarView.webContents.executeJavaScript("document.querySelector('#companion').click()");
   await waitFor(() => appView.getBounds().width > 0, "restored companion");
@@ -126,7 +128,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   assert.equal(await evalDesk("document.querySelector('#writing-answer')?.checkVisibility() ?? false"), false);
   await captureWindow("00-capture-and-readiness");
   await click("Prepare captured answers");
-  await waitFor(() => appView.getBounds().width === mainWindow.getContentBounds().width, "full-width preparation");
+  await waitFor(() => appView.getBounds().width === mainWindow.getContentBounds().width - 205, "full-width preparation");
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
   const { questions } = await request(job + "/questions");
   assert.ok(questions.some((q) => q.label === "What project would you like to discuss?"), JSON.stringify(questions));
@@ -272,9 +274,9 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => evalDesk("document.body.innerText.includes('Unsaved edits')"));
   await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
   await waitFor(() => toolbarView.webContents.executeJavaScript("document.querySelector('#status').textContent.includes('Save or discard')"), "draft navigation guard");
-  assert.ok(await toolbarView.webContents.executeJavaScript(
+  await waitFor(() => toolbarView.webContents.executeJavaScript(
     "document.querySelector('#status').getBoundingClientRect().bottom <= window.innerHeight"
-  ));
+  ), "draft notice fits toolbar");
   await evalDesk("document.querySelector('.preparation-document-link').click()");
   assert.equal(trusted.getURL(), companionURL);
   mainWindow.close();

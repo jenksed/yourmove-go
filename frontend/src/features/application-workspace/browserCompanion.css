@@ -138,7 +138,7 @@
   font: 14px/1.5 system-ui, sans-serif;
 }
 .browser-companion h1 {
-  font: 680 clamp(21px, 3.6vw, 30px)/1.15 system-ui, sans-serif;
+  font: 500 clamp(21px, 3.6vw, 30px)/1.15 Georgia, "Iowan Old Style", serif;
   letter-spacing: -.025em;
 }
 .application-desk .companion-opportunity { padding: 0 0 12px; }
@@ -371,3 +371,85 @@
 
 .dedicated-preparation #writing .writing-editor { gap: 6px; }
 .dedicated-preparation #writing .fielddesk-answer-actions { padding-block: 2px 6px; }
+
+/* Preparation as the full-window workbench: warm elevated materials strip,
+   forest-green active workspace tab, editorial serif question headings.
+   Tokens and the Georgia stack come from quiet-ink.css / fielddesk.css;
+   selectors here only re-scope the companion overrides above. */
+.browser-companion.dedicated-preparation { background: var(--color-bg); }
+.application-desk .desk-actions {
+  gap: 6px;
+  padding-block: 8px 10px;
+  border-bottom-color: var(--color-border-strong);
+}
+.application-desk .desk-actions button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.application-desk .desk-actions button:not([aria-pressed="true"]):hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+.application-desk .desk-actions [aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-action);
+}
+.application-desk .desk-actions button:disabled { opacity: .55; }
+.application-desk .desk-history {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 620;
+}
+.dedicated-preparation .preparation-materials {
+  margin-top: 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface-elevated);
+  box-shadow: var(--shadow-panel);
+}
+.preparation-material-label {
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: none;
+}
+.preparation-status strong { font-size: 14px; line-height: 1.45; }
+.preparation-document-link strong { color: var(--color-primary); }
+.preparation-draft-status { color: var(--color-attention); font-weight: 650; }
+.dedicated-preparation #writing .section-heading #writing-title {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+}
+.dedicated-preparation #writing .writing-editor h3 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: clamp(20px, 2vw, 25px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -.015em;
+}
+.dedicated-preparation #writing .question-navigator .button {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.execution-summary h2 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-weight: 500;
+}
+
+.preparation-start { display:grid; grid-template-columns:1.3fr 1fr; gap:24px; padding:20px 0; border-bottom:1px solid var(--color-border); }
+.preparation-start h2,.preparation-start h3 { font:500 21px/1.2 Georgia,"Iowan Old Style",serif; margin:0 0 6px; }
+.preparation-start p { color:var(--color-muted); margin:0 0 12px; max-width:55ch; }
+.preparation-start button,.preparation-start a { margin:0 12px 8px 0; }
+@media(max-width:800px) { .preparation-start { grid-template-columns:1fr; gap:12px } }

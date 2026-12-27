@@ -1,0 +1,25 @@
+* { box-sizing:border-box }
+html,body { margin:0; height:100%; overflow:hidden; font:13px/1.4 system-ui,sans-serif; color:#e6ede3; background:#173d36 }
+nav { height:100%; display:flex; flex-direction:column; padding:18px 11px 14px }
+.identity { display:flex; align-items:center; gap:4px; padding:4px 5px 21px; border-bottom:1px solid #55746a }
+.identity img { width:142px; height:auto; flex:1; min-width:0 }
+button { color:inherit; font:inherit; border:0; background:none; cursor:pointer }
+.identity button { font-size:23px; padding:0 5px; color:#d7e3d6 }
+.group { padding-top:19px }
+.group p { margin:0 10px 8px; color:#b1c8b8; font-size:11px }
+.group button { width:100%; height:36px; display:flex; align-items:center; gap:12px; text-align:left; border-radius:4px; padding:0 10px; color:#dce9dc }
+.group button span { width:18px; font-size:17px; text-align:center; flex:none }
+.group button b { font-weight:550; white-space:nowrap }
+.group button:hover { background:#285147 }
+.group button[aria-current], .group button.active { background:#315e50; color:white; box-shadow:inset 3px 0 #d5bd63 }
+button:focus-visible { outline:2px solid #ecd884; outline-offset:-2px }
+.foot { margin-top:auto; border-top:1px solid #55746a; padding:15px 10px 0; color:#c5d6c7; display:flex; gap:10px; align-items:center; white-space:nowrap }
+.foot span { color:#d5bd63; font-size:10px }
+.foot b { font-weight:500 }
+body.compact nav { padding-inline:7px }
+body.compact .identity { justify-content:center; padding-inline:0 }
+body.compact .identity img,body.compact .group p,body.compact .group button b,body.compact .foot b { display:none }
+body.compact .group button { justify-content:center; padding:0 }
+body.compact .foot { justify-content:center; padding-inline:0 }
+
+.identity button:disabled { opacity:.38; cursor:default }

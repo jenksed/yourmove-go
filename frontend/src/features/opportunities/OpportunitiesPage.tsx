@@ -599,7 +599,7 @@ export function OpportunitiesPage(): React.JSX.Element {
   }, [reload]);
 
   return (
-    <div className="app-shell fielddesk-shell">
+    <div className="app-shell fielddesk-shell opportunities-page">
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
@@ -654,7 +654,7 @@ export function OpportunitiesPage(): React.JSX.Element {
                     <h2 id="next-opportunity">Suggested opportunity</h2>
                     {data.next && !recentApplications.slice(0, 3).some((job) => data.next?.jobId === job.id) ? (
                       <>
-                        <a className="resume-role" href={data.next.href}>{data.next.title}</a>
+                        <a className="resume-role fielddesk-suggestion-role" href={data.next.href}>{data.next.title}</a>
                         <p className="small-muted">{[data.next.company, nextRationale].filter(Boolean).join(" · ")}</p>
                       </>
                     ) : (

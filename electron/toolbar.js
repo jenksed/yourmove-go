@@ -73,4 +73,5 @@ api.onState((state) => {
   status.textContent = state.error || "";
   status.hidden = !state.error;
 });
+api.onFocusAddress(() => address.focus());
 api.ready();

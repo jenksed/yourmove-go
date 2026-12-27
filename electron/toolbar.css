@@ -12,7 +12,7 @@
 :root[data-theme="light"] { color-scheme: light; }
 :root[data-theme="dark"] { color-scheme: dark; }
 html, body { margin: 0; height: 100%; overflow: hidden; color: var(--ink); font: 13px/1.3 system-ui, sans-serif; }
-.bar { height: 47px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--chrome); border-bottom: 1px solid var(--edge); }
+.bar { display:none !important; height: 47px; display: flex; align-items: center; gap: 8px; padding: 0 14px; background: var(--chrome); border-bottom: 1px solid var(--edge); }
 [hidden] { display: none !important; }
 button { height: 31px; min-width: 32px; border: 0; border-radius: 5px; padding-inline: 8px; background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
 button:hover:not(:disabled) { background: var(--hover); }

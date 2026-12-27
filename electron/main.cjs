@@ -7,7 +7,9 @@ const path = require("node:path");
 
 app.setName("YourMove Electron");
 
-const toolbarHeight = 47;
+const toolbarHeight = 0;
+const expandedRailWidth = 205;
+const compactRailWidth = 54;
 const toolbarNoticeHeight = 32;
 const draftNotice = "Save or discard your draft before leaving.";
 const sidebarWidth = 420;
@@ -51,6 +53,8 @@ let mainWindow;
 let appView;
 let employerView;
 let toolbarView;
+let railView;
+let railCollapsed = false;
 let employerViewAttached = false;
 let activeOpportunity = null;
 let browserVisible = false;
@@ -133,6 +137,7 @@ function sendToolbarState(extra = {}) {
     browserVisible,
     addressOpen,
     currentSection,
+    railCompact: railCollapsed || browserVisible,
     companionVisible,
     opportunityTitle: activeOpportunity?.title || "",
     appearance,
@@ -140,27 +145,32 @@ function sendToolbarState(extra = {}) {
     ...extra,
   };
   toolbarView.webContents.send("toolbar:state", state);
+  if (railView && !railView.webContents.isDestroyed()) railView.webContents.send("toolbar:state", state);
 }
 
 function layout() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const { width, height } = mainWindow.getContentBounds();
-  const deskWidth = companionVisible ? Math.min(sidebarWidth, Math.max(320, Math.round(width * .32))) : 0;
+  const railWidth = railCollapsed || browserVisible ? compactRailWidth : expandedRailWidth;
+  const workWidth = width - railWidth;
+  const deskWidth = companionVisible ? Math.min(sidebarWidth, Math.max(320, Math.round(workWidth * .32))) : 0;
   const top = toolbarHeight + (browserVisible || addressOpen ? browserControlsHeight : 0) +
     (toolbarNotice ? toolbarNoticeHeight : 0);
-  toolbarView.setBounds({ x: 0, y: 0, width, height: top });
+  railView.setBounds({ x: 0, y: 0, width: railWidth, height });
+  toolbarView.setVisible(top > 0);
+  toolbarView.setBounds({ x: railWidth, y: 0, width: workWidth, height: Math.max(1, top) });
   appView.setVisible(!browserVisible || companionVisible);
   appView.setBounds({
-    x: 0,
+    x: railWidth,
     y: top,
-    width: browserVisible ? deskWidth : width,
+    width: browserVisible ? deskWidth : workWidth,
     height: Math.max(100, height - top),
   });
   if (employerViewAttached) {
     employerView.setBounds({
-      x: deskWidth,
+      x: railWidth + deskWidth,
       y: top,
-      width: width - deskWidth,
+      width: workWidth - deskWidth,
       height: Math.max(100, height - top),
     });
   }
@@ -288,7 +298,7 @@ async function openOpportunityFromAppURL(rawURL) {
   try { url = new URL(rawURL); } catch { return; }
   if (url.origin !== backendURL) return;
   if (url.pathname === "/workspace-companion") {
-    currentSection = "";
+    currentSection = url.searchParams.has("job") ? "fielddesk" : "";
     sendToolbarState();
     return;
   }
@@ -430,6 +440,9 @@ function createWindow() {
     show: false,
   });
 
+  railView = new WebContentsView({
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
   toolbarView = new WebContentsView({
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -464,10 +477,12 @@ function createWindow() {
     },
   });
 
+  mainWindow.contentView.addChildView(railView);
   mainWindow.contentView.addChildView(toolbarView);
   mainWindow.contentView.addChildView(appView);
   layout();
 
+  railView.webContents.loadFile(path.join(__dirname, "rail.html"));
   toolbarView.webContents.loadFile(path.join(__dirname, "toolbar.html"));
   appView.webContents.loadURL(`${backendURL}/jobs`);
   employerSession.webRequest.onBeforeRequest((details, callback) => {
@@ -551,7 +566,7 @@ function createWindow() {
   mainWindow.on("closed", () => {
     opportunityRequest++;
     void releaseOpportunity();
-    for (const view of [appView, toolbarView, employerView]) {
+    for (const view of [appView, toolbarView, railView, employerView]) {
       if (!view.webContents.isDestroyed()) view.webContents.close();
     }
     employerViewAttached = browserVisible = false;
@@ -563,14 +578,23 @@ function createWindow() {
 }
 
 ipcMain.on("toolbar:command", (event, command, value) => {
-  if (event.sender !== toolbarView?.webContents) return;
+  if (event.sender !== toolbarView?.webContents && event.sender !== railView?.webContents) return;
   switch (command) {
+    case "rail-toggle":
+      railCollapsed = !railCollapsed;
+      layout();
+      sendToolbarState();
+      break;
     case "navigate": void navigateEmployer(value, !browserVisible); break;
     case "discovery":
       if (value === "indeed") void navigateEmployer("https://www.indeed.com/", true);
       if (value === "linkedin") void navigateEmployer("https://www.linkedin.com/", true);
       break;
     case "address":
+      if (browserVisible && event.sender === railView?.webContents) {
+        toolbarView.webContents.send("toolbar:focus-address");
+        break;
+      }
       addressOpen = value === true && !browserVisible;
       layout();
       sendToolbarState({ error: "" });
@@ -726,7 +750,7 @@ ipcMain.handle("fielddesk:recent-applications", (event) => {
 });
 
 ipcMain.on("toolbar:ready", (event) => {
-  if (event.sender === toolbarView?.webContents) sendToolbarState();
+  if (event.sender === toolbarView?.webContents || event.sender === railView?.webContents) sendToolbarState();
 });
 
 app.whenReady().then(async () => {

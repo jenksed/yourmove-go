@@ -168,7 +168,7 @@ export function BrowserCompanionPage(): React.JSX.Element {
         <>
           <section className="companion-opportunity" aria-labelledby="companion-title">
             <h1 id="companion-title">{matched.displayTitle || matched.title || matched.host}</h1>
-            <p className="companion-section-label">{matched.companyOrHost || matched.host}</p>
+            <p className="companion-section-label">{matched.companyOrHost || matched.host}{matched.stageLabel && <span className="companion-opportunity-context"> · {matched.stageLabel}</span>}</p>
           </section>
 
           {!associatedID ? (
@@ -203,9 +203,9 @@ export function BrowserCompanionPage(): React.JSX.Element {
               </div>}
               {activity === "posting" && !openingBrowser && <a className="desk-link" href={`/jobs/${matched.id}?posting`}>Original posting</a>}
               <ApplicationDesk key={matched.id} workspace={workspace} continuation={continuation}
-                onDraftChange={setDraftDirty} capturing={capturing} onCaptureChange={setCapturing}
+                onDraftChange={setDraftDirty} draftDirty={draftDirty} capturing={capturing} onCaptureChange={setCapturing}
                 browserReady={browserReady && !openingBrowser} activity={activity} onPrepare={() => setActivity("preparation")} onReviewTransfer={() => setActivity("transfer")}
-                onBackToEmployer={() => setActivity("employer")} />
+                onBackToEmployer={() => setActivity("employer")} onReviewPosting={() => setActivity("posting")} />
 
             </>
           ) : (
@@ -252,17 +252,19 @@ export function BrowserCompanionPage(): React.JSX.Element {
   );
 }
 
-function ApplicationDesk({ workspace, continuation, onDraftChange, capturing, onCaptureChange, activity,
-  browserReady, onReviewTransfer, onBackToEmployer, onPrepare }: {
+function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, capturing, onCaptureChange, activity,
+  browserReady, onReviewTransfer, onBackToEmployer, onPrepare, onReviewPosting }: {
   workspace: WorkspaceSnapshot;
   continuation: ContinuationSnapshot;
   onDraftChange: (dirty: boolean) => void;
+  draftDirty: boolean;
   capturing: boolean;
   onCaptureChange: (capturing: boolean) => void;
   activity: "posting" | "preparation" | "employer" | "transfer";
   browserReady: boolean;
   onReviewTransfer: () => void;
   onPrepare: () => void;
+  onReviewPosting: () => void;
   onBackToEmployer: () => void;
 }) {
   const { id, url } = workspace.job;
@@ -318,16 +320,34 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, capturing, on
       <div hidden={activity !== "preparation"}>
         <div className="preparation-materials">
           <div className="preparation-status">
-            <strong>Preparation status</strong>
-            <span>{questionProgress ? saved || open ? `${saved} saved, ${open} to answer` : "No questions saved yet" : "Checking answers…"}</span>
+            <span className="preparation-material-label">Preparation status</span>
+            <strong>{questionProgress ? saved || open ? `${saved} saved, ${open} to answer` : "No questions saved yet" : "Checking answers…"}</strong>
             {manual > 0 && <span>{manual} to check on the employer site</span>}
+            {draftDirty && <span className="preparation-draft-status">Unsaved answer edits</span>}
           </div>
           <a className="preparation-document-link" href={`/jobs/${id}?materials#documents`}>
+            <span className="preparation-material-label">Documents</span>
             <strong>Manage documents</strong>
             <span>{selectedResume?.name || "No résumé selected"}</span>
             <span>{continuation.letter?.hasBody ? "Cover letter saved" : "No cover letter saved"}</span>
           </a>
         </div>
+        {questionProgress && saved === 0 && open === 0 && (
+          <section className="preparation-start" aria-label="Start preparation">
+            <div>
+              <h2>Start with the opportunity</h2>
+              <p>Review the role, then open the application to find its questions.</p>
+              <button type="button" className="button button-secondary" onClick={onReviewPosting}>Review posting</button>
+              <button type="button" className="button button-primary" onClick={onBackToEmployer}>Open employer application</button>
+            </div>
+            <div>
+              <h3>Bring your experience</h3>
+              <p>Look through your career evidence and previous writing as you prepare.</p>
+              <a href="/career-evidence">Career Evidence</a>
+              <a href="/answer-library">Previous writing</a>
+            </div>
+          </section>
+        )}
         <WritingSection jobId={id} destination={url} active={activity === "preparation"}
           readOnly={!workspace.answerEditingAllowed}
           onMaterialSaved={() => setMaterialRevision((revision) => revision + 1)}

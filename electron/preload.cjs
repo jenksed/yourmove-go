@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("yourmoveBrowser", {
   command: (name, value) => ipcRenderer.send("toolbar:command", name, value),
+  onFocusAddress: (callback) => ipcRenderer.on("toolbar:focus-address", callback),
   ready: () => ipcRenderer.send("toolbar:ready"),
   onState: (callback) => {
     const listener = (_event, state) => callback(state);
