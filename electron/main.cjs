@@ -10,7 +10,7 @@ app.setName("YourMove Electron");
 const toolbarHeight = 0;
 const expandedRailWidth = 205;
 const compactRailWidth = 54;
-const toolbarNoticeHeight = 32;
+const toolbarNoticeHeight = 42;
 const draftNotice = "Save or discard your draft before leaving.";
 const sidebarWidth = 420;
 const browserControlsHeight = 43;
@@ -63,6 +63,10 @@ let currentSection = "";
 let companionVisible = true;
 let serverStopping = false;
 let draftDirty = false;
+let workspaceFailure = null;
+let workspaceNavigationTarget = "";
+let lastWorkspaceURL = "";
+let workspaceLoadRequest = 0;
 
 let appearance = "";
 let employerRequest;
@@ -144,6 +148,12 @@ function sendToolbarState(extra = {}) {
     opportunityTitle: activeOpportunity?.title || "",
     appearance,
     error: toolbarNotice,
+    workspaceUnavailable: Boolean(workspaceFailure),
+    workspaceMessage: workspaceFailure?.message || "",
+    workspaceRetryLabel: workspaceFailure?.rendererGone
+      ? draftDirty ? "Reload anyway" : "Reload workspace"
+      : "Retry",
+    workspaceRetrying: workspaceFailure?.retrying === true,
     ...extra,
   };
   toolbarView.webContents.send("toolbar:state", state);
@@ -157,11 +167,11 @@ function layout() {
   const workWidth = width - railWidth;
   const deskWidth = companionVisible ? Math.min(sidebarWidth, Math.max(320, Math.round(workWidth * .32))) : 0;
   const top = toolbarHeight + (browserVisible || addressOpen ? browserControlsHeight : 0) +
-    (toolbarNotice ? toolbarNoticeHeight : 0);
+    (toolbarNotice || workspaceFailure ? toolbarNoticeHeight : 0);
   railView.setBounds({ x: 0, y: 0, width: railWidth, height });
   toolbarView.setVisible(top > 0);
   toolbarView.setBounds({ x: railWidth, y: 0, width: workWidth, height: Math.max(1, top) });
-  appView.setVisible(!employerViewAttached || companionVisible);
+  appView.setVisible(!workspaceFailure && (!employerViewAttached || companionVisible));
   appView.setBounds({
     x: railWidth,
     y: top,
@@ -177,6 +187,86 @@ function layout() {
     });
   }
 
+}
+
+function trustedWorkspaceURL(raw) {
+  if (typeof raw !== "string" || !backendURL) return null;
+  try {
+    const url = new URL(raw);
+    return url.origin === backendURL && url.protocol === "http:" ? url.href : null;
+  } catch {
+    return null;
+  }
+}
+
+function workspaceRetryURL(raw) {
+  return trustedWorkspaceURL(raw) || trustedWorkspaceURL(workspaceNavigationTarget) ||
+    trustedWorkspaceURL(lastWorkspaceURL) || `${backendURL}/jobs`;
+}
+
+function reportWorkspaceFailure(message, options = {}) {
+  const previous = workspaceFailure;
+  workspaceFailure = {
+    message,
+    retryURL: workspaceRetryURL(options.url),
+    rendererGone: options.rendererGone === true,
+    retrying: false,
+    lostDraft: previous?.lostDraft === true,
+  };
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.show();
+  layout();
+  sendToolbarState();
+}
+
+function loadTrustedWorkspace(raw, options = {}) {
+  const target = trustedWorkspaceURL(raw);
+  if (!target) {
+    reportWorkspaceFailure("YourMove could not open this workspace destination.");
+    return Promise.resolve(false);
+  }
+  if (!options.retry && !workspaceFailure && target === workspaceNavigationTarget && appView.webContents.isLoadingMainFrame()) {
+    return Promise.resolve(true);
+  }
+
+  const request = ++workspaceLoadRequest;
+  workspaceNavigationTarget = target;
+  if (options.retry && workspaceFailure) {
+    workspaceFailure = { ...workspaceFailure, retryURL: target, retrying: true };
+  } else {
+    workspaceFailure = null;
+  }
+  layout();
+  sendToolbarState({ error: "" });
+
+  return Promise.resolve().then(() => appView.webContents.loadURL(target)).then(() => true).catch((error) => {
+    const cancelled = error?.code === "ERR_ABORTED" || /\(-3\)/.test(error?.message || "");
+    const alreadyLoaded = trustedWorkspaceURL(appView.webContents.getURL()) === target &&
+      !appView.webContents.isLoadingMainFrame() && !workspaceFailure;
+    const failureAlreadyReported = workspaceFailure?.retryURL === target && !workspaceFailure.retrying;
+    if (request === workspaceLoadRequest && !cancelled && !alreadyLoaded && !failureAlreadyReported) {
+      reportWorkspaceFailure("YourMove could not load this section.", { url: target });
+      console.error("YourMove workspace navigation failed.", error.message);
+    }
+    return false;
+  });
+}
+
+function retryWorkspace() {
+  if (!workspaceFailure || workspaceFailure.retrying) return;
+  if (draftDirty && !workspaceFailure.rendererGone) {
+    workspaceFailure = {
+      ...workspaceFailure,
+      message: "Save or discard your draft before retrying this section.",
+    };
+    sendToolbarState();
+    return;
+  }
+  const target = workspaceRetryURL(workspaceFailure.retryURL);
+  if (draftDirty && workspaceFailure.rendererGone) {
+    workspaceFailure = { ...workspaceFailure, lostDraft: true };
+    draftDirty = false;
+  }
+  void loadTrustedWorkspace(target, { retry: true });
 }
 
 function setBrowserVisible(visible) {
@@ -363,7 +453,7 @@ function openCompanion(initialView = "preparation") {
     if (initialView !== "preparation") params.set("view", initialView);
   }
   if (keepDraft()) return;
-  void appView.webContents.loadURL(`${backendURL}/workspace-companion?${params}`).catch(() => {});
+  void loadTrustedWorkspace(`${backendURL}/workspace-companion?${params}`);
 }
 
 async function showAssociatedEmployer(opportunity, destination = opportunity.destination) {
@@ -493,7 +583,6 @@ function createWindow() {
 
   railView.webContents.loadFile(path.join(__dirname, "rail.html"));
   toolbarView.webContents.loadFile(path.join(__dirname, "toolbar.html"));
-  appView.webContents.loadURL(`${backendURL}/jobs`);
   employerSession.webRequest.onBeforeRequest((details, callback) => {
     const cancel = new URL(details.url).origin === backendURL;
     if (!cancel && details.resourceType === "mainFrame" && details.webContentsId === employerView.webContents.id) {
@@ -537,16 +626,54 @@ function createWindow() {
 
   appView.webContents.on("did-navigate", (_event, url) => {
     draftDirty = false;
+    const target = trustedWorkspaceURL(url);
+    if (target) workspaceNavigationTarget = target;
     layout();
     void openOpportunityFromAppURL(url);
   });
   appView.webContents.on("did-navigate-in-page", (_event, url) => { void openOpportunityFromAppURL(url); });
+  appView.webContents.on("did-start-navigation", (_event, url, _inPlace, isMainFrame) => {
+    if (!isMainFrame) return;
+    const target = trustedWorkspaceURL(url);
+    if (target) {
+      if (target !== workspaceNavigationTarget) workspaceLoadRequest++;
+      workspaceNavigationTarget = target;
+    }
+  });
+  appView.webContents.on("did-fail-load", (_event, code, description, url, isMainFrame) => {
+    if (!isMainFrame || code === -3) return;
+    const failedTarget = trustedWorkspaceURL(url);
+    if (failedTarget && workspaceNavigationTarget && failedTarget !== workspaceNavigationTarget) return;
+    reportWorkspaceFailure("YourMove could not load this section.", { url });
+    console.error("YourMove workspace load failed.", code, description);
+  });
   appView.webContents.on("did-finish-load", () => {
+    const target = trustedWorkspaceURL(appView.webContents.getURL());
+    if (target) {
+      lastWorkspaceURL = target;
+      workspaceNavigationTarget = target;
+      const lostDraft = workspaceFailure?.lostDraft === true;
+      workspaceFailure = null;
+      if (lostDraft) toolbarNotice = "Workspace reloaded. Unsaved draft changes could not be recovered.";
+      layout();
+      sendToolbarState();
+      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.show();
+    }
     void appView.webContents.insertCSS(desktopShellCSS).catch(() => {});
   });
+  appView.webContents.on("render-process-gone", (_event, details) => {
+    const message = draftDirty
+      ? "YourMove stopped unexpectedly. Reloading may lose an unsaved draft."
+      : "YourMove stopped unexpectedly. Reload to continue.";
+    reportWorkspaceFailure(message, {
+      url: trustedWorkspaceURL(appView.webContents.getURL()) || workspaceNavigationTarget,
+      rendererGone: true,
+    });
+    console.error("YourMove workspace renderer stopped.", details.reason, details.exitCode);
+  });
   appView.webContents.setWindowOpenHandler(({ url }) => {
-    if (url.startsWith(`${backendURL}/`)) {
-      if (!keepDraft()) void appView.webContents.loadURL(url);
+    if (trustedWorkspaceURL(url)) {
+      if (!keepDraft()) void loadTrustedWorkspace(url);
       return { action: "deny" };
     }
     const target = safeWebURL(url);
@@ -563,10 +690,15 @@ function createWindow() {
       event.preventDefault();
       const target = safeWebURL(url);
       if (target) void navigateEmployer(target, !browserVisible && !isOpportunityRoute(appView.webContents.getURL()));
+    } else {
+      const target = trustedWorkspaceURL(url);
+      if (target) workspaceNavigationTarget = target;
     }
   });
   appView.webContents.on("will-redirect", (event) => {
-    if (!event.url.startsWith(`${backendURL}/`)) event.preventDefault();
+    const target = trustedWorkspaceURL(event.url);
+    if (!target) event.preventDefault();
+    else workspaceNavigationTarget = target;
   });
   mainWindow.on("resize", layout);
   mainWindow.on("close", (event) => {
@@ -581,9 +713,10 @@ function createWindow() {
     employerViewAttached = browserVisible = false;
     mainWindow = null;
     toolbarNotice = "";
+    workspaceFailure = null;
   });
   mainWindow.once("ready-to-show", () => mainWindow.show());
-  appView.webContents.once("did-finish-load", () => mainWindow.show());
+  void loadTrustedWorkspace(`${backendURL}/jobs`);
 }
 
 ipcMain.on("toolbar:command", (event, command, value) => {
@@ -612,13 +745,21 @@ ipcMain.on("toolbar:command", (event, command, value) => {
     case "forward": if (employerViewAttached && employerView.webContents.navigationHistory.canGoForward()) employerView.webContents.navigationHistory.goForward(); break;
     case "reload": if (employerViewAttached) employerView.webContents.reload(); break;
     case "section": {
-      if (!Object.hasOwn(shellRoutes, value) || keepDraft()) break;
+      if (!Object.hasOwn(shellRoutes, value)) break;
+      if (workspaceFailure?.rendererGone && draftDirty) {
+        sendToolbarState();
+        break;
+      }
+      if (keepDraft()) break;
       opportunityRequest++;
       setBrowserVisible(false);
       sendToolbarState({ error: "" });
-      void appView.webContents.loadURL(`${backendURL}${shellRoutes[value]}`).catch(() => {});
+      void loadTrustedWorkspace(`${backendURL}${shellRoutes[value]}`);
       break;
     }
+    case "retry-workspace":
+      retryWorkspace();
+      break;
     case "companion":
       if (employerViewAttached) {
         companionVisible = !companionVisible;
@@ -805,6 +946,7 @@ app.whenReady().then(async () => {
         review: "./fixtures/opportunity-review.cjs",
         marketplace: "./fixtures/marketplace.cjs",
         writing: "./fixtures/reusable-writing.cjs",
+        recovery: "./fixtures/trusted-recovery.cjs",
       }[process.env.YOURMOVE_ELECTRON_SCENARIO] ?? "./fixtures/qualify.cjs";
       await require(qualification)({ backendFetch, backendURL, appView, employerView, toolbarView, mainWindow });
       app.quit();

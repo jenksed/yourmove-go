@@ -36,4 +36,13 @@ button:focus-visible, input:focus-visible { outline: 2px solid var(--active); ou
 .navigation { display: flex; gap: 2px; }
 .address-form { display: flex; min-width: 0; flex: 1; gap: 4px; }
 .address-form input { width: 100%; min-width: 0; height: 32px; padding: 0 10px; border: 1px solid var(--edge); border-radius: 5px; background: var(--well); color: inherit; font: inherit; }
-.status { height: 32px; padding: 7px 12px; overflow: auto; background: light-dark(#efe7c9, #403b27); color: light-dark(#79591d, #e3c56d); }
+.status {
+  height: 42px; padding: 5px 12px; display: flex; align-items: center; gap: 12px;
+  overflow: hidden; background: light-dark(#efe7c9, #403b27); color: light-dark(#79591d, #e3c56d);
+}
+#status-message { min-width: 0; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#workspace-retry {
+  flex: none; border: 1px solid currentColor; border-radius: 5px; padding-inline: 12px;
+  background: light-dark(#fffdf4, #302f24); color: inherit; font-weight: 650;
+}
+#workspace-retry:disabled { opacity: .62; }

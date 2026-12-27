@@ -1,6 +1,8 @@
 const api = window.yourmoveBrowser;
 const address = document.querySelector("#address");
 const status = document.querySelector("#status");
+const statusMessage = document.querySelector("#status-message");
+const workspaceRetry = document.querySelector("#workspace-retry");
 const companion = document.querySelector("#companion");
 const browse = document.querySelector("#browse");
 const controls = document.querySelector("#browser-controls");
@@ -43,6 +45,7 @@ companion.addEventListener("click", () => api.command("companion"));
 back.addEventListener("click", () => api.command("back"));
 forward.addEventListener("click", () => api.command("forward"));
 document.querySelector("#reload").addEventListener("click", () => api.command("reload"));
+workspaceRetry.addEventListener("click", () => api.command("retry-workspace"));
 
 api.onState((state) => {
   const focusAddress = state.addressOpen && !addressOpen;
@@ -71,8 +74,14 @@ api.onState((state) => {
   document.documentElement.dataset.theme = state.appearance;
   back.disabled = !browserVisible || !state.canGoBack;
   forward.disabled = !browserVisible || !state.canGoForward;
-  status.textContent = state.error || "";
-  status.hidden = !state.error;
+  const workspaceUnavailable = state.workspaceUnavailable === true;
+  statusMessage.textContent = workspaceUnavailable ? state.workspaceMessage : state.error || "";
+  status.hidden = !workspaceUnavailable && !state.error;
+  status.setAttribute("role", workspaceUnavailable ? "alert" : "status");
+  status.setAttribute("aria-live", workspaceUnavailable ? "assertive" : "polite");
+  workspaceRetry.hidden = !workspaceUnavailable;
+  workspaceRetry.disabled = state.workspaceRetrying === true;
+  workspaceRetry.textContent = state.workspaceRetrying ? "Retrying…" : state.workspaceRetryLabel || "Retry";
 });
 api.onFocusAddress(() => address.focus());
 api.ready();
