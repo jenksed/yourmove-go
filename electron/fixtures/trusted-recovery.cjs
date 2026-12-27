@@ -151,7 +151,50 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => employer.getURL() === destination && !employer.isLoadingMainFrame(), "same employer page after renderer recovery");
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "M1 same-session form text");
   assert.equal(await employer.executeJavaScript("performance.timeOrigin"), liveDocument, "same live employer document survives trusted renderer recovery");
+
+  await clickToolbar("#fielddesk");
+  await waitForSection("/jobs", "Fielddesk before interrupted navigation");
+  if (!trusted.debugger.isAttached()) trusted.debugger.attach("1.3");
+  let resolvePausedRequest;
+  const pausedRequest = new Promise((resolve) => { resolvePausedRequest = resolve; });
+  const onDebuggerMessage = (_event, method, params) => {
+    if (method === "Fetch.requestPaused" && params.request.url === `${backendURL}/resumes`) {
+      resolvePausedRequest(params);
+    }
+  };
+  trusted.debugger.on("message", onDebuggerMessage);
+  await trusted.debugger.sendCommand("Fetch.enable", {
+    patterns: [{ urlPattern: `${backendURL}/resumes`, requestStage: "Request" }],
+  });
+  await clickToolbar('[data-section="documents"]');
+  const paused = await Promise.race([
+    pausedRequest,
+    delay(10000).then(() => { throw new Error("Timed out waiting for paused Documents navigation"); }),
+  ]);
+  assert.equal(trusted.getURL(), `${backendURL}/jobs`, "the previous committed section remains current before Documents commits");
+  assert.equal(trusted.isLoadingMainFrame(), true, "Documents is still in flight when its request is paused");
+  await pauseForNativeCapture("documents-navigation-paused");
+
+  trusted.forcefullyCrashRenderer();
+  await waitFor(() => toolbar(
+    "!document.querySelector('#workspace-retry').hidden && document.querySelector('#status-message').textContent.includes('stopped unexpectedly')",
+  ), "renderer termination during Documents navigation");
+  await pauseForNativeCapture("documents-navigation-renderer-terminated");
+  if (trusted.debugger.isAttached()) {
+    await trusted.debugger.sendCommand("Fetch.failRequest", {
+      requestId: paused.requestId,
+      errorReason: "Aborted",
+    }).catch(() => {});
+    await trusted.debugger.sendCommand("Fetch.disable").catch(() => {});
+  }
+  trusted.debugger.removeListener("message", onDebuggerMessage);
+
+  await clickToolbar("#workspace-retry");
+  await waitForSection("/resumes", "Documents retry after in-flight renderer termination");
+  await waitFor(() => toolbar("document.querySelector('#workspace-retry').hidden"), "cleared retry after in-flight navigation recovery");
+  assert.equal(employerView.webContents.isDestroyed(), false, "in-flight recovery preserves the employer WebContents owner");
+  assert.equal(await employer.executeJavaScript("performance.timeOrigin"), liveDocument, "in-flight recovery preserves the employer document");
   await pauseForNativeCapture("final");
 
-  console.log("PASS: Documents, Career Evidence and Fielddesk navigation; unsaved draft refusal; injected trusted load rejection shows an independent retry and restores saved preparation; forced trusted renderer termination shows recovery; same employer document and synthetic form text remain available after retry");
+  console.log("PASS: Documents, Career Evidence and Fielddesk navigation; unsaved draft refusal; injected trusted load rejection and retry; renderer termination after a committed preparation page; renderer termination during a paused Documents request retries the current request; same employer document and synthetic form text remain available after both recoveries");
 };

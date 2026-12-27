@@ -666,7 +666,7 @@ function createWindow() {
       ? "YourMove stopped unexpectedly. Reloading may lose an unsaved draft."
       : "YourMove stopped unexpectedly. Reload to continue.";
     reportWorkspaceFailure(message, {
-      url: trustedWorkspaceURL(appView.webContents.getURL()) || workspaceNavigationTarget,
+      url: trustedWorkspaceURL(workspaceNavigationTarget) || trustedWorkspaceURL(appView.webContents.getURL()),
       rendererGone: true,
     });
     console.error("YourMove workspace renderer stopped.", details.reason, details.exitCode);
