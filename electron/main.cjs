@@ -251,6 +251,55 @@ function loadTrustedWorkspace(raw, options = {}) {
   });
 }
 
+// The main document can finish loading even when its React entry module
+// fails. Give the initial React commit time to mount before clearing recovery.
+async function finishTrustedWorkspace(contents) {
+  const target = trustedWorkspaceURL(contents.getURL());
+  if (!target) return;
+
+  const frame = contents.mainFrame;
+  const request = workspaceLoadRequest;
+  const failure = workspaceFailure;
+  void contents.insertCSS(desktopShellCSS).catch(() => {});
+
+  const rendered = await frame.executeJavaScript(`(() => {
+    const root = document.getElementById("root");
+    if (!root || root.firstElementChild) return true;
+    return new Promise((resolve) => {
+      const finish = (mounted) => {
+        observer.disconnect();
+        clearTimeout(timer);
+        resolve(mounted);
+      };
+      const observer = new MutationObserver(() => {
+        if (root.firstElementChild) finish(true);
+      });
+      observer.observe(root, { childList: true });
+      const timer = setTimeout(() => finish(Boolean(root.firstElementChild)), 1500);
+    });
+  })()`).catch(() => null);
+
+  // A late probe must never commit over a newer route or renderer failure.
+  if (contents !== appView?.webContents || contents.isDestroyed() ||
+      contents.mainFrame !== frame || workspaceLoadRequest !== request ||
+      contents.getURL() !== target || workspaceFailure !== failure) return;
+
+  if (rendered === false) {
+    reportWorkspaceFailure("YourMove loaded this section but could not display it. Try again.", { url: target });
+    console.error("YourMove workspace React entry did not render.");
+    return;
+  }
+  if (rendered !== true) return;
+
+  lastWorkspaceURL = target;
+  workspaceNavigationTarget = target;
+  workspaceFailure = null;
+  if (failure?.lostDraft) toolbarNotice = "Workspace reloaded. Unsaved draft changes could not be recovered.";
+  layout();
+  sendToolbarState();
+  if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.show();
+}
+
 function retryWorkspace() {
   if (!workspaceFailure || workspaceFailure.retrying) return;
   if (draftDirty && !workspaceFailure.rendererGone) {
@@ -647,20 +696,8 @@ function createWindow() {
     reportWorkspaceFailure("YourMove could not load this section.", { url });
     console.error("YourMove workspace load failed.", code, description);
   });
-  appView.webContents.on("did-finish-load", () => {
-    const target = trustedWorkspaceURL(appView.webContents.getURL());
-    if (target) {
-      lastWorkspaceURL = target;
-      workspaceNavigationTarget = target;
-      const lostDraft = workspaceFailure?.lostDraft === true;
-      workspaceFailure = null;
-      if (lostDraft) toolbarNotice = "Workspace reloaded. Unsaved draft changes could not be recovered.";
-      layout();
-      sendToolbarState();
-      if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isVisible()) mainWindow.show();
-    }
-    void appView.webContents.insertCSS(desktopShellCSS).catch(() => {});
-  });
+  const trustedContents = appView.webContents;
+  trustedContents.on("did-finish-load", () => { void finishTrustedWorkspace(trustedContents); });
   appView.webContents.on("render-process-gone", (_event, details) => {
     const message = draftDirty
       ? "YourMove stopped unexpectedly. Reloading may lose an unsaved draft."

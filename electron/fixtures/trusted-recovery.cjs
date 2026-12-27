@@ -38,9 +38,12 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await waitFor(() => toolbar(`Boolean(document.querySelector(${JSON.stringify(selector)}))`), selector);
     await toolbar(`document.querySelector(${JSON.stringify(selector)}).click()`);
   };
-  const waitForSection = async (path, label) => waitFor(
-    () => trusted.getURL() === `${backendURL}${path}` && !trusted.isLoadingMainFrame() && appView.getVisible(), label,
-  );
+  const sectionHeadings = { "/jobs": "Fielddesk", "/resumes": "Documents", "/career-evidence": "Career Evidence" };
+  const waitForSection = async (path, label) => waitFor(async () => {
+    if (trusted.getURL() !== `${backendURL}${path}` || trusted.isLoadingMainFrame() || !appView.getVisible()) return false;
+    return desk(`[...document.querySelectorAll('h1')].some(heading =>
+      heading.textContent.trim() === ${JSON.stringify(sectionHeadings[path])} && heading.checkVisibility())`);
+  }, label);
   const pauseForNativeCapture = async (stage) => {
     const base = process.env.YOURMOVE_ELECTRON_PAUSE_FOR_CAPTURE;
     if (!base) return;
@@ -194,7 +197,40 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => toolbar("document.querySelector('#workspace-retry').hidden"), "cleared retry after in-flight navigation recovery");
   assert.equal(employerView.webContents.isDestroyed(), false, "in-flight recovery preserves the employer WebContents owner");
   assert.equal(await employer.executeJavaScript("performance.timeOrigin"), liveDocument, "in-flight recovery preserves the employer document");
+  // The main HTML request succeeds, but the Vite entry module cannot load.
+  // The Electron renderer and backend remain alive on the blank destination.
+  if (!trusted.debugger.isAttached()) trusted.debugger.attach("1.3");
+  let blockedEntry = false;
+  const onScriptRequest = (_event, method, params) => {
+    if (method !== "Fetch.requestPaused") return;
+    blockedEntry = true;
+    void trusted.debugger.sendCommand("Fetch.fulfillRequest", { requestId: params.requestId, responseCode: 503 });
+  };
+  trusted.debugger.on("message", onScriptRequest);
+  try {
+    await trusted.debugger.sendCommand("Network.setCacheDisabled", { cacheDisabled: true });
+    await trusted.debugger.sendCommand("Fetch.enable", {
+      patterns: [{ urlPattern: `${backendURL}/app/assets/*.js`, resourceType: "Script" }],
+    });
+    await clickToolbar("#fielddesk");
+    await waitFor(() => blockedEntry && trusted.getURL() === `${backendURL}/jobs` && !trusted.isLoadingMainFrame(),
+      "Fielddesk main document loaded with a failed entry module");
+    assert.equal(await desk("document.querySelector('#root').childElementCount"), 0,
+      "the responsive renderer has a blank React root");
+    await waitFor(() => toolbar(
+      "!document.querySelector('#workspace-retry').hidden && document.querySelector('#status-message').textContent.includes('could not display')",
+    ), "recovery action for a loaded document with a blank React root");
+    await pauseForNativeCapture("react-entry-failure");
+  } finally {
+    trusted.debugger.removeListener("message", onScriptRequest);
+    await trusted.debugger.sendCommand("Fetch.disable");
+    await trusted.debugger.sendCommand("Network.setCacheDisabled", { cacheDisabled: false });
+  }
+  await clickToolbar("#workspace-retry");
+  await waitForSection("/jobs", "rendered Fielddesk after restoring the entry module");
+  await waitFor(() => toolbar("document.querySelector('#workspace-retry').hidden"), "cleared retry after React renders");
+  assert.equal(await employer.executeJavaScript("performance.timeOrigin"), liveDocument, "React startup recovery keeps the employer document");
   await pauseForNativeCapture("final");
 
-  console.log("PASS: Documents, Career Evidence and Fielddesk navigation; unsaved draft refusal; injected trusted load rejection and retry; renderer termination after a committed preparation page; renderer termination during a paused Documents request retries the current request; same employer document and synthetic form text remain available after both recoveries");
+  console.log("PASS: Documents, Career Evidence and Fielddesk navigation; unsaved draft refusal; injected trusted load rejection and retry; renderer termination after a committed preparation page; renderer termination during a paused Documents request retries the current request; failed React entry module is visible and retry restores Fielddesk; same employer document and synthetic form text remain available after recovery");
 };
