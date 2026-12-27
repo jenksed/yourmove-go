@@ -24,6 +24,14 @@ export interface WritingEvidenceSuggestion {
   actionsExcerpt: string;
 }
 
+export interface ApplicationDraftReference {
+  id: number;
+  question: string;
+  employer: string;
+  jobTitle: string;
+  body: string;
+}
+
 export interface WritingQuestion {
   key: string;
   label: string;
@@ -62,6 +70,7 @@ export interface WritingQuestion {
   libraryAutoQuestion: string;
   libraryAutoPrepared: boolean;
   librarySuggestions: WritingLibrarySuggestion[];
+  applicationDrafts?: ApplicationDraftReference[];
   evidenceSuggestions: WritingEvidenceSuggestion[];
   reconciliationStatus: string;
   reconciliationDetail: string;

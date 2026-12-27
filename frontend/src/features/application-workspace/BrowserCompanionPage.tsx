@@ -5,12 +5,13 @@ import { browserAction, fetchContinuation, type ContinuationSnapshot } from "./c
 import { ContinuationSection } from "./ContinuationSection";
 import { yourmoveDesktop, type ObservedWritingPrompt } from "../../shared/yourmoveDesktop";
 import { OpportunityReview } from "./OpportunityReview";
-import { WritingSection } from "./WritingSection";
-import { createManualQuestion, fetchQuestions } from "./writingApi";
+import { questionId, triageOf, WritingSection, type PreparationRequest } from "./WritingSection";
+import { CompanionQuestion, hasQuestionReferences } from "./CompanionQuestion";
+import { createManualQuestion, fetchQuestions, type QuestionsSnapshot, type WritingQuestion } from "./writingApi";
 import "./browserCompanion.css";
 
 function workablePromptLabel(label: string): string {
-  return label.trim().replace(/\s*\((?:optional|required)\)\s*$/i, "").trim().toLowerCase();
+  return label.trim().replace(/^\*\s*/, "").replace(/\s*\((?:optional|required)\)\s*$/i, "").trim().toLowerCase();
 }
 
 interface PostingContext {
@@ -274,21 +275,31 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
 }) {
   const { id, url } = workspace.job;
   const [workablePrompts, setWorkablePrompts] = useState<ObservedWritingPrompt[]>([]);
-  const [manualLabels, setManualLabels] = useState<string[]>([]);
   const isWorkable = new URL(url).origin === "https://apply.workable.com";
   const [captureNotice, setCaptureNotice] = useState("");
   const [captureError, setCaptureError] = useState("");
   const [materialRevision, setMaterialRevision] = useState(0);
-  const [questionProgress, setQuestionProgress] = useState<{ saved: number; open: number; manual: number } | null>(null);
+  const [questions, setQuestions] = useState<QuestionsSnapshot | null>(null);
+  const [questionsError, setQuestionsError] = useState("");
+  const [activeQuestionId, setActiveQuestionId] = useState("");
+  const [preparationRequest, setPreparationRequest] = useState<PreparationRequest | null>(null);
+  const writingTasks = (questions?.questions ?? []).filter((question) => triageOf(question) === "answer");
+  const activeQuestion = writingTasks.find((question) => questionId(question) === activeQuestionId)
+    ?? writingTasks.find((question) => (!question.value || question.libraryAutoPrepared) && hasQuestionReferences(question))
+    ?? writingTasks.find((question) => !question.value)
+    ?? writingTasks[0];
+  const questionProgress = questions?.progress;
   const selectedResume = workspace.resumeOptions.find((item) => item.selected);
 
   useEffect(() => {
     let active = true;
     void fetchQuestions(id).then((snapshot) => {
       if (!active) return;
-      setQuestionProgress(snapshot.progress);
-      setManualLabels(snapshot.questions.filter((question) => question.isManual).map((question) => question.label));
-    }).catch(() => {});
+      setQuestions(snapshot);
+      setQuestionsError("");
+    }).catch((reason: unknown) => {
+      if (active) setQuestionsError(reason instanceof Error ? reason.message : "Could not load saved questions.");
+    });
     return () => { active = false; };
   }, [id, activity, captureNotice, materialRevision]);
 
@@ -301,7 +312,8 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
       const prompts = await yourmoveDesktop?.readWorkablePrompts();
       if (!prompts) throw new Error("Open this opportunity’s Application tab on Workable, then try again.");
       setWorkablePrompts(prompts);
-      if (prompts.length === 0) setCaptureNotice("No visible writing fields were found. You can add a prompt manually.");
+      if (prompts.length === 0) setCaptureNotice("No visible writing fields were found. You can add a question in Preparation.");
+      else if (prompts.every((prompt) => savedManualPrompt(prompt.label))) setCaptureNotice("The visible writing fields are already in Preparation.");
     } catch (reason) {
       setCaptureError(reason instanceof Error ? reason.message : "Could not read the application.");
     } finally {
@@ -309,17 +321,26 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
     }
   }
 
-  function hasManualPrompt(label: string): boolean {
-    return manualLabels.some((savedLabel) => workablePromptLabel(savedLabel) === workablePromptLabel(label));
+  function savedManualPrompt(label: string): WritingQuestion | undefined {
+    return writingTasks.find((question) => question.isManual && workablePromptLabel(question.label) === workablePromptLabel(label));
+  }
+
+  const newWorkablePrompts = workablePrompts.filter((prompt) => !savedManualPrompt(prompt.label));
+
+  function prepareQuestion(question: WritingQuestion): void {
+    setActiveQuestionId(questionId(question));
+    setPreparationRequest({ questionId: questionId(question), showReferences: hasQuestionReferences(question) });
+    onPrepare();
   }
 
   async function keepWorkablePrompt(label: string): Promise<void> {
-    if (hasManualPrompt(label)) return;
+    if (savedManualPrompt(label)) return;
     onCaptureChange(true);
     setCaptureError("");
     try {
-      await createManualQuestion(id, label);
-      setManualLabels((labels) => [...labels, label]);
+      const created = await createManualQuestion(id, label);
+      setActiveQuestionId(`live:${created.question.key}`);
+      setWorkablePrompts((prompts) => prompts.filter((prompt) => workablePromptLabel(prompt.label) !== workablePromptLabel(label)));
       setMaterialRevision((revision) => revision + 1);
     } catch (reason) {
       setCaptureError(reason instanceof Error ? reason.message : "Could not save the prompt.");
@@ -344,8 +365,9 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
       }
       const result = await browserAction(id, "observe");
       if (!result.ok) throw new Error(result.message || "YourMove could not inspect the application page.");
+      setMaterialRevision((revision) => revision + 1);
       if (reviewTransfer) onReviewTransfer();
-      else setCaptureNotice("Questions refreshed from the open application.");
+      else setCaptureNotice("Questions refreshed from the open application. Other steps may have more questions.");
     } catch (reason) {
       // Transfer review can still show saved materials on an unobservable page,
       // but surface the failed observation there instead of swallowing it.
@@ -365,8 +387,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
       <div hidden={activity !== "preparation"}>
         <div className="preparation-materials">
           <div className="preparation-status">
-            <span className="preparation-material-label">Preparation status</span>
-            <strong>{questionProgress ? saved || open ? `${saved} saved locally, ${open} unanswered` : "No questions saved yet" : "Checking answers…"}</strong>
+            <strong>{questionsError || (questionProgress ? saved || open ? `${saved} local drafts, ${open} without a saved draft` : "No questions saved yet" : "Checking questions…")}</strong>
             {manual > 0 && <span>{manual} to check on the employer site</span>}
             {draftDirty && <span className="preparation-draft-status">Unsaved answer edits</span>}
           </div>
@@ -396,36 +417,37 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
         <WritingSection jobId={id} destination={url} active={activity === "preparation"}
           readOnly={!workspace.answerEditingAllowed}
           onMaterialSaved={() => setMaterialRevision((revision) => revision + 1)}
-          onDraftChange={onDraftChange} embeddedDesk />
+          onDraftChange={onDraftChange} preparationRequest={preparationRequest} embeddedDesk />
       </div>
       {activity === "employer" && (
         <section className="execution-summary" aria-label="Employer application">
-          <h2>Application materials</h2>
-          {saved > 0 && <p className="small-muted">Review saved responses for completeness before using them on the employer site.</p>}
-          <dl>
-            <div><dt>Answers</dt><dd>{!questionProgress ? "Readiness unavailable" : saved || open ? `${saved} saved locally · ${open} unanswered` : "No questions saved yet"}</dd></div>
-            <div><dt>Résumé</dt><dd>{selectedResume?.name || "None selected"}</dd></div>
-            <div><dt>Cover letter</dt><dd>{continuation.letter?.hasBody ? "Saved" : "None saved"}</dd></div>
-            {manual > 0 && <div><dt>Employer site</dt><dd>{manual} {manual === 1 ? "item" : "items"} to check or complete manually</dd></div>}
-          </dl>
+          <div className="companion-writing-heading">
+            <h2>Application questions</h2>
+          </div>
+          {questionsError && <p className="companion-error" role="alert">{questionsError}</p>}
+          {!questions && !questionsError && <p role="status" className="small-muted">Loading application questions…</p>}
+          {activeQuestion && (
+            <CompanionQuestion questions={writingTasks} active={activeQuestion} onSelect={setActiveQuestionId}
+              onPrepare={() => prepareQuestion(activeQuestion)} />
+          )}
           {continuation.editingAllowed && continuation.ownsPosting ? (
             <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void inspectEmployer()}>
               {capturing ? "Reading application…" : "Capture questions"}
             </button>
           ) : isWorkable && continuation.editingAllowed && yourmoveDesktop ? (
-            <div>
+            <div className="companion-workable">
               <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void readWorkable()}>
                 {capturing ? "Reading application…" : "Find writing fields"}
               </button>
-              <p className="small-muted">Open the Workable Application tab to find visible writing fields. Save the ones you want to prepare. Complete the form yourself on Workable.</p>
-              {workablePrompts.length > 0 && (
+              <p className="small-muted">Reads writing fields visible on the Workable Application tab.</p>
+              {newWorkablePrompts.length > 0 && (
                 <ul className="workable-writing-prompts">
-                  {workablePrompts.map((prompt, index) => (
-                    <li key={index}>
-                      <strong>{prompt.label}</strong>
+                  {newWorkablePrompts.map((prompt) => (
+                    <li key={prompt.label}>
+                      <strong>{prompt.label.replace(/^\*\s*/, "")}</strong>
                       <p className="small-muted">{prompt.required ? "Required" : "Not marked required"}{prompt.maxLength ? ` · ${prompt.maxLength} character limit` : ""}</p>
-                      <button type="button" className="button button-secondary" disabled={capturing || hasManualPrompt(prompt.label)}
-                        onClick={() => void keepWorkablePrompt(prompt.label)}>{hasManualPrompt(prompt.label) ? "Saved in Preparation" : "Add to Preparation"}</button>
+                      <button type="button" className="text-link" disabled={capturing}
+                        onClick={() => void keepWorkablePrompt(prompt.label)}>Add to Preparation</button>
                     </li>
                   ))}
                 </ul>
@@ -435,17 +457,19 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
           {captureNotice && <p className="companion-status" role="status">{captureNotice}</p>}
           {captureError && <p className="companion-error" role="alert">{captureError}</p>}
           <div className="execution-actions">
-            {captureNotice && open > 0 && (
-              <button type="button" className="button button-primary" onClick={onPrepare}>Prepare captured answers</button>
-            )}
-            {!continuation.ownsPosting && (
+            {!continuation.ownsPosting && !activeQuestion && (
               <button type="button" className="button button-secondary" onClick={onPrepare}>Add questions in Preparation</button>
             )}
-            <button type="button" className={captureNotice && open > 0 ? "button button-secondary" : "button button-primary"}
+            <button type="button" className="button button-secondary"
               disabled={capturing || !browserReady} onClick={() => void inspectEmployer(true)}>
               {continuation.ownsPosting ? "Review and fill" : "Review materials"}
             </button>
             <a className="desk-link" href={`/jobs/${id}?posting`}>Original posting</a>
+          </div>
+          <div className="companion-documents">
+            {selectedResume && workspace.resumeValid ? (
+              <a href={`/resumes/${selectedResume.id}/download`} download>Download selected résumé <span>{selectedResume.name}</span></a>
+            ) : <a href={`/jobs/${id}?materials#documents`}>{selectedResume ? "Review unavailable résumé" : "Choose a résumé"}</a>}
           </div>
         </section>
       )}

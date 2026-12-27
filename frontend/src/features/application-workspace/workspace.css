@@ -1102,3 +1102,16 @@
 
 .apply-browser-setup { margin-block: 0 1rem; }
 .apply-browser-setup progress { display: block; width: 100%; margin: .75rem 0; accent-color: var(--accent); }
+
+.prior-application-drafts h4 { font-size: 13px; margin: 12px 0 2px; }
+.prior-application-drafts > .small-muted { margin: 0 0 6px; }
+.question-source { border-top: 1px solid var(--color-border); }
+.question-source > summary { cursor: pointer; padding: 8px 0; overflow-wrap: anywhere; }
+.question-source > summary span {
+  display: block;
+  color: var(--color-muted);
+  font-size: 12px;
+  margin: 2px 0 0 14px;
+}
+.question-source p { margin: 0 0 8px; }
+.question-source-body { white-space: pre-wrap; overflow-wrap: anywhere; }

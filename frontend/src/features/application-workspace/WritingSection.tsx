@@ -1,3 +1,4 @@
+import { ApplicationDraftReferences } from "./ApplicationDraftReferences";
 // S2 question desk: one working question, a comfortable editor, and visible
 // previous writing at the point of need. Go stays authoritative for
 // validation, durable saves, and reuse eligibility.
@@ -29,11 +30,11 @@ import { PreviousWriting, type PendingSource } from "./PreviousWriting";
 import { setUnsaved } from "../../shared/unsaved";
 import { fetchStudioEvidence, type StudioEvidenceRecord } from "../career/studioApi";
 
-function questionId(q: WritingQuestion): string {
+export function questionId(q: WritingQuestion): string {
   return `${q.isEarly ? "early" : "live"}:${q.key}`;
 }
 
-function triageOf(q: WritingQuestion): string {
+export function triageOf(q: WritingQuestion): string {
   if (q.triageCategory !== "") return q.triageCategory;
   return q.editable ? "answer" : "review";
 }
@@ -96,6 +97,11 @@ function QuestionEditor({
   );
 }
 
+export interface PreparationRequest {
+  questionId: string;
+  showReferences: boolean;
+}
+
 export function WritingSection({
   jobId,
   destination,
@@ -106,6 +112,7 @@ export function WritingSection({
   onRetryDiscovery,
   onDraftChange,
   embeddedDesk = false,
+  preparationRequest,
 }: {
   jobId: number;
   destination: string;
@@ -116,6 +123,7 @@ export function WritingSection({
   onRetryDiscovery?: () => void;
   onDraftChange?: (dirty: boolean) => void;
   embeddedDesk?: boolean;
+  preparationRequest?: PreparationRequest | null;
 }): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<QuestionsSnapshot | null>(null);
   const [captureBusy, setCaptureBusy] = useState(false);
@@ -127,6 +135,7 @@ export function WritingSection({
   const [selectedId, setSelectedId] = useState<string>("");
   const selectedIdRef = useRef("");
   const referencesRef = useRef<HTMLDetailsElement>(null);
+  const handledPreparation = useRef<PreparationRequest | null>(null);
   selectedIdRef.current = selectedId;
   const [draft, setDraft] = useState<string>("");
   const [dirty, setDirty] = useState<boolean>(false);
@@ -344,6 +353,21 @@ export function WritingSection({
     },
     [dirty, selectedId],
   );
+
+  useEffect(() => {
+    if (!active || !preparationRequest || handledPreparation.current === preparationRequest || !snapshot || dirty) return;
+    const target = allQuestions.find((q) => questionId(q) === preparationRequest.questionId && triageOf(q) === "answer");
+    if (!target) return;
+    if (questionId(target) !== selectedId) {
+      pickQuestion(target);
+      return;
+    }
+    handledPreparation.current = preparationRequest;
+    if (preparationRequest.showReferences && referencesRef.current) {
+      referencesRef.current.open = true;
+    }
+    document.getElementById("writing-answer")?.focus();
+  }, [active, allQuestions, dirty, pickQuestion, preparationRequest, selectedId, snapshot]);
 
   const handleUseAsDraft = useCallback(
     (answer: string, origin: PendingSource | null, label: string) => {
@@ -1130,6 +1154,10 @@ export function WritingSection({
                 className={embeddedDesk ? "desk-references" : "desk-references desk-references-inline"} open={!embeddedDesk || undefined}>
                 <summary>Previous writing and evidence</summary>
                 <aside className="previous-column" aria-label="Writing and evidence">
+                {Boolean(selected.applicationDrafts?.length) && (
+                  <ApplicationDraftReferences key={selectedId} drafts={selected.applicationDrafts ?? []}
+                    firstOpen={Boolean(preparationRequest?.showReferences && preparationRequest.questionId === selectedId)} />
+                )}
                 <PreviousWriting
                   jobId={jobId}
                   destination={destination}
@@ -1140,22 +1168,19 @@ export function WritingSection({
                 />
                 <section className="fielddesk-question-evidence" aria-label="Career evidence for this question">
                   <div className="fielddesk-context-heading">
-                    <div>
-                      <h4>Reviewed Career Evidence</h4>
-                      <p>{selected.isManual ? "This manually retained question has no employer control to match against." : "Records suggested for this observed question."}</p>
-                    </div>
+                    <h4>Reviewed Career Evidence</h4>
                     <button className="text-link" type="button" disabled={evidenceBusy} onClick={() => void browseReviewedEvidence()} aria-expanded={evidenceOpen}>
                       {evidenceBusy ? "Loading…" : evidenceOpen ? "Hide evidence" : "Browse evidence"}
                     </button>
                   </div>
-                  {!selected.isManual && selected.evidenceSuggestions.length > 0 && selected.evidenceSuggestions.slice(0, 2).map((item) => (
+                  {(selected.evidenceSuggestions ?? []).slice(0, 2).map((item) => (
                     <article className="fielddesk-evidence-item" key={item.identity}>
                       <strong>{item.title}</strong>
                       <small>{item.outcomeState === "recorded" && item.outcome !== "" ? `Recorded outcome: ${item.outcome}` : "Outcome not recorded as a result"}</small>
                       {item.actionsExcerpt !== "" && <p>{item.actionsExcerpt}</p>}
                     </article>
                   ))}
-                  {!selected.isManual && selected.evidenceSuggestions.length === 0 && <p className="small-muted">No reviewed record was matched. Browse and choose one yourself.</p>}
+                  {(selected.evidenceSuggestions ?? []).length === 0 && <p className="small-muted">No reviewed record was matched. Browse and choose one yourself.</p>}
                   {evidenceError !== "" && <p className="job-form-error" role="alert">{evidenceError}</p>}
                   {evidenceOpen && evidenceRecords !== null && (
                     <div className="fielddesk-evidence-browser" aria-label="Browse reviewed Career Evidence">

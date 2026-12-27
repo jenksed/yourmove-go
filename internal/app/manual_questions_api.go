@@ -105,6 +105,11 @@ func (a *App) manualWritingRow(q manualApplicationQuestion) (writingQuestionJSON
 		} else {
 			out.LibrarySuggestions = toWritingLibrarySuggestions(suggestions[q.Key])
 		}
+		evidence, err := a.careerEvidenceSuggestionsForQuestions([]preparedQuestion{synthetic})
+		if err != nil {
+			return out, err
+		}
+		out.EvidenceSuggestion = toWritingEvidenceSuggestions(evidence[q.Key])
 	}
 	if q.ReuseJSON != "" {
 		var origin answerReuseOrigin

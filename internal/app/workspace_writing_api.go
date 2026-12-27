@@ -107,6 +107,7 @@ type writingQuestionJSON struct {
 	LibraryAutoPrepared bool                            `json:"libraryAutoPrepared"`
 	LibrarySuggestions  []writingLibrarySuggestionJSON  `json:"librarySuggestions"`
 	EvidenceSuggestion  []writingEvidenceSuggestionJSON `json:"evidenceSuggestions"`
+	ApplicationDrafts   []applicationDraftReference     `json:"applicationDrafts,omitempty"`
 	// Reconciliation is early-only presentation data; acceptance stays server-owned.
 	ReconciliationStatus string `json:"reconciliationStatus"`
 	ReconciliationDetail string `json:"reconciliationDetail"`
@@ -683,6 +684,9 @@ func (a *App) buildWritingQuestions(jobID int64) (map[string]any, error) {
 		return nil, err
 	}
 	unified = append(unified, manual...)
+	if err := a.addApplicationDraftReferences(job, unified); err != nil {
+		return nil, err
+	}
 
 	// Count the same applicant-facing inventory on every preparation surface.
 	// Library suggestions are drafts until an application answer is saved.

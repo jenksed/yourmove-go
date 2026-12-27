@@ -443,3 +443,51 @@ func TestRetainSavedManualAnswerIndependently(t *testing.T) {
 		t.Fatalf("retention or editing changed the application answer: %+v %v", saved, err)
 	}
 }
+
+func TestApplicationDraftReferencesLeaveCurrentAnswerAndLibraryUntouched(t *testing.T) {
+	a, _ := testWorkspace(t)
+	for _, job := range []Job{
+		{URL: unsupportedPostingURL, Host: "careers.example.test", Company: "Source Systems", Title: "Source role"},
+		{URL: unsupportedPostingURL + "-2", Host: "careers.example.test", Company: "Target Systems"},
+	} {
+		if err := a.saveJob(job); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create := func(id int64, label string) manualApplicationQuestion {
+		t.Helper()
+		job, err := a.jobByID(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row, err := a.createManualQuestion(job, label)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row
+	}
+	source := create(1, "Cover letter (Optional)")
+	target := create(2, "Cover letter")
+	other := create(2, "Describe a project you led.")
+	save := postManualJSON(t, a, http.MethodPost, "/api/jobs/1/manual-questions/"+source.Key,
+		`{"answer":"Synthetic outline for Source Systems.","revision":1}`)
+	if save.Code != http.StatusOK {
+		t.Fatalf("save source status=%d body=%s", save.Code, save.Body)
+	}
+	rows := manualRowsByLabel(manualPayload(t, a, 2))
+	cover := rows[target.Question][0]
+	references, _ := cover["applicationDrafts"].([]any)
+	if len(references) != 1 || cover["value"] != "" || cover["libraryAutoPrepared"] != false {
+		t.Fatalf("reference must be visible beside an empty draft: %v", cover)
+	}
+	ref := references[0].(map[string]any)
+	if ref["employer"] != "Source Systems" || ref["jobTitle"] != "Source role" || ref["body"] != "Synthetic outline for Source Systems." {
+		t.Fatalf("reference lost its source: %v", ref)
+	}
+	if rows[other.Question][0]["applicationDrafts"] != nil || manualRowsByLabel(manualPayload(t, a, 1))[source.Question][0]["applicationDrafts"] != nil {
+		t.Fatal("unrelated question or source application received a reference")
+	}
+	if entries, err := a.answerLibraryEntries(); len(entries) != 0 || err != nil {
+		t.Fatalf("reading a local draft created reusable writing: %v %v", entries, err)
+	}
+}

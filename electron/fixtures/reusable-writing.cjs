@@ -151,8 +151,14 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await click("Add question manually");
   await type("#manual-question-text", targetQuestion);
   await click("Add question");
-  await waitFor(() => evaluate("Boolean(document.querySelector('.desk-references summary'))"), "writing references");
-  await evaluate("document.querySelector('.desk-references summary').click()");
+  await click("Employer application");
+  await waitFor(() => evaluate(`document.querySelector(".companion-question h3")?.textContent === ${JSON.stringify(targetQuestion)}`), "target question beside employer");
+  await waitFor(() => !employer.isLoadingMainFrame(), "target employer page");
+  const formTime = await employer.executeJavaScript("performance.timeOrigin");
+  await evaluate("document.querySelector('.companion-question .question-source summary').click()");
+  await text("Synthetic service operations");
+  await click("Prepare this question");
+  await waitFor(() => evaluate(`document.querySelector(".writing-editor h3")?.textContent === ${JSON.stringify(targetQuestion)} && document.querySelector("#question-references")?.open`), "same question with sources open in Preparation");
   await click("Preview full text");
   await text(reusable);
   await click("Use as starting draft");
@@ -160,6 +166,10 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await type("#writing-answer", adapted);
   await click("Save for this application only");
   await waitFor(async () => (await getQuestions(target)).some(q => q.value === adapted), "adapted answer saved");
+  await click("Employer application");
+  await waitFor(() => !employer.isLoadingMainFrame(), "employer page after Preparation");
+  assert.equal(await employer.executeJavaScript("performance.timeOrigin"), formTime, "Preparation should preserve the employer document");
+  await click("Preparation");
   assert.equal((await getLibrary()).length, 1);
   assert.equal((await request(copyPath + "/content")).answer, reusable);
   assert.ok((await getQuestions(source)).some(q => q.value === original && q.revision === originalAnswer.revision));
