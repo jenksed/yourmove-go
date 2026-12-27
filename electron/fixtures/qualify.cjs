@@ -61,7 +61,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await captureWindow("12-resumed-preparation");
     assert.equal(await employer.executeJavaScript("document.cookie"), "yourmove_fixture=continued");
     await waitFor(() => evalDesk("document.body.innerText.includes('synthetic-electron.pdf')"), "recovered résumé");
-    await waitFor(() => evalDesk("document.body.innerText.includes('2 saved locally, 1 unanswered')"), "outstanding and saved answers");
+    await waitFor(() => evalDesk("document.body.innerText.includes('2 local drafts, 1 without a saved draft')"), "outstanding and saved answers");
     assert.equal(await evalDesk("document.querySelector('#question-select-value').textContent.trim()"), outstandingPrompt);
     await click("Employer application");
     await employer.executeJavaScript("document.querySelector('a').click()", true);
@@ -127,7 +127,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => trusted.executeJavaScript("document.body.innerText.includes('Questions refreshed from the open application.')"));
   assert.equal(await evalDesk("document.querySelector('#writing-answer')?.checkVisibility() ?? false"), false);
   await captureWindow("00-capture-and-readiness");
-  await click("Prepare captured answers");
+  await click("Prepare this question");
   await waitFor(() => appView.getBounds().width === mainWindow.getContentBounds().width - 205, "full-width preparation");
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
   const { questions } = await request(job + "/questions");
@@ -299,7 +299,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => trusted.getURL() === `${backendURL}/resumes` && !trusted.isLoadingMainFrame(), "document library");
   await fielddesk();
   await resume(applicationTitle, nextStep);
-  await waitFor(() => evalDesk("document.body.innerText.includes('2 saved locally, 1 unanswered')"), "switch-back question progress");
+  await waitFor(() => evalDesk("document.body.innerText.includes('2 local drafts, 1 without a saved draft')"), "switch-back question progress");
   if (process.env.YOURMOVE_SCREENSHOT_DIR) {
     await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
     await waitFor(() => trusted.getURL() === `${backendURL}/jobs` && !trusted.isLoadingMainFrame());
