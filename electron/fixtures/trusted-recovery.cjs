@@ -52,7 +52,9 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     while (!existsSync(releaseFile)) await delay(100);
   };
 
-  await waitFor(() => trusted.getURL() === `${backendURL}/jobs` && !trusted.isLoadingMainFrame(), "Fielddesk startup");
+  await waitForSection("/jobs", "rendered Fielddesk startup");
+  await waitFor(() => desk("document.body.innerText.includes('Save your first opportunity')"), "legitimate empty Fielddesk");
+  assert.equal(await toolbar("document.querySelector('#workspace-retry').hidden"), true);
   const opportunity = await jsonRequest("/api/opportunities", {
     url: destination,
     title: "Synthetic M1 reliability opportunity",
@@ -197,40 +199,79 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => toolbar("document.querySelector('#workspace-retry').hidden"), "cleared retry after in-flight navigation recovery");
   assert.equal(employerView.webContents.isDestroyed(), false, "in-flight recovery preserves the employer WebContents owner");
   assert.equal(await employer.executeJavaScript("performance.timeOrigin"), liveDocument, "in-flight recovery preserves the employer document");
-  // The main HTML request succeeds, but the Vite entry module cannot load.
-  // The Electron renderer and backend remain alive on the blank destination.
-  if (!trusted.debugger.isAttached()) trusted.debugger.attach("1.3");
-  let blockedEntry = false;
-  const onScriptRequest = (_event, method, params) => {
-    if (method !== "Fetch.requestPaused") return;
-    blockedEntry = true;
-    void trusted.debugger.sendCommand("Fetch.fulfillRequest", { requestId: params.requestId, responseCode: 503 });
+  // Hold a real, successful readiness check from the previous document.
+  // It must not clear a failure on the next destination when it resolves.
+  const framePrototype = Object.getPrototypeOf(trusted.mainFrame);
+  const executeFrameScript = framePrototype.executeJavaScript;
+  let releasePreviousReadiness;
+  framePrototype.executeJavaScript = function (script, ...args) {
+    const result = executeFrameScript.call(this, script, ...args);
+    if (this.url !== `${backendURL}/jobs` || !script.includes("root.firstElementChild")) return result;
+    return result.then((ready) => new Promise((resolve) => {
+      assert.equal(ready, true, "the previous Fielddesk document actually mounted");
+      releasePreviousReadiness = () => resolve(ready);
+    }));
   };
+  try {
+    await clickToolbar("#fielddesk");
+    await waitFor(() => releasePreviousReadiness, "completed readiness for the previous Fielddesk document");
+  } finally {
+    framePrototype.executeJavaScript = executeFrameScript;
+  }
+
+  // Delay the entry module beyond the mount window while the new page is
+  // loading. Then fail it with 503 and check the still-responsive HTML.
+  if (!trusted.debugger.isAttached()) trusted.debugger.attach("1.3");
+  const entryURL = await desk("document.querySelector('script[type=module][src]').src");
+  let entryRequest;
+  const onScriptRequest = (_event, method, params) => {
+    if (method === "Fetch.requestPaused") entryRequest = params.requestId;
+  };
+  const retryVisible = () => toolbar("!document.querySelector('#workspace-retry').hidden");
   trusted.debugger.on("message", onScriptRequest);
   try {
     await trusted.debugger.sendCommand("Network.setCacheDisabled", { cacheDisabled: true });
     await trusted.debugger.sendCommand("Fetch.enable", {
-      patterns: [{ urlPattern: `${backendURL}/app/assets/*.js`, resourceType: "Script" }],
+      patterns: [{ urlPattern: entryURL, resourceType: "Script" }],
     });
-    await clickToolbar("#fielddesk");
-    await waitFor(() => blockedEntry && trusted.getURL() === `${backendURL}/jobs` && !trusted.isLoadingMainFrame(),
-      "Fielddesk main document loaded with a failed entry module");
+    await clickToolbar('[data-section="documents"]');
+    await waitFor(() => entryRequest, "delayed Documents entry module");
+    await delay(1800);
+    assert.equal(await retryVisible(), false, "the mount check does not run while the entry module is loading");
+    await trusted.debugger.sendCommand("Fetch.fulfillRequest", { requestId: entryRequest, responseCode: 503 });
+    await waitFor(() => trusted.getURL() === `${backendURL}/resumes` && !trusted.isLoadingMainFrame(),
+      "Documents main document loaded with a failed entry module");
     assert.equal(await desk("document.querySelector('#root').childElementCount"), 0,
       "the responsive renderer has a blank React root");
     await waitFor(() => toolbar(
       "!document.querySelector('#workspace-retry').hidden && document.querySelector('#status-message').textContent.includes('could not display')",
     ), "recovery action for a loaded document with a blank React root");
+    releasePreviousReadiness();
+    assert.equal(await retryVisible(), true, "late Fielddesk readiness cannot clear the Documents failure");
     await pauseForNativeCapture("react-entry-failure");
+
+    entryRequest = undefined;
+    await clickToolbar("#workspace-retry");
+    await waitFor(() => entryRequest, "entry request on retry");
+    await trusted.debugger.sendCommand("Fetch.continueRequest", { requestId: entryRequest });
+    await waitForSection("/resumes", "rendered Documents after restoring the entry module");
+    await waitFor(async () => !await retryVisible(), "cleared retry after React renders");
+
+    entryRequest = undefined;
+    await clickToolbar("#fielddesk");
+    await waitFor(() => entryRequest, "entry request on an ordinary Fielddesk navigation");
+    await delay(1800);
+    assert.equal(await retryVisible(), false, "a slow but healthy load has no recovery banner");
+    await trusted.debugger.sendCommand("Fetch.continueRequest", { requestId: entryRequest });
+    await waitForSection("/jobs", "rendered Fielddesk after a slow successful load");
+    assert.equal(await retryVisible(), false, "the healthy destination needs no recovery action");
   } finally {
     trusted.debugger.removeListener("message", onScriptRequest);
     await trusted.debugger.sendCommand("Fetch.disable");
     await trusted.debugger.sendCommand("Network.setCacheDisabled", { cacheDisabled: false });
   }
-  await clickToolbar("#workspace-retry");
-  await waitForSection("/jobs", "rendered Fielddesk after restoring the entry module");
-  await waitFor(() => toolbar("document.querySelector('#workspace-retry').hidden"), "cleared retry after React renders");
   assert.equal(await employer.executeJavaScript("performance.timeOrigin"), liveDocument, "React startup recovery keeps the employer document");
   await pauseForNativeCapture("final");
 
-  console.log("PASS: Documents, Career Evidence and Fielddesk navigation; unsaved draft refusal; injected trusted load rejection and retry; renderer termination after a committed preparation page; renderer termination during a paused Documents request retries the current request; failed React entry module is visible and retry restores Fielddesk; same employer document and synthetic form text remain available after recovery");
+  console.log("PASS: Documents, Career Evidence and Fielddesk navigation; unsaved draft refusal; injected trusted load rejection and retry; renderer termination after a committed preparation page; renderer termination during a paused Documents request retries the current request; a failed React entry offers retry and restores rendered Documents; empty Fielddesk and slow healthy loads stay usable; stale readiness cannot clear a newer failure; same employer document and synthetic form text remain available after recovery");
 };
