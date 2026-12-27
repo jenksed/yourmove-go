@@ -339,6 +339,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
     setCaptureError("");
     try {
       const created = await createManualQuestion(id, label);
+      setCaptureNotice("Question added to Preparation.");
       setActiveQuestionId(`live:${created.question.key}`);
       setWorkablePrompts((prompts) => prompts.filter((prompt) => workablePromptLabel(prompt.label) !== workablePromptLabel(label)));
       setMaterialRevision((revision) => revision + 1);
@@ -392,10 +393,8 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
             {draftDirty && <span className="preparation-draft-status">Unsaved answer edits</span>}
           </div>
           <a className="preparation-document-link" href={`/jobs/${id}?materials#documents`}>
-            <span className="preparation-material-label">Documents</span>
             <strong>Manage documents</strong>
-            <span>{selectedResume?.name || "No résumé selected"}</span>
-            <span>{continuation.letter?.hasBody ? "Cover letter saved" : "No cover letter saved"}</span>
+            <span>{selectedResume?.name || "No résumé selected"}{continuation.letter?.hasBody && " · Cover letter saved"}</span>
           </a>
         </div>
         {questionProgress && saved === 0 && open === 0 && (
@@ -421,9 +420,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
       </div>
       {activity === "employer" && (
         <section className="execution-summary" aria-label="Employer application">
-          <div className="companion-writing-heading">
-            <h2>Application questions</h2>
-          </div>
+          <h2>Application questions</h2>
           {questionsError && <p className="companion-error" role="alert">{questionsError}</p>}
           {!questions && !questionsError && <p role="status" className="small-muted">Loading application questions…</p>}
           {activeQuestion && (

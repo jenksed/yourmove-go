@@ -291,10 +291,6 @@
 .employer-companion .desk-actions button { font-size: 13px; }
 .execution-summary { padding: 14px 0; }
 .execution-summary h2 { font: 650 16px/1.35 system-ui, sans-serif; margin-bottom: 8px; }
-.execution-summary dl { margin: 0 0 12px; }
-.execution-summary dl > div { padding: 6px 0; border-bottom: 1px solid var(--color-border); }
-.execution-summary dt { font-size: 12px; color: var(--color-muted); }
-.execution-summary dd { margin: 0; overflow-wrap: anywhere; }
 .execution-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
 .execution-back { background: none; border: 0; color: var(--color-primary); padding: 8px 0; }
 .employer-companion #employer { padding: 12px 0; border: 0; background: transparent; box-shadow: none; overflow-wrap: anywhere; }
@@ -408,19 +404,11 @@
   font-weight: 620;
 }
 .dedicated-preparation .preparation-materials {
-  margin-top: 14px;
-  padding: 14px 16px;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background: var(--color-surface-elevated);
-  box-shadow: var(--shadow-panel);
+  margin: 0 0 12px;
+  padding: 10px 0;
 }
-.preparation-material-label {
-  color: var(--color-muted);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0;
-  text-transform: none;
+.dedicated-preparation .writing-desk:has(> .desk-references[open]) .writing-reference-link {
+  display: none;
 }
 .preparation-status strong { font-size: 14px; line-height: 1.45; }
 .preparation-document-link strong { color: var(--color-primary); }
@@ -485,7 +473,7 @@
   color: var(--color-muted);
 }
 
-.companion-writing-heading h2 { margin: 0 0 10px; font-size: 19px; }
+.execution-summary > h2 { margin: 0 0 10px; font-size: 19px; }
 .companion-question { margin-bottom: 14px; }
 .companion-question > label { display: block; margin-bottom: 4px; }
 .companion-question select {
