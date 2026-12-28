@@ -6,7 +6,7 @@ This is the authoritative source-run quickstart for contributors and people eval
 
 ## Requirements and supported platforms
 
-- Git and **Go 1.27.2**, matching `go.mod`. These commands compile and run from source; they do not install a packaged application.
+- Git and **Go 1.27.3**, matching `go.mod`. These commands compile and run from source; they do not install a packaged application.
 - A browser to visit the local interface at `http://127.0.0.1:3000`.
 - To inspect or fill employer forms: a locally installed Chrome/Chromium executable. Basic opportunity, resume and draft management does not require it. The Chromium discovery path is not qualified on Windows or Linux.
 - For the optional Wails desktop development host: **macOS only tested**, with Xcode Command Line Tools. Wails v3 is a beta dependency. A Windows native entry point exists in source (`desktop_windows.go`) but has no Windows 11 native acceptance; there is no Linux native entry point.
@@ -85,7 +85,7 @@ $env:YOURMOVE_DATA_DIR = Join-Path $env:LOCALAPPDATA 'YourMove-Source-Test'
 go run .
 ```
 
-The Windows example retains test data across restarts; the Unix example uses a fresh temporary directory. These examples assume you are already in the repository root. Both browser mode and macOS Wails mode use the selected path. Quit the app before backing up its workspace, and copy the **whole workspace**, including the database and `resumes/` directory. An open employer browser session will **not** survive restart.
+The Windows example retains test data across restarts; the Unix example uses a fresh temporary directory. These examples assume you are already in the repository root. Browser mode, the macOS Wails host and the Electron shell all use the selected path. Quit the app before backing up its workspace, and copy the **whole workspace**, including the database and `resumes/` directory. An open employer browser session will **not** survive restart.
 
 **Legacy-workspace caution:** If the selected directory is empty and a `jobs.db` exists in the current working directory, startup may migrate that old jobs-only database. Use a clean checkout without an existing repository-root database for a completely empty evaluation; never point destructive tests at your normal workspace.
 
@@ -98,6 +98,18 @@ go run -tags desktop .
 ```
 
 This opens the same Go application and routes in a Wails window. The `desktop` entry point is built only for Darwin. This command is a development run; it does not create a signed or notarized app. The local candidate recipe and its current limits are in [release/macos/README.md](../release/macos/README.md).
+
+## Run the macOS Electron shell (experimental)
+
+The Electron shell is a separate, unpublished macOS candidate around the same Go application and React frontend. It is not the published Wails v0.3.0 release. From `electron/` (see [electron/README.md](../electron/README.md) for requirements and boundaries):
+
+```sh
+npm install
+pnpm --dir ../frontend install --frozen-lockfile
+npm start
+```
+
+Without `--data-dir` or `YOURMOVE_DATA_DIR`, `npm start` uses `electron/.data/synthetic`. To choose an isolated workspace, pass an absolute path, for example `npm start -- --data-dir=/absolute/path/to/synthetic-workspace`. The launcher then places Electron's `userData` under `electron-userdata` in that workspace unless you pass `--user-data-dir` yourself. For a packaged candidate, `sh scripts/launch-packaged.sh /absolute/path/to/synthetic-workspace` always sets both the workspace and `--user-data-dir` to that workspace's `electron-userdata`.
 
 ## Run the tests
 
@@ -117,7 +129,7 @@ go test ./... -run TestName -count=1
 ## Troubleshooting and platform limitations
 
 - **`go` or `git` not found:** Install the required tool, restart the terminal and check `go version` / `git --version`.
-- **Port 3000 already in use:** Stop the instance you started or check what else is listening before relaunching. The port is currently fixed.
+- **Port 3000 already in use:** Stop the instance you started or check what else is listening before relaunching. The default port is 3000; set `YOURMOVE_HTTP_PORT` to another loopback port to run alongside it.
 - **Chrome/Chromium not found:** Employer-form operations need a local Chromium-compatible executable. You may set `YOURMOVE_CHROMIUM` to an absolute executable path; macOS is the only platform where this path has been exercised. Windows executable acceptance was repaired in source but never qualified on a Windows host, so setting the override on Windows is not a verified fix.
 - **An employer form doesn't fill:** Only selected controls/platforms are supported. Do not treat a successful posting fetch, question discovery, or UI startup as proof of managed capture or live form support. See the [per-operation platform support](implementation/ats-platform-integration-notes.md) and [field classification](architecture/APPLICATION_FIELD_CLASSIFICATION.md) references.
 - **Windows/Linux issues:** Windows cross-compilation is verified in CI, but neither platform has native acceptance evidence. Report the OS/architecture, `go version`, exact command and sanitized error output. Do not include personal resumes or employer form data.
