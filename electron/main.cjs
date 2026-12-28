@@ -62,6 +62,8 @@ let appView;
 let employerView;
 let toolbarView;
 let railView;
+let railHintView;
+let railHint;
 let railCollapsed = false;
 let employerViewAttached = false;
 let activeOpportunity = null;
@@ -166,12 +168,30 @@ function sendToolbarState(extra = {}) {
   };
   toolbarView.webContents.send("toolbar:state", state);
   if (railView && !railView.webContents.isDestroyed()) railView.webContents.send("toolbar:state", state);
+  if (railHint && (railCollapsed || browserVisible)) showRailHint();
+}
+
+function hideRailHint() {
+  railHint = null;
+  railHintView?.setVisible(false);
+}
+
+function showRailHint() {
+  if (!railHint || !mainWindow || mainWindow.isDestroyed() || railHintView.webContents.isLoading()) return;
+  const height = 34;
+  const { height: availableHeight } = mainWindow.getContentBounds();
+  const y = Math.max(0, Math.min(Math.round(railHint.center - height / 2), availableHeight - height));
+  railHintView.setBounds({ x: compactRailWidth + 4, y, width: 152, height });
+  railHintView.webContents.send("rail:hint", { label: railHint.label, appearance });
+  mainWindow.contentView.addChildView(railHintView);
+  railHintView.setVisible(true);
 }
 
 function layout() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const { width, height } = mainWindow.getContentBounds();
   const railWidth = railCollapsed || browserVisible ? compactRailWidth : expandedRailWidth;
+  if (railWidth === expandedRailWidth) hideRailHint();
   const workWidth = width - railWidth;
   const deskWidth = companionVisible ? Math.min(sidebarWidth, Math.max(320, Math.round(workWidth * .32))) : 0;
   const top = toolbarHeight + (browserVisible || addressOpen ? browserControlsHeight : 0) +
@@ -600,6 +620,14 @@ function createWindow() {
   railView = new WebContentsView({
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  // Draw labels outside the compact rail without covering its icons.
+  railHintView = new WebContentsView({
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  railHintView.setBackgroundColor("#00000000");
+  railHintView.setVisible(false);
+  railHintView.webContents.on("did-finish-load", showRailHint);
+  railView.webContents.on("blur", hideRailHint);
   toolbarView = new WebContentsView({
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -640,6 +668,7 @@ function createWindow() {
   layout();
 
   railView.webContents.loadFile(path.join(__dirname, "rail.html"));
+  railHintView.webContents.loadFile(path.join(__dirname, "rail-hint.html"));
   toolbarView.webContents.loadFile(path.join(__dirname, "toolbar.html"));
   employerSession.webRequest.onBeforeRequest((details, callback) => {
     const cancel = new URL(details.url).origin === backendURL;
@@ -746,14 +775,19 @@ function createWindow() {
     if (!target) event.preventDefault();
     else workspaceNavigationTarget = target;
   });
-  mainWindow.on("resize", layout);
+  mainWindow.on("resize", () => {
+    hideRailHint();
+    layout();
+  });
+  mainWindow.on("blur", hideRailHint);
   mainWindow.on("close", (event) => {
     if (keepDraft()) event.preventDefault();
   });
   mainWindow.on("closed", () => {
     opportunityRequest++;
     void releaseOpportunity();
-    for (const view of [appView, toolbarView, railView, employerView]) {
+    railHint = null;
+    for (const view of [appView, toolbarView, railView, railHintView, employerView]) {
       if (!view.webContents.isDestroyed()) view.webContents.close();
     }
     employerViewAttached = browserVisible = false;
@@ -766,9 +800,23 @@ function createWindow() {
 }
 
 ipcMain.on("toolbar:command", (event, command, value) => {
+  if (event.sender === railHintView?.webContents && command === "rail-hint" && value === null) {
+    hideRailHint();
+    return;
+  }
   if (event.sender !== toolbarView?.webContents && event.sender !== railView?.webContents) return;
   switch (command) {
+    case "rail-hint":
+      if (event.sender !== railView?.webContents) break;
+      if (value === null) hideRailHint();
+      else if ((railCollapsed || browserVisible) && typeof value?.label === "string" &&
+          value.label.length <= 32 && Number.isFinite(value.center)) {
+        railHint = value;
+        showRailHint();
+      }
+      break;
     case "rail-toggle":
+      hideRailHint();
       railCollapsed = !railCollapsed;
       layout();
       sendToolbarState();
