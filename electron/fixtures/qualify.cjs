@@ -26,6 +26,12 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     assert.ok(response.ok && result.ok !== false, JSON.stringify(result));
     return result;
   };
+  const listEvidence = async () => {
+    const response = await backendFetch("/api/career/evidence");
+    const result = await response.json();
+    assert.ok(response.ok, JSON.stringify(result));
+    return result.evidence;
+  };
   const evalDesk = (script) => trusted.executeJavaScript(script, true);
   const fielddesk = async () => {
     await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
@@ -44,12 +50,23 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const nextStep = new URL("/application-next-step", destination).href;
   const prompt = "What project would you like to discuss?";
   const outstandingPrompt = "What else should the team know?";
-  const savedWriting = "I built a synthetic Electron integration project.";
-  const button = (label) => `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(label)} && !b.disabled)`;
+  const savedWriting = "I led a synthetic product workflow project to reduce context switching while applicants prepared application answers. I mapped the questions, tested a clearer evidence handoff, and checked that saved answers stayed tied to their intended questions.";
+  const workingDraft = `${savedWriting} I coordinated the review and verified the result in the controlled application.`;
+  const evidenceExcerpt = "For the question 'What project would you like to discuss?', I mapped related application steps, placed project evidence beside the prompt, and verified applicant-entered text stayed unchanged.";
+  const adaptedAnswer = `${workingDraft} ${evidenceExcerpt} I adapted this example to the current question by focusing on how the evidence clarified the applicant's next step.`;
+  const preservedAnswer = "Preserve the already entered employer value.";
+  const evidenceTitle = "Synthetic application workflow project";
+  const button = (label) => `[...document.querySelectorAll('button')].find(b => b.textContent.trim() === ${JSON.stringify(label)} && b.checkVisibility() && !b.disabled)`;
   const click = async (label) => {
     const selector = button(label);
     await waitFor(() => evalDesk(`Boolean(${selector})`), label);
     await evalDesk(`${selector}.click()`);
+  };
+  const type = async (selector, value) => {
+    if (!trusted.debugger.isAttached()) trusted.debugger.attach("1.3");
+    await waitFor(() => evalDesk(`Boolean(document.querySelector(${JSON.stringify(selector)}))`), selector);
+    await evalDesk(`document.querySelector(${JSON.stringify(selector)}).focus(); document.querySelector(${JSON.stringify(selector)}).select()`);
+    await trusted.debugger.sendCommand("Input.insertText", { text: value });
   };
   await waitFor(() => trusted.getURL() === `${backendURL}/jobs` && !trusted.isLoadingMainFrame(), "Fielddesk startup");
   if (process.env.YOURMOVE_ELECTRON_RESTART === "1") {
@@ -74,7 +91,15 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await click("Save for this application only");
     const job = `/api/jobs/${original.id}`;
     await waitFor(async () => (await request(job + "/questions")).questions.some(q => q.label === outstandingPrompt && q.value === "Prepared after relaunch."), "answer saved after relaunch");
-    assert.ok((await request(job + "/questions")).questions.some(q => q.label === prompt && q.value === savedWriting));
+    const resumedQuestions = (await request(job + "/questions")).questions;
+    assert.ok(resumedQuestions.some(q => q.label === prompt && q.value === adaptedAnswer));
+    assert.ok(resumedQuestions.some(q => q.label === "What topic would you like to explore?" && q.value === preservedAnswer));
+    assert.ok(resumedQuestions.some(q => q.label === outstandingPrompt && q.value === "Prepared after relaunch."));
+    const library = (await request("/api/answer-library")).entries;
+    assert.equal(library.length, 1);
+    assert.equal((await request(`/answer-library/${library[0].id}/content`)).answer, savedWriting);
+    const evidence = await listEvidence();
+    assert.ok(evidence.some(record => record.title === evidenceTitle && record.status === "reviewed" && record.actions === evidenceExcerpt));
     console.log("PASS: fresh Electron process resumed the original destination, shared persistent cookie, selected résumé, saved answers and outstanding question; saved another answer after restart; empty employer inputs and zero submits");
     return;
   }
@@ -125,9 +150,11 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   console.log("PASS: primary navigation to Fielddesk and Career Evidence retained the live employer document and form text; hidden observation refused");
   await click("Capture questions");
   await waitFor(() => trusted.executeJavaScript("document.body.innerText.includes('Questions refreshed from the open application.')"));
+  await waitFor(() => trusted.executeJavaScript("document.body.innerText.includes('3 questions are available in Preparation')"), "captured question count");
   assert.equal(await evalDesk("document.querySelector('#writing-answer')?.checkVisibility() ?? false"), false);
   await captureWindow("00-capture-and-readiness");
-  await click("Prepare this question");
+  await click("Open Preparation");
+  await waitFor(() => evalDesk("Boolean(document.querySelector('#question-select-value'))"), "Preparation opened from Capture");
   await waitFor(() => appView.getBounds().width === mainWindow.getContentBounds().width - 205, "full-width preparation");
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
   const { questions } = await request(job + "/questions");
@@ -137,14 +164,14 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const prior = await request("/api/opportunities", {
     url: new URL("/earlier-opportunity", destination).href, title: "Earlier synthetic opportunity",
   });
-  const previousPrompt = "Describe a project you would discuss in an interview";
+  const previousPrompt = prompt;
   const { question: previous } = await request(`/api/jobs/${prior.id}/manual-questions`, { question: previousPrompt });
   await request(`/api/jobs/${prior.id}/manual-questions/${previous.key}`, {
     answer: savedWriting, revision: previous.revision, save_to_library: true,
   });
   const topic = questions.find((item) => item.label === "What topic would you like to explore?");
   await request(job + "/answers", {
-    destination, answer: "Preserve the already entered employer value.",
+    destination, answer: preservedAnswer,
     question_key: topic.key, revision: topic.revision,
     reusable: false, reusable_revision: topic.reusableRevision, early: topic.isEarly,
     discovery_source: topic.discoverySource, discovery_fingerprint: topic.discoveryFingerprint,
@@ -153,10 +180,12 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const draftEvidence = await request("/api/career/evidence", {});
   await request(`/api/career/evidence/${draftEvidence.record.id}/review`, {
     revision: draftEvidence.record.revision, confirm_review: "yes",
-    title: "Synthetic integration evidence", situation: "A browser workflow needed validation.",
-    actions: "Checked the result in the embedded Chromium view.",
-    outcome: "", outcome_state: "unknown", employer_context: "", role_context: "",
-    technologies: "", period: "", source_notes: "",
+    title: evidenceTitle,
+    situation: "Applicants lost context between an application question and the project evidence that could answer it.",
+    actions: evidenceExcerpt,
+    outcome: "The synthetic form retained applicant-entered text and recorded zero submission attempts.",
+    outcome_state: "recorded", employer_context: "Synthetic employer", role_context: "Product designer",
+    technologies: "Electron, Chromium", period: "Synthetic fixture", source_notes: "Reviewed synthetic source snapshot from the controlled application workflow fixture.",
   });
   const resumeBytes = "%PDF-1.4\nSynthetic Electron fixture document\n%%EOF";
   const form = new FormData();
@@ -178,6 +207,45 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   assert.equal(await evalDesk("document.querySelector('#question-select-value').textContent.trim()"), prompt);
   await click("Find writing and evidence");
   assert.ok(await evalDesk("document.querySelector('.desk-references').open"));
+  await click("Browse all");
+  await waitFor(() => evalDesk(`document.querySelector('.library-browse')?.innerText.includes(${JSON.stringify(previousPrompt)})`), "manual writing browse");
+  await click("Hide browsing");
+  await waitFor(() => evalDesk("Boolean(document.querySelector('.writing-suggestions li'))"), "question-local previous writing match");
+  const writingMatch = await evalDesk("document.querySelector('.writing-suggestions li').innerText");
+  assert.match(writingMatch, /Matched|Equivalent question/i);
+  await evalDesk("document.querySelector('.writing-suggestions li button').click()");
+  await waitFor(() => evalDesk("Boolean(document.querySelector('.writing-preview'))"), "inline previous writing preview");
+  await waitFor(() => evalDesk(`document.querySelector('.writing-preview').innerText.includes(${JSON.stringify(savedWriting)})`), "original writing preview");
+  await click("Use as starting draft");
+  await waitFor(() => evalDesk(`document.querySelector('#writing-answer').value === ${JSON.stringify(savedWriting)}`), "deliberately selected previous writing");
+  const appendToDraft = async (value) => {
+    await evalDesk("(() => { const editor = document.querySelector('#writing-answer'); editor.focus(); editor.setSelectionRange(editor.value.length, editor.value.length); })()");
+    if (!trusted.debugger.isAttached()) trusted.debugger.attach("1.3");
+    await trusted.debugger.sendCommand("Input.insertText", { text: value });
+  };
+  await click("Browse evidence");
+  await waitFor(() => evalDesk(`document.querySelector('.fielddesk-evidence-browser')?.innerText.includes(${JSON.stringify(evidenceTitle)})`), "manual evidence browse");
+  await click("Hide evidence");
+  await waitFor(() => evalDesk(`Boolean([...document.querySelectorAll('.fielddesk-evidence-item')].find(item => item.innerText.includes(${JSON.stringify(evidenceTitle)})))`), "question-local evidence match");
+  const evidenceMatch = await evalDesk(`document.querySelector('.fielddesk-evidence-item').innerText`);
+  assert.match(evidenceMatch, /Matched.*project/i);
+  await evalDesk("document.querySelector('.fielddesk-evidence-item button').click()");
+  await waitFor(() => evalDesk("Boolean(document.querySelector('[aria-label=\"Full reviewed Career Evidence preview\"]'))"), "inline reviewed evidence source");
+  const inspectedEvidence = await evalDesk("document.querySelector('[aria-label=\"Full reviewed Career Evidence preview\"]').innerText");
+  assert.ok(inspectedEvidence.includes(evidenceTitle));
+  assert.ok(inspectedEvidence.includes("reviewed by you"));
+  assert.ok(inspectedEvidence.includes(evidenceExcerpt));
+  await evalDesk("document.querySelector('[aria-label=\"Full reviewed Career Evidence preview\"] details summary').click()");
+  assert.ok(await evalDesk("document.querySelector('[aria-label=\"Full reviewed Career Evidence preview\"]').innerText.includes('Reviewed synthetic source snapshot')"));
+  assert.equal(await evalDesk("document.querySelector('#writing-answer').value"), savedWriting, "inspecting evidence does not change the draft");
+  await appendToDraft(" I coordinated the review and verified the result in the controlled application.");
+  assert.equal(await evalDesk("document.querySelector('#writing-answer').value"), workingDraft);
+  await click("Add action excerpt to draft");
+  await waitFor(() => evalDesk(`document.body.innerText.includes(${JSON.stringify(`Added an excerpt from ${evidenceTitle}`)})`), "evidence excerpt appended");
+  const excerptedDraft = `${workingDraft}\n\n${evidenceExcerpt}`;
+  assert.equal(await evalDesk("document.querySelector('#writing-answer').value"), excerptedDraft, "appending the excerpt preserves the current draft");
+  await type("#writing-answer", adaptedAnswer);
+  assert.equal(await evalDesk("document.querySelector('#writing-answer').value"), adaptedAnswer);
   const validateLayout = async () => {
     assert.ok(await evalDesk(`(() => {
       const editor = document.querySelector('.writing-editor').getBoundingClientRect();
@@ -188,18 +256,8 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     })()`), "editor and references stay in separate rows within the desk");
   };
   await validateLayout();
-  await click("Browse evidence");
-  await waitFor(() => evalDesk("document.body.innerText.includes('Synthetic integration evidence')"), "reviewed evidence");
-  await evalDesk("[...document.querySelectorAll('.fielddesk-evidence-record summary')].find(e => e.textContent.includes('Synthetic integration evidence')).click()");
-  assert.ok(await evalDesk("document.body.innerText.includes('Checked the result in the embedded Chromium view.')"));
-  await click("Browse all");
-  await waitFor(() => evalDesk("document.querySelector('.library-browse')?.innerText.includes('Describe a project you would discuss in an interview')"), "previous writing");
-  await evalDesk("[...document.querySelectorAll('.library-browse button')].find(b => b.textContent === 'Preview full text').click()");
-  await waitFor(() => evalDesk("document.querySelector('.writing-preview')?.innerText.includes('I built a synthetic Electron integration project')"));
   await evalDesk("document.querySelector('.desk-references').scrollIntoView({behavior:'instant'})");
   await captureWindow("03-context-writing-and-evidence");
-  await click("Use as starting draft");
-  await waitFor(() => evalDesk(`document.querySelector('#writing-answer').value === ${JSON.stringify(savedWriting)}`), "reused draft");
   assert.equal(await evalDesk(`Boolean(${button("Employer application")})`), false);
   assert.equal(await employer.executeJavaScript("document.querySelector('#project').value"), "");
   await evalDesk("document.querySelector('.desk-references').open = false; window.scrollTo({top:0, behavior:'instant'})");
@@ -208,18 +266,33 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => mainWindow.getBounds().width === 860, "constrained window");
   await validateLayout();
   await captureWindow("02-constrained-preparation");
-  trusted.setZoomFactor(2);
-  await waitFor(() => evalDesk("innerWidth < 500"), "200% text and controls");
-  await validateLayout();
-  trusted.setZoomFactor(1);
+  const constrained = appView.getBounds();
+  const reflowWidth = Math.floor(constrained.width / 2);
+  trusted.enableDeviceEmulation({
+    screenPosition: "desktop", screenSize: { width: 0, height: 0 }, viewPosition: { x: 0, y: 0 },
+    deviceScaleFactor: 0, viewSize: { width: reflowWidth, height: Math.floor(constrained.height / 2) }, scale: 2,
+  });
+  try {
+    await waitFor(() => evalDesk(`innerWidth === ${reflowWidth}`), "200% reflow viewport");
+    await validateLayout();
+  } finally {
+    trusted.disableDeviceEmulation();
+  }
   mainWindow.setSize(1440, 900);
   await click("Save for this application only");
-  await waitFor(async () => (await request(job + "/questions")).questions.some(q => q.label === prompt && q.value === savedWriting), "persisted answer");
-  trusted.focus();
-  await evalDesk(`${button("Employer application")}.focus()`);
-  trusted.sendInputEvent({ type: "keyDown", keyCode: "Space" });
-  trusted.sendInputEvent({ type: "keyUp", keyCode: "Space" });
-  await click("Review and fill");
+  await waitFor(async () => (await request(job + "/questions")).questions.some(q => q.label === prompt && q.value === adaptedAnswer), "adapted answer saved for the selected question");
+  const savedQuestions = (await request(job + "/questions")).questions;
+  assert.ok(savedQuestions.some(q => q.label === "What topic would you like to explore?" && q.value === preservedAnswer));
+  assert.ok(savedQuestions.some(q => q.label === outstandingPrompt && q.value === ""));
+  const savedPrior = (await request(`/api/jobs/${prior.id}/questions`)).questions.find(q => q.value === savedWriting);
+  assert.ok(savedPrior, "original source answer remains unchanged");
+  const library = (await request("/api/answer-library")).entries;
+  assert.equal(library.length, 1);
+  assert.equal((await request(`/answer-library/${library[0].id}/content`)).answer, savedWriting);
+  const evidence = await listEvidence();
+  assert.ok(evidence.some(record => record.title === evidenceTitle && record.status === "reviewed" && record.actions === evidenceExcerpt));
+  await click("Open employer application");
+  await click("Review saved materials for Fill");
   assert.equal(employer.getURL(), destination, "return opens the same employer page");
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
   await waitFor(() => evalDesk(`Boolean(${button("Fill Application")})`), "guarded Fill");
@@ -237,7 +310,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     submissions: document.querySelector('#attempts').value,
   }))()`);
   assert.deepEqual(observed, {
-    project: savedWriting, topic: "Existing applicant text",
+    project: adaptedAnswer, topic: "Existing applicant text",
     extra: "", bytes: resumeBytes, submissions: "0",
   });
   await waitFor(async () => {
@@ -255,7 +328,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   });
   assert.equal((await refused.json()).ok, false);
   await click("Employer application");
-  await click("Review and fill");
+  await click("Review saved materials for Fill");
   await waitFor(() => evalDesk("document.querySelector('.companion-error[role=alert]')?.innerText.includes('Could not inspect')"), "visible transfer refusal");
   await captureWindow("15-transfer-refusal");
   await employer.loadURL(destination);
@@ -268,14 +341,14 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => employer.getURL() === nextStep && !employer.isLoadingMainFrame(), "browser Forward");
   await click("Preparation");
   await waitFor(() => evalDesk("Boolean(document.querySelector('#writing-answer'))"));
-  trusted.debugger.attach("1.3");
+  if (!trusted.debugger.isAttached()) trusted.debugger.attach("1.3");
   await evalDesk("document.querySelector('#writing-answer').focus()");
   await trusted.debugger.sendCommand("Input.insertText", { text: " Unsaved draft." });
   await waitFor(() => evalDesk("document.body.innerText.includes('Unsaved edits')"));
   await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
   await waitFor(() => toolbarView.webContents.executeJavaScript("document.querySelector('#status').textContent.includes('Save or discard')"), "draft navigation guard");
-  await waitFor(() => toolbarView.webContents.executeJavaScript(
-    "document.querySelector('#status').getBoundingClientRect().bottom <= window.innerHeight"
+  await waitFor(() => toolbarView.getVisible() && toolbarView.webContents.executeJavaScript(
+    "(() => { const notice = document.querySelector('#status'); return notice.checkVisibility() && notice.getBoundingClientRect().bottom <= visualViewport.height; })()"
   ), "draft notice fits toolbar");
   await evalDesk("document.querySelector('.preparation-document-link').click()");
   assert.equal(trusted.getURL(), companionURL);
@@ -283,6 +356,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   assert.equal(mainWindow.isDestroyed(), false);
   assert.equal(trusted.getURL(), companionURL);
   assert.ok(await evalDesk("document.querySelector('#writing-answer').value.includes('Unsaved draft.')"));
+  await evalDesk("document.querySelector('.fielddesk-answer-more summary').click()");
   await click("Discard edits");
   await fielddesk();
   await evalDesk(`location.href = '/jobs/${prior.id}'`);
