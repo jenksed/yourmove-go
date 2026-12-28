@@ -376,9 +376,11 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
         return;
       }
       if (result.capture?.outcome === "no_fields") {
-        setCaptureNotice(result.capture.onSavedPosting
+        const emptyMessage = result.capture.onSavedPosting
           ? "No application fields are visible on the saved posting. Use the employer's visible Apply control to open the form, then capture again."
-          : "No application fields are visible on this page yet. It may still be loading or may not expose supported controls. Wait and capture again, or continue with manual preparation.");
+          : "No application fields are visible on this page yet. It may still be loading or may not expose supported controls. Wait and capture again, or continue with manual preparation.";
+        const retained = questions?.inspection.liveId ? " Previously captured fields are still available in Preparation." : "";
+        setCaptureNotice(emptyMessage + retained);
         setCaptureCanPrepare(true);
         return;
       }
@@ -391,6 +393,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
         setCaptureCanPrepare(true);
         return;
       }
+      const alreadyCaptured = questions?.inspection.liveId === result.capture.inspectionId;
       setQuestions(latestQuestions);
       setCapturedSnapshot(latestQuestions);
       setQuestionsError("");
@@ -410,7 +413,8 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
           ? ` ${capturedQuestions} can be prepared in YourMove (${savedCapturedQuestions} saved, ${openCapturedQuestions} need an answer); ${manualQuestions} need review or manual completion on the employer site.`
           : " No supported writing questions were identified yet. You can add the exact question manually in Preparation."
         : " The captured fields were saved; refresh Preparation to review the current question list.";
-      setCaptureNotice(`${result.capture.fieldCount} application fields observed.${status}`);
+      const captureSummary = alreadyCaptured ? " These fields were already captured." : "";
+      setCaptureNotice(`${result.capture.fieldCount} application fields observed.${captureSummary}${status}`);
       setCaptureCanPrepare(true);
     } catch (reason) {
       // Transfer review can still show saved materials on an unobservable page,

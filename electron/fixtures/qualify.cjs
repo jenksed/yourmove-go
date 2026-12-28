@@ -62,6 +62,19 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await waitFor(() => evalDesk(`Boolean(${selector})`), label);
     await evalDesk(`${selector}.click()`);
   };
+  const withoutVisibleEmployerForm = async (check) => {
+    const style = await employer.insertCSS("form { display: none !important; }");
+    try {
+      assert.equal(await employer.executeJavaScript("document.querySelector('form').checkVisibility()"), false);
+      await check();
+    } finally {
+      await employer.removeInsertedCSS(style);
+    }
+  };
+  const captureFromReview = async (pattern, label) => {
+    await click("Capture Questions");
+    await waitFor(() => evalDesk(`${pattern}.test(document.querySelector('.posting-capture [role=status]')?.textContent ?? '')`), label);
+  };
   const type = async (selector, value) => {
     if (!trusted.debugger.isAttached()) trusted.debugger.attach("1.3");
     await waitFor(() => evalDesk(`Boolean(document.querySelector(${JSON.stringify(selector)}))`), selector);
@@ -106,15 +119,19 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const { id } = await request("/api/opportunities", { url: destination, title: applicationTitle, focus: true });
   const job = `/api/jobs/${id}`;
   await evalDesk(`location.href = "/jobs/${id}"`);
-  await waitFor(() => trusted.getURL().includes("/workspace-companion?") && !trusted.isLoadingMainFrame(), "dedicated preparation");
-  await waitFor(() => evalDesk("document.body.innerText.includes('Start with the opportunity')"), "empty preparation actions");
-  await captureWindow("31-empty-preparation");
-  assert.equal(employer.getURL(), "", "opening preparation leaves the employer page unopened");
-  assert.equal(appView.getBounds().width, mainWindow.getContentBounds().width - 205);
+  await waitFor(() => trusted.getURL().includes("/workspace-companion?") && !trusted.isLoadingMainFrame(), "saved opportunity desk");
+  await waitFor(() => evalDesk("document.querySelector('.desk-actions button[aria-pressed=true]')?.textContent === 'Review posting'"), "Review posting selected on entry");
+  await waitFor(() => employer.getURL() === destination && !employer.isLoadingMainFrame(), "employer page alongside Review posting");
+  await captureWindow("31-review-posting");
+  await withoutVisibleEmployerForm(async () => {
+    await captureFromReview(/no application fields are visible.*visible Apply/i, "first capture explains reaching the employer form");
+    await click("Prepare Answers");
+    await waitFor(() => evalDesk(`Boolean(${button("Add question manually")})`), "manual preparation is available from the empty result");
+  });
   await click("Employer application");
   await waitFor(() => employer.getURL() === destination && !employer.isLoadingMainFrame());
   const input = employer.debugger;
-  input.attach("1.3");
+  if (!input.isAttached()) input.attach("1.3");
   await input.sendCommand("Runtime.evaluate", { expression: "document.querySelector('#topic').focus()" });
   await input.sendCommand("Input.insertText", { text: "Existing applicant text" });
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
@@ -125,7 +142,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => appView.getBounds().width > 0, "restored companion");
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
   await waitFor(() => trusted.getURL().startsWith(`${backendURL}/workspace-companion?`) && !trusted.isLoadingMainFrame(), "automatic desk opening");
-  const companionURL = trusted.getURL();
+  let companionURL = trusted.getURL();
   assert.equal(new URL(companionURL).searchParams.get("job"), String(id));
   const liveDocument = await employer.executeJavaScript("performance.timeOrigin");
   await captureWindow("26-unified-employer");
@@ -148,12 +165,23 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
   await captureWindow("30-unified-employer-resumed");
   console.log("PASS: primary navigation to Fielddesk and Career Evidence retained the live employer document and form text; hidden observation refused");
-  await click("Capture questions");
-  await waitFor(() => trusted.executeJavaScript("document.body.innerText.includes('Questions refreshed from the open application.')"));
-  await waitFor(() => trusted.executeJavaScript("document.body.innerText.includes('3 questions are available in Preparation')"), "captured question count");
+  await click("Review posting");
+  await withoutVisibleEmployerForm(async () => {
+    const before = await request(job + "/questions");
+    await captureFromReview(/no application fields are visible.*visible Apply/i, "empty capture guidance");
+    await waitFor(() => evalDesk(`Boolean(${button("Prepare Answers")})`), "manual path after empty capture");
+    const after = await request(job + "/questions");
+    assert.equal(after.inspection.liveId, before.inspection.liveId, "empty capture leaves the previous inspection intact");
+    assert.deepEqual(after.live.map(q => q.key), before.live.map(q => q.key));
+    await captureWindow("32-empty-capture");
+  });
+  const stopped = await request(job + "/browser", { action: "stop" });
+  assert.equal(stopped.browser.active, false, "form capture starts without a Go browser session");
+  await captureFromReview(/application fields observed.*3 can be prepared/i, "captured question count");
+  await captureFromReview(/already captured.*3 can be prepared/i, "unchanged form capture guidance");
   assert.equal(await evalDesk("document.querySelector('#writing-answer')?.checkVisibility() ?? false"), false);
   await captureWindow("00-capture-and-readiness");
-  await click("Open Preparation");
+  await click("Prepare Answers");
   await waitFor(() => evalDesk("Boolean(document.querySelector('#question-select-value'))"), "Preparation opened from Capture");
   await waitFor(() => appView.getBounds().width === mainWindow.getContentBounds().width - 205, "full-width preparation");
   assert.equal(await employer.executeJavaScript("document.querySelector('#topic').value"), "Existing applicant text");
@@ -195,7 +223,9 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const importedResume = await imported.json();
   await request(job + "/resume", { resume_id: importedResume.id });
 
-  await trusted.loadURL(companionURL);
+  await evalDesk(`location.href = '/jobs/${id}?preparation'`);
+  await waitFor(() => evalDesk("document.querySelector('.desk-actions button[aria-pressed=true]')?.textContent === 'Preparation'"), "direct Preparation entry");
+  companionURL = trusted.getURL();
   await waitFor(() => evalDesk("document.body.innerText.includes('synthetic-electron.pdf')"), "selected résumé");
   await waitFor(() => evalDesk("Boolean(document.querySelector('#question-select-value'))"), "question picker");
   await captureWindow("13-preparation-overview");
@@ -291,6 +321,17 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   assert.equal((await request(`/answer-library/${library[0].id}/content`)).answer, savedWriting);
   const evidence = await listEvidence();
   assert.ok(evidence.some(record => record.title === evidenceTitle && record.status === "reviewed" && record.actions === evidenceExcerpt));
+  await click("Review posting");
+  await withoutVisibleEmployerForm(async () => {
+    const before = await request(job + "/questions");
+    await captureFromReview(/no application fields are visible/i, "empty recapture guidance");
+    const after = await request(job + "/questions");
+    assert.equal(after.inspection.liveId, before.inspection.liveId);
+    assert.deepEqual(after.live.map(q => q.key), before.live.map(q => q.key));
+    assert.ok(after.questions.some(q => q.label === prompt && q.value === adaptedAnswer));
+    console.log("PASS: an empty recapture preserved the captured question inventory and the saved answer");
+  });
+  await click("Preparation");
   await click("Open employer application");
   await click("Review saved materials for Fill");
   assert.equal(employer.getURL(), destination, "return opens the same employer page");
@@ -320,6 +361,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   });
 
   await waitFor(() => evalDesk("document.querySelector('#continuation-title')?.textContent !== 'Filling…'"), "settled transfer display");
+  console.log("PASS: authorized Fill verified the saved answer and résumé bytes, preserved employer text, and recorded zero submissions");
   await captureWindow("14-successfully-filled-form");
   await employer.loadURL("data:text/html,<h1>Different destination</h1>");
   const refused = await backendFetch(job + "/browser", {
@@ -347,9 +389,15 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => evalDesk("document.body.innerText.includes('Unsaved edits')"));
   await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
   await waitFor(() => toolbarView.webContents.executeJavaScript("document.querySelector('#status').textContent.includes('Save or discard')"), "draft navigation guard");
-  await waitFor(() => toolbarView.getVisible() && toolbarView.webContents.executeJavaScript(
-    "(() => { const notice = document.querySelector('#status'); return notice.checkVisibility() && notice.getBoundingClientRect().bottom <= visualViewport.height; })()"
-  ), "draft notice fits toolbar");
+  const draftNoticeBounds = () => toolbarView.webContents.executeJavaScript(
+    "(() => { const notice = document.querySelector('#status'); return { visible: notice.checkVisibility(), bottom: notice.getBoundingClientRect().bottom, height: visualViewport.height, innerHeight }; })()"
+  );
+  await waitFor(async () => {
+    const bounds = await draftNoticeBounds();
+    return toolbarView.getVisible() && bounds.visible && bounds.bottom <= bounds.height;
+  }, "draft notice fits toolbar").catch(async (error) => {
+    throw new Error(`${error.message}: ${JSON.stringify({ ...await draftNoticeBounds(), toolbar: toolbarView.getBounds() })}`);
+  });
   await evalDesk("document.querySelector('.preparation-document-link').click()");
   assert.equal(trusted.getURL(), companionURL);
   mainWindow.close();
@@ -401,6 +449,8 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await waitFor(() => evalDesk("Boolean(document.querySelector('dialog[open] .chooser-row'))"), "résumé selector");
     await captureWindow("25-résumé-selection");
     await click("Close");
+    await evalDesk("document.querySelector('.heading-actions a[href$=\"?preparation\"]').click()");
+    await waitFor(() => evalDesk("document.querySelector('.desk-actions button[aria-pressed=true]')?.textContent === 'Preparation'"), "document library returns directly to Preparation");
   }
   console.log("PASS: companion preparation and guarded Fill; exact résumé bytes, preserved employer text, foreign destination refusal, zero submits; draft protected during Fielddesk navigation and window close; two opportunities and document library switch-back");
 };
