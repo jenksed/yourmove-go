@@ -70,6 +70,16 @@ module.exports = async ({ appView, employerView, toolbarView, backendURL, backen
     employer_context: "", role_context: "", technologies: "", period: "", source_notes: "",
 
   });
+  const savedAnswer = "I connect incident response with clear customer communication.";
+  const assertSavedAnswer = async () => {
+    await text("1 local drafts, 0 without a saved draft");
+    await wait(async () => {
+      const inventory = await (await backendFetch("/api/jobs/1/questions")).json();
+      const question = inventory.questions.find((item) => item.label === "Why support engineering?" && item.isManual);
+      return inventory.progress.saved === 1 && inventory.progress.open === 0 &&
+        question?.value === savedAnswer && question.revision === 2;
+    }, "application-only answer persisted with saved preparation status");
+  };
   await wait(() => desk.getURL() === backendURL + "/jobs" && !desk.isLoadingMainFrame(), "Fielddesk");
   await toolbar.executeJavaScript("document.querySelector('#browse').click()");
   await wait(() => toolbar.executeJavaScript("document.querySelector('#indeed').checkVisibility()"), "shortcuts");
@@ -96,12 +106,12 @@ module.exports = async ({ appView, employerView, toolbarView, backendURL, backen
   await enter("#manual-question-text", "Why support engineering?");
   await click("Add question");
   await wait(() => desk.executeJavaScript("Boolean(document.querySelector('#writing-answer'))"), "manual answer editor");
-  await enter("#writing-answer", "I connect incident response with clear customer communication.");
+  await enter("#writing-answer", savedAnswer);
   await click("Save for this application only");
-  await text("1 saved");
+  await assertSavedAnswer();
   await toolbar.executeJavaScript("document.querySelector('#fielddesk').click()");
   await click("Resume application");
-  await text("1 saved");
+  await assertSavedAnswer();
   await click("Employer application");
   await wait(() => browser.getURL() === application && !browser.isLoadingMainFrame(), "same live ATS page");
   await toolbar.executeJavaScript("document.querySelector('#fielddesk').click()");
