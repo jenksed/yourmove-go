@@ -105,7 +105,8 @@ func (a *App) rotatedAshbyAnswer(job Job, item Inspection, current schema.Field,
 	}
 	rows, err := a.db.Query(`SELECT f.field_id,f.label,f.kind,f.required,f.sensitive,f.group_name,f.options_json
 		FROM application_fields f JOIN application_inspections i ON i.id=f.inspection_id
-		WHERE i.job_id=? AND i.source='browser' AND i.platform='ashby' AND i.application_url=?`, job.ID, item.ApplicationURL)
+		WHERE i.job_id=? AND i.source='browser' AND i.platform='ashby' AND i.application_url=? AND i.id<>?
+			AND f.label=? AND f.kind=? AND lower(substr(f.field_id, -36))=?`, job.ID, item.ApplicationURL, item.ID, current.Label, current.Kind, stableID)
 	if err != nil {
 		return savedApplicationAnswer{}, false, err
 	}
@@ -449,7 +450,7 @@ func (a *App) prepareQuestions(job Job, p CandidateProfile) (questionPreparation
 	for _, f := range item.Fields {
 		key := questionKey(job.URL, item.Platform, f.Field)
 		answer, exists := saved[key]
-		if !exists && item.Source == "browser" && item.Platform == "ashby" {
+		if !exists && len(saved) > 0 && item.Source == "browser" && platform == "ashby" {
 			stableID := ashbyLiveStableIdentity(f.ID)
 			if stableID != "" && ashbyStableCounts[stableID] == 1 {
 				answer, exists, err = a.rotatedAshbyAnswer(job, item, f.Field, saved)
