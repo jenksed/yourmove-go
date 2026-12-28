@@ -277,6 +277,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
   const [workablePrompts, setWorkablePrompts] = useState<ObservedWritingPrompt[]>([]);
   const isWorkable = new URL(url).origin === "https://apply.workable.com";
   const [captureNotice, setCaptureNotice] = useState("");
+  const [captureCanPrepare, setCaptureCanPrepare] = useState(false);
   const [captureError, setCaptureError] = useState("");
   const [materialRevision, setMaterialRevision] = useState(0);
   const [questions, setQuestions] = useState<QuestionsSnapshot | null>(null);
@@ -301,12 +302,13 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
       if (active) setQuestionsError(reason instanceof Error ? reason.message : "Could not load saved questions.");
     });
     return () => { active = false; };
-  }, [id, activity, captureNotice, materialRevision]);
+  }, [id, activity, materialRevision]);
 
   async function readWorkable(): Promise<void> {
     onCaptureChange(true);
     setCaptureError("");
     setCaptureNotice("");
+    setCaptureCanPrepare(false);
     setWorkablePrompts([]);
     try {
       const prompts = await yourmoveDesktop?.readWorkablePrompts();
@@ -337,6 +339,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
     if (savedManualPrompt(label)) return;
     onCaptureChange(true);
     setCaptureError("");
+    setCaptureCanPrepare(false);
     try {
       const created = await createManualQuestion(id, label);
       setCaptureNotice("Question added to Preparation.");
@@ -358,6 +361,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
     onCaptureChange(true);
     setCaptureError("");
     setCaptureNotice("");
+    setCaptureCanPrepare(false);
     try {
       const latest = await fetchContinuation(id);
       if (!latest.browser.active) {
@@ -366,9 +370,26 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
       }
       const result = await browserAction(id, "observe");
       if (!result.ok) throw new Error(result.message || "YourMove could not inspect the application page.");
-      setMaterialRevision((revision) => revision + 1);
-      if (reviewTransfer) onReviewTransfer();
-      else setCaptureNotice("Questions refreshed from the open application. Other steps may have more questions.");
+      if (reviewTransfer) {
+        setMaterialRevision((revision) => revision + 1);
+        onReviewTransfer();
+        return;
+      }
+      const latestQuestions = await fetchQuestions(id).catch(() => null);
+      if (!latestQuestions) {
+        setCaptureNotice("The page was captured. Open Preparation to refresh the question list.");
+        setCaptureCanPrepare(true);
+        return;
+      }
+      setQuestions(latestQuestions);
+      setQuestionsError("");
+      const { saved, open } = latestQuestions.progress;
+      const available = saved + open;
+      const summary = available > 0
+        ? ` ${available} ${available === 1 ? "question is" : "questions are"} available in Preparation. ${saved} saved, ${open} without a saved draft. Other steps may have more questions.`
+        : " No questions are available in Preparation yet. You can add one there manually.";
+      setCaptureNotice(`Questions refreshed from the open application.${summary}`);
+      setCaptureCanPrepare(true);
     } catch (reason) {
       // Transfer review can still show saved materials on an unobservable page,
       // but surface the failed observation there instead of swallowing it.
@@ -391,6 +412,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
             <strong>{questionsError || (questionProgress ? saved || open ? `${saved} local drafts, ${open} without a saved draft` : "No questions saved yet" : "Checking questions…")}</strong>
             {manual > 0 && <span>{manual} to check on the employer site</span>}
             {draftDirty && <span className="preparation-draft-status">Unsaved answer edits</span>}
+            {saved > 0 && !draftDirty && <button type="button" className="text-link" onClick={onBackToEmployer}>Open employer application</button>}
           </div>
           <a className="preparation-document-link" href={`/jobs/${id}?materials#documents`}>
             <strong>Manage documents</strong>
@@ -428,9 +450,12 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
               onPrepare={() => prepareQuestion(activeQuestion)} />
           )}
           {continuation.editingAllowed && continuation.ownsPosting ? (
-            <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void inspectEmployer()}>
-              {capturing ? "Reading application…" : "Capture questions"}
-            </button>
+            <>
+              {!activeQuestion && !captureNotice && <p className="small-muted">Open the form page with the questions you want to prepare, then capture the visible questions.</p>}
+              <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void inspectEmployer()}>
+                {capturing ? "Reading application…" : "Capture questions"}
+              </button>
+            </>
           ) : isWorkable && continuation.editingAllowed && yourmoveDesktop ? (
             <div className="companion-workable">
               <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void readWorkable()}>
@@ -452,6 +477,11 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
             </div>
           ) : <p className="small-muted">Automatic Capture and Fill are unavailable for this posting. You can add questions and prepare answers in YourMove.</p>}
           {captureNotice && <p className="companion-status" role="status">{captureNotice}</p>}
+          {captureCanPrepare && activity === "employer" && (
+            <button type="button" className="button button-secondary capture-prepare-action" onClick={onPrepare}>
+              Open Preparation
+            </button>
+          )}
           {captureError && <p className="companion-error" role="alert">{captureError}</p>}
           <div className="execution-actions">
             {!continuation.ownsPosting && !activeQuestion && (
@@ -459,7 +489,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
             )}
             <button type="button" className="button button-secondary"
               disabled={capturing || !browserReady} onClick={() => void inspectEmployer(true)}>
-              {continuation.ownsPosting ? "Review and fill" : "Review materials"}
+              {continuation.ownsPosting && continuation.editingAllowed ? "Review saved materials for Fill" : "Review materials"}
             </button>
             <a className="desk-link" href={`/jobs/${id}?posting`}>Original posting</a>
           </div>

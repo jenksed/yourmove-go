@@ -292,6 +292,7 @@
 .execution-summary { padding: 14px 0; }
 .execution-summary h2 { font: 650 16px/1.35 system-ui, sans-serif; margin-bottom: 8px; }
 .execution-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
+.capture-prepare-action { margin-top: 8px; }
 .execution-back { background: none; border: 0; color: var(--color-primary); padding: 8px 0; }
 .employer-companion #employer { padding: 12px 0; border: 0; background: transparent; box-shadow: none; overflow-wrap: anywhere; }
 
