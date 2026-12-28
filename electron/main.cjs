@@ -31,12 +31,20 @@ const shellRoutes = {
   utilities: "/utilities",
 };
 const dataDirArg = process.argv.find((arg) => arg.startsWith("--data-dir="));
-const dataDir = dataDirArg?.slice("--data-dir=".length) ||
+const explicitUserDataDir = process.argv.some((arg) => arg === "--user-data-dir" || arg.startsWith("--user-data-dir="));
+const legacyUserDataDir = app.getPath("userData");
+const selectedDataDir = dataDirArg?.slice("--data-dir=".length) ||
   process.env.YOURMOVE_DATA_DIR || (app.isPackaged
-    ? path.join(app.getPath("userData"), "workspace")
+    ? path.join(legacyUserDataDir, "workspace")
     : path.join(__dirname, ".data", "synthetic"));
+const dataDir = path.resolve(app.getPath("userData"), selectedDataDir);
+if (app.isPackaged && !explicitUserDataDir) {
+  const runtimeDir = path.join(dataDir, "electron-userdata");
+  mkdirSync(runtimeDir, { recursive: true, mode: 0o700 });
+  app.setPath("userData", runtimeDir);
+}
 
-const sessionDir = path.join(path.resolve(dataDir), "electron-session");
+const sessionDir = path.join(dataDir, "electron-session");
 mkdirSync(sessionDir, { recursive: true, mode: 0o700 });
 app.setPath("sessionData", sessionDir);
 
@@ -264,7 +272,8 @@ async function finishTrustedWorkspace(contents) {
 
   const rendered = await frame.executeJavaScript(`(() => {
     const root = document.getElementById("root");
-    if (!root || root.firstElementChild) return true;
+    if (!root) return Boolean(document.querySelector("#main-content .page-heading, #main-content h1"));
+    if (root.firstElementChild) return true;
     return new Promise((resolve) => {
       const finish = (mounted) => {
         observer.disconnect();

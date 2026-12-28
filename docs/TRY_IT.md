@@ -109,7 +109,7 @@ pnpm --dir ../frontend install --frozen-lockfile
 npm start
 ```
 
-Without `--data-dir` or `YOURMOVE_DATA_DIR`, `npm start` uses `electron/.data/synthetic`. To choose an isolated workspace, pass an absolute path, for example `npm start -- --data-dir=/absolute/path/to/synthetic-workspace`. The launcher then places Electron's `userData` under `electron-userdata` in that workspace unless you pass `--user-data-dir` yourself. For a packaged candidate, `sh scripts/launch-packaged.sh /absolute/path/to/synthetic-workspace` always sets both the workspace and `--user-data-dir` to that workspace's `electron-userdata`.
+Without `--data-dir` or `YOURMOVE_DATA_DIR`, `npm start` uses `electron/.data/synthetic`. To choose an isolated workspace, pass an absolute path, for example `npm start -- --data-dir=/absolute/path/to/synthetic-workspace`. Relative workspace paths passed to the development launcher resolve from `electron/`. Electron uses `electron-userdata` under the selected workspace unless you pass `--user-data-dir` yourself. For a packaged candidate, `sh scripts/launch-packaged.sh /absolute/path/to/synthetic-workspace` selects the workspace and sets `--user-data-dir` to its `electron-userdata` subdirectory. A direct packaged launch without a workspace override still opens `workspace` inside the `YourMove Electron` application-support directory.
 
 ## Run the tests
 
