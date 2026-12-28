@@ -564,6 +564,9 @@ export function ResumesPage(): React.JSX.Element {
               </p>
               <p className={resume.archived ? "document-unassigned" : "document-family"}>{statusLabel(resume)}</p>
             </div>
+            <a className="button button-secondary" href={`/career-evidence/from-document?document=${resume.id}`}>
+              Find career evidence
+            </a>
             <a className="button button-secondary" href={`/resumes/${resume.id}/download`}>
               Download ↓
             </a>

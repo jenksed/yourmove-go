@@ -66,6 +66,7 @@ type writingEvidenceSuggestionJSON struct {
 	OutcomeState   string `json:"outcomeState"`
 	Outcome        string `json:"outcome"`
 	ActionsExcerpt string `json:"actionsExcerpt"`
+	SourceDocument string `json:"sourceDocument,omitempty"`
 }
 
 type writingQuestionJSON struct {
@@ -145,7 +146,7 @@ func toWritingEvidenceSuggestions(in []careerEvidenceSuggestion) []writingEviden
 			Identity:     fmt.Sprintf("%d:%d:%s", e.ID, e.Revision, e.CreatedAt),
 			Title:        e.Title,
 			OutcomeState: e.OutcomeState, Outcome: e.Outcome,
-			ActionsExcerpt: s.ActionsExcerpt,
+			ActionsExcerpt: s.ActionsExcerpt, SourceDocument: e.SourceDocumentName,
 		})
 	}
 	return out

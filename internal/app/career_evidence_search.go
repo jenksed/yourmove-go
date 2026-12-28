@@ -205,14 +205,8 @@ func (a *App) careerEvidenceDetails(ids []int64) (map[int64]CareerEvidence, erro
 	defer rows.Close()
 	evidenceByID := make(map[int64]CareerEvidence, len(ids))
 	for rows.Next() {
-		var evidence CareerEvidence
-		if err := rows.Scan(
-			&evidence.ID, &evidence.Title, &evidence.Situation, &evidence.Actions,
-			&evidence.EmployerContext, &evidence.RoleContext, &evidence.Technologies,
-			&evidence.Outcome, &evidence.OutcomeState, &evidence.Period, &evidence.SourceNotes,
-			&evidence.SourceLibraryEntryID, &evidence.SourceQuestion, &evidence.SourceWriting,
-			&evidence.SourceEmployer, &evidence.SourceJobTitle, &evidence.SourceHost,
-			&evidence.Status, &evidence.Revision, &evidence.CreatedAt, &evidence.UpdatedAt); err != nil {
+		evidence, err := scanCareerEvidence(rows)
+		if err != nil {
 			return nil, err
 		}
 		evidenceByID[evidence.ID] = evidence

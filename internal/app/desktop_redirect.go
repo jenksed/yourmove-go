@@ -136,6 +136,20 @@ func safeDesktopRedirectTarget(target string) bool {
 			return true
 		}
 	}
+	if rawID, ok := strings.CutPrefix(target, "/career-evidence/"); ok {
+		id, err := strconv.ParseInt(rawID, 10, 64)
+		if err == nil && id > 0 && rawID == strconv.FormatInt(id, 10) {
+			return true
+		}
+	}
+	if rest, ok := strings.CutPrefix(target, "/career-evidence/from-document?document="); ok {
+		if rawID, ok := strings.CutSuffix(rest, "&changed=1"); ok {
+			id, err := strconv.ParseInt(rawID, 10, 64)
+			if err == nil && id > 0 && rawID == strconv.FormatInt(id, 10) {
+				return true
+			}
+		}
+	}
 	for _, notice := range []string{"created", "saved", "reviewed", "source"} {
 		parsed, err := url.Parse(target)
 		if err == nil && parsed.Query().Get("notice") == notice && parsed.RawQuery == "notice="+notice &&

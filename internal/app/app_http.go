@@ -86,6 +86,8 @@ func newMux(app *App) http.Handler {
 	mux.HandleFunc("POST /answer-library/{id}/career-evidence", app.createCareerEvidenceFromLibraryHandler)
 	mux.HandleFunc("GET /career-evidence", app.careerEvidencePage)
 	mux.HandleFunc("POST /career-evidence", app.createCareerEvidenceHandler)
+	mux.HandleFunc("GET /career-evidence/from-document", app.documentEvidencePage)
+	mux.HandleFunc("POST /career-evidence/from-document", app.createDocumentEvidence)
 	mux.HandleFunc("GET /career-evidence/{id}", app.careerEvidenceEntryHandler)
 	mux.HandleFunc("POST /career-evidence/{id}/save", app.saveCareerEvidenceHandler)
 	mux.HandleFunc("POST /career-evidence/{id}/review", app.reviewCareerEvidenceHandler)

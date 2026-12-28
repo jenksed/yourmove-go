@@ -518,11 +518,13 @@ func initJobsSchema(db *sql.DB) error {
 			}
 		}
 	}
-	// S2 starting-source provenance: nullable/default-empty origin metadata.
-	// Existing rows remain "origin not recorded". No foreign keys.
+	// Source snapshots retain provenance even when the original is removed.
 	for _, migration := range []struct {
 		table, name, ddl string
 	}{
+		{"career_evidence", "source_document_id", `ALTER TABLE career_evidence ADD COLUMN source_document_id INTEGER NOT NULL DEFAULT 0`},
+		{"career_evidence", "source_document_name", `ALTER TABLE career_evidence ADD COLUMN source_document_name TEXT NOT NULL DEFAULT ''`},
+		{"career_evidence", "source_document_sha256", `ALTER TABLE career_evidence ADD COLUMN source_document_sha256 TEXT NOT NULL DEFAULT ''`},
 		{"application_answers", "reuse_source_json", `ALTER TABLE application_answers ADD COLUMN reuse_source_json TEXT NOT NULL DEFAULT ''`},
 		{"early_application_answers", "reuse_source_json", `ALTER TABLE early_application_answers ADD COLUMN reuse_source_json TEXT NOT NULL DEFAULT ''`},
 		{"cover_letters", "reuse_source_json", `ALTER TABLE cover_letters ADD COLUMN reuse_source_json TEXT NOT NULL DEFAULT ''`},

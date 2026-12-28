@@ -22,6 +22,7 @@ export interface StudioEvidenceRecord {
   source_library_entry_id: number;
   source_question: string;
   source_writing: string;
+  source_document_name?: string;
   source_employer: string;
   source_job_title: string;
   source_host: string;

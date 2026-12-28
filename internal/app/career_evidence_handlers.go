@@ -9,9 +9,13 @@ import (
 )
 
 type careerEvidencePageData struct {
-	Entries []CareerEvidence
-	Current *CareerEvidence
-	Notice  string
+	SelectingDocument bool
+	Documents         []Resume
+	Document          *Resume
+	Excerpts          []documentEvidenceExcerpt
+	Entries           []CareerEvidence
+	Current           *CareerEvidence
+	Notice            string
 }
 
 func (a *App) careerEvidencePage(w http.ResponseWriter, r *http.Request) {
@@ -45,12 +49,7 @@ func (a *App) careerEvidenceEntryHandler(w http.ResponseWriter, r *http.Request)
 		http.Error(w, "Unable to load this Career Evidence record", http.StatusInternalServerError)
 		return
 	}
-	entries, err := a.careerEvidenceEntries()
-	if err != nil {
-		http.Error(w, "Unable to load Career Evidence", http.StatusInternalServerError)
-		return
-	}
-	data := careerEvidencePageData{Entries: entries, Current: &evidence}
+	data := careerEvidencePageData{Current: &evidence}
 	data.Notice = map[string]string{
 		"created":  "Draft created. Add the details you remember, then save your changes.",
 		"saved":    "Career Evidence draft saved.",
@@ -160,13 +159,6 @@ func (a *App) updateCareerEvidenceHandler(w http.ResponseWriter, r *http.Request
 	if !parseLocalForm(w, r, 96<<10) {
 		return
 	}
-	if review {
-		confirm := r.PostForm["confirm_review"]
-		if len(confirm) != 1 || confirm[0] != "yes" {
-			http.Error(w, "Confirm that this record accurately describes your experience before marking it reviewed", http.StatusBadRequest)
-			return
-		}
-	}
 	revision, err := parseCareerEvidenceRevision(r)
 	if err != nil {
 		http.Error(w, "Review the current Career Evidence revision before saving", http.StatusBadRequest)
@@ -177,6 +169,13 @@ func (a *App) updateCareerEvidenceHandler(w http.ResponseWriter, r *http.Request
 		http.Error(w, "Career Evidence fields are invalid or too long", http.StatusUnprocessableEntity)
 		return
 	}
+	if review {
+		confirm := r.PostForm["confirm_review"]
+		if len(confirm) != 1 || confirm[0] != "yes" {
+			a.renderCareerEvidenceReviewError(w, id, revision, content, http.StatusBadRequest, "Confirm the details are accurate before approving the evidence.")
+			return
+		}
+	}
 	if err := a.updateCareerEvidence(id, revision, content, review); err != nil {
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
@@ -184,10 +183,10 @@ func (a *App) updateCareerEvidenceHandler(w http.ResponseWriter, r *http.Request
 		case errors.Is(err, ErrCareerEvidenceStale):
 			http.Error(w, "This Career Evidence record changed in another window. Reload it before saving.", http.StatusConflict)
 		case errors.Is(err, ErrCareerEvidenceIncomplete):
-			a.renderCareerEvidenceReviewError(w, id, content, "Add a title, situation, and actions before marking this record reviewed.")
+			a.renderCareerEvidenceReviewError(w, id, revision, content, http.StatusUnprocessableEntity, "Add a title, situation, and actions before marking this record reviewed.")
 			return
 		case errors.Is(err, ErrCareerEvidenceOutcomeMissing):
-			a.renderCareerEvidenceReviewError(w, id, content, "Add the actual outcome or change its status to Unknown or Not recorded.")
+			a.renderCareerEvidenceReviewError(w, id, revision, content, http.StatusUnprocessableEntity, "Add the actual outcome or change its status to Unknown or Not recorded.")
 			return
 		case errors.Is(err, ErrCareerEvidenceInvalid):
 			http.Error(w, "Career Evidence fields are invalid or too long", http.StatusUnprocessableEntity)
@@ -203,10 +202,14 @@ func (a *App) updateCareerEvidenceHandler(w http.ResponseWriter, r *http.Request
 	http.Redirect(w, r, "/career-evidence/"+strconv.FormatInt(id, 10)+"?notice="+notice, http.StatusSeeOther)
 }
 
-func (a *App) renderCareerEvidenceReviewError(w http.ResponseWriter, id int64, content careerEvidenceContent, message string) {
+func (a *App) renderCareerEvidenceReviewError(w http.ResponseWriter, id, revision int64, content careerEvidenceContent, status int, message string) {
 	evidence, err := careerEvidenceByID(a.db, id)
 	if err != nil {
 		http.Error(w, "Unable to reload Career Evidence after the review check", http.StatusInternalServerError)
+		return
+	}
+	if evidence.Revision != revision {
+		http.Error(w, "This Career Evidence record changed in another window. Reload it before saving.", http.StatusConflict)
 		return
 	}
 	if !evidence.content().equal(content) {
@@ -215,12 +218,7 @@ func (a *App) renderCareerEvidenceReviewError(w http.ResponseWriter, id int64, c
 	evidence.Title, evidence.Situation, evidence.Actions = content.Title, content.Situation, content.Actions
 	evidence.EmployerContext, evidence.RoleContext, evidence.Technologies = content.EmployerContext, content.RoleContext, content.Technologies
 	evidence.Outcome, evidence.OutcomeState, evidence.Period, evidence.SourceNotes = content.Outcome, content.OutcomeState, content.Period, content.SourceNotes
-	entries, err := a.careerEvidenceEntries()
-	if err != nil {
-		http.Error(w, "Unable to load Career Evidence", http.StatusInternalServerError)
-		return
-	}
-	a.renderCareerEvidenceStatus(w, careerEvidencePageData{Entries: entries, Current: &evidence, Notice: message}, http.StatusUnprocessableEntity)
+	a.renderCareerEvidenceStatus(w, careerEvidencePageData{Current: &evidence, Notice: message}, status)
 }
 
 func (a *App) saveCareerEvidenceHandler(w http.ResponseWriter, r *http.Request) {

@@ -22,6 +22,7 @@ export interface WritingEvidenceSuggestion {
   outcomeState: string;
   outcome: string;
   actionsExcerpt: string;
+  sourceDocument?: string;
 }
 
 export interface ApplicationDraftReference {

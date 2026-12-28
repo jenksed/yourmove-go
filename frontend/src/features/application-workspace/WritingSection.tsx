@@ -1178,6 +1178,7 @@ export function WritingSection({
                       <strong>{item.title}</strong>
                       <small>{item.outcomeState === "recorded" && item.outcome !== "" ? `Recorded outcome: ${item.outcome}` : "Outcome not recorded as a result"}</small>
                       {item.actionsExcerpt !== "" && <p>{item.actionsExcerpt}</p>}
+                      {item.sourceDocument && <small>Source: {item.sourceDocument}</small>}
                     </article>
                   ))}
                   {(selected.evidenceSuggestions ?? []).length === 0 && <p className="small-muted">No reviewed record was matched. Browse and choose one yourself.</p>}
@@ -1192,7 +1193,7 @@ export function WritingSection({
                           <p><strong>Situation</strong>{record.situation}</p>
                           <p><strong>Actions</strong>{record.actions}</p>
                           <p><strong>Outcome</strong>{record.outcome_state === "recorded" && record.outcome !== "" ? record.outcome : record.outcome_state === "unknown" ? "Unknown" : "Not recorded"}</p>
-                          <small>Reviewed by you</small>
+                          <small>Reviewed by you{record.source_document_name && ` · ${record.source_document_name}`}</small>
                         </details>
                       ))}
                     </div>
