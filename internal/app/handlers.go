@@ -74,6 +74,8 @@ func (a *App) jobForm(w http.ResponseWriter, r *http.Request) {
 		if _, _, err := a.savePostingURL(r.Context(), r.PostForm.Get("job_url"), r.PostForm.Get("job_title")); err != nil {
 			status, message := http.StatusInternalServerError, "Unable to save job"
 			switch {
+			case errors.Is(err, errMarketplacePosting):
+				http.Error(w, err.Error(), http.StatusBadRequest)
 			case errors.Is(err, errPostingInput):
 				status, message = http.StatusBadRequest, "Invalid job URL or title"
 			case errors.Is(err, errPostingLookup):

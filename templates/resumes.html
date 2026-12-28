@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f7f4"><title>Resumes · YourMove</title><link rel="stylesheet" href="/static/styles.css"><script defer src="/static/ui.js"></script></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9e8df"><title>Resumes · YourMove</title><link rel="stylesheet" href="/static/styles.css"><script defer src="/static/ui.js"></script></head><body>
 {{template "shell-open" "resumes"}}
 <div class="page-heading"><div><h1>Documents</h1><p class="page-description">Your exact resume versions, stored locally. Select a document explicitly from each job’s Prepare activity.</p></div><div class="heading-actions"><a class="button button-secondary" href="/families">Manage role families →</a><span class="summary-count">{{len .Resumes}} {{if eq (len .Resumes) 1}}resume{{else}}resumes{{end}}</span></div></div>
 {{if .Notice}}<div class="panel library-notice" role="status"><p>{{.Notice}}</p><a href="/resumes" class="text-link">Dismiss</a></div>{{end}}

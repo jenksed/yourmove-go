@@ -35,20 +35,22 @@ type answerLibraryPage struct {
 	Notice          string
 	// Master-detail browse state. List holds the compact current page;
 	// Selected holds the full detail entry without discarding search/sort.
-	List         []answerLibraryListItem
-	AltCounts    map[int64]int
-	Sort         string
-	Page         int
-	PerPage      int
-	Total        int64
-	TotalPages   int
-	HasPrev      bool
-	HasNext      bool
-	PrevLink     string
-	NextLink     string
-	Selected     *AnswerLibraryEntry
-	SelectedLink string
-	BaseQuery    string
+	List                     []answerLibraryListItem
+	AltCounts                map[int64]int
+	Sort                     string
+	Page                     int
+	PerPage                  int
+	Total                    int64
+	TotalPages               int
+	HasPrev                  bool
+	HasNext                  bool
+	PrevLink                 string
+	NextLink                 string
+	Selected                 *AnswerLibraryEntry
+	SelectedLink             string
+	BaseQuery                string
+	SelectedCreatedAtDisplay string
+	SelectedUpdatedAtDisplay string
 }
 
 func answerLibrarySortParam(raw string) string {
@@ -237,6 +239,10 @@ func (a *App) renderAnswerLibraryList(w http.ResponseWriter, r *http.Request, qu
 			return
 		}
 	}
+	if data.Selected != nil {
+		data.SelectedCreatedAtDisplay = formatLocalDateTime(data.Selected.CreatedAt)
+		data.SelectedUpdatedAtDisplay = formatLocalDateTime(data.Selected.UpdatedAt)
+	}
 	data.HasPrev = data.Page > 1
 	data.HasNext = data.Page < data.TotalPages
 	if data.HasPrev {
@@ -327,6 +333,31 @@ func (a *App) answerLibraryEntryContentHandler(w http.ResponseWriter, r *http.Re
 		http.Error(w, "Unable to load this Answer Library example", http.StatusInternalServerError)
 		return
 	}
+	type evidenceLink struct {
+		ID     int64  `json:"id"`
+		Title  string `json:"title"`
+		Status string `json:"status"`
+	}
+	rows, err := a.db.Query(`SELECT id,title,status FROM career_evidence
+		WHERE source_library_entry_id=? AND source_library_created_at=? ORDER BY id`, entry.ID, entry.CreatedAt)
+	if err != nil {
+		http.Error(w, "Unable to load linked Career Evidence", http.StatusInternalServerError)
+		return
+	}
+	defer rows.Close()
+	evidence := []evidenceLink{}
+	for rows.Next() {
+		var link evidenceLink
+		if err := rows.Scan(&link.ID, &link.Title, &link.Status); err != nil {
+			http.Error(w, "Unable to load linked Career Evidence", http.StatusInternalServerError)
+			return
+		}
+		evidence = append(evidence, link)
+	}
+	if rows.Err() != nil {
+		http.Error(w, "Unable to load linked Career Evidence", http.StatusInternalServerError)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json; charset=utf-8")
 	w.Header().Set("Cache-Control", "private, no-store")
 	kind := entry.SourceKind
@@ -334,18 +365,19 @@ func (a *App) answerLibraryEntryContentHandler(w http.ResponseWriter, r *http.Re
 		kind = "live"
 	}
 	_ = json.NewEncoder(w).Encode(struct {
-		Revision              int64  `json:"revision"`
-		OriginalQuestion      string `json:"original_question"`
-		Answer                string `json:"answer"`
-		SourceEmployer        string `json:"source_employer"`
-		SourceJobTitle        string `json:"source_job_title"`
-		SourceHost            string `json:"source_host"`
-		SourceKind            string `json:"source_kind"`
-		EarlyDiscoverySource  string `json:"early_discovery_source"`
-		EarlySourceQuestionID string `json:"early_source_question_id"`
-		CreatedAt             string `json:"created_at"`
-		UpdatedAt             string `json:"updated_at"`
-	}{entry.Revision, entry.OriginalQuestion, entry.Answer, entry.SourceEmployer, entry.SourceJobTitle, entry.SourceHost, kind, entry.EarlyDiscoverySource, entry.EarlySourceQuestionID, entry.CreatedAt, entry.UpdatedAt})
+		Revision              int64          `json:"revision"`
+		OriginalQuestion      string         `json:"original_question"`
+		Answer                string         `json:"answer"`
+		SourceEmployer        string         `json:"source_employer"`
+		SourceJobTitle        string         `json:"source_job_title"`
+		SourceHost            string         `json:"source_host"`
+		SourceKind            string         `json:"source_kind"`
+		EarlyDiscoverySource  string         `json:"early_discovery_source"`
+		EarlySourceQuestionID string         `json:"early_source_question_id"`
+		CreatedAt             string         `json:"created_at"`
+		UpdatedAt             string         `json:"updated_at"`
+		Evidence              []evidenceLink `json:"evidence"`
+	}{entry.Revision, entry.OriginalQuestion, entry.Answer, entry.SourceEmployer, entry.SourceJobTitle, entry.SourceHost, kind, entry.EarlyDiscoverySource, entry.EarlySourceQuestionID, entry.CreatedAt, entry.UpdatedAt, evidence})
 }
 
 func (a *App) answerLibraryStartingPointHandler(w http.ResponseWriter, r *http.Request) {
@@ -482,14 +514,7 @@ func (a *App) promoteApplicationAnswerHandler(w http.ResponseWriter, r *http.Req
 		return
 	}
 	if strings.Contains(r.Header.Get("Accept"), "application/json") {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.Header().Set("Cache-Control", "private, no-store")
-		_ = json.NewEncoder(w).Encode(struct {
-			Saved    bool  `json:"saved"`
-			Existing bool  `json:"existing"`
-			EntryID  int64 `json:"entryId"`
-			Revision int64 `json:"revision"`
-		}{true, !created, entry.ID, entry.Revision})
+		writeLibraryPromotion(w, entry, created)
 		return
 	}
 	notice := "saved"
@@ -533,14 +558,7 @@ func (a *App) promoteEarlyApplicationAnswerHandler(w http.ResponseWriter, r *htt
 		return
 	}
 	if strings.Contains(r.Header.Get("Accept"), "application/json") {
-		w.Header().Set("Content-Type", "application/json; charset=utf-8")
-		w.Header().Set("Cache-Control", "private, no-store")
-		_ = json.NewEncoder(w).Encode(struct {
-			Saved    bool  `json:"saved"`
-			Existing bool  `json:"existing"`
-			EntryID  int64 `json:"entryId"`
-			Revision int64 `json:"revision"`
-		}{true, !created, entry.ID, entry.Revision})
+		writeLibraryPromotion(w, entry, created)
 		return
 	}
 	notice := "saved"
@@ -548,6 +566,17 @@ func (a *App) promoteEarlyApplicationAnswerHandler(w http.ResponseWriter, r *htt
 		notice = "existing"
 	}
 	http.Redirect(w, r, "/answer-library?notice="+notice, http.StatusSeeOther)
+}
+
+func writeLibraryPromotion(w http.ResponseWriter, entry AnswerLibraryEntry, created bool) {
+	w.Header().Set("Content-Type", "application/json; charset=utf-8")
+	w.Header().Set("Cache-Control", "private, no-store")
+	_ = json.NewEncoder(w).Encode(struct {
+		Saved    bool  `json:"saved"`
+		Existing bool  `json:"existing"`
+		EntryID  int64 `json:"entryId"`
+		Revision int64 `json:"revision"`
+	}{true, !created, entry.ID, entry.Revision})
 }
 
 type answerLibraryBrowseJSON struct {
@@ -693,7 +722,12 @@ func (a *App) editAnswerLibraryHandler(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid Answer Library revision", http.StatusBadRequest)
 		return
 	}
-	if err := a.updateAnswerLibraryWithAlternatives(id, revision, answerValues[0], strings.Split(r.PostForm.Get("alternatives"), "\n")); err != nil {
+	jsonResponse := strings.Contains(r.Header.Get("Accept"), "application/json")
+	var alternatives []string
+	if !jsonResponse || r.PostForm.Has("alternatives") {
+		alternatives = strings.Split(r.PostForm.Get("alternatives"), "\n")
+	}
+	if err := a.updateAnswerLibraryWithAlternatives(id, revision, answerValues[0], alternatives); err != nil {
 		switch {
 		case errors.Is(err, sql.ErrNoRows):
 			http.NotFound(w, r)
@@ -704,6 +738,10 @@ func (a *App) editAnswerLibraryHandler(w http.ResponseWriter, r *http.Request) {
 		default:
 			http.Error(w, "Unable to save the Answer Library edit", http.StatusInternalServerError)
 		}
+		return
+	}
+	if jsonResponse {
+		writeResumeJSON(w, http.StatusOK, map[string]any{"revision": revision + 1})
 		return
 	}
 	http.Redirect(w, r, "/answer-library?notice=edited", http.StatusSeeOther)

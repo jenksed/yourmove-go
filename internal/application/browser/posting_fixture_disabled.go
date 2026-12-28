@@ -1,4 +1,4 @@
-//go:build !desktop || !darwin || !qualification
+//go:build !darwin || !qualification
 
 package browser
 

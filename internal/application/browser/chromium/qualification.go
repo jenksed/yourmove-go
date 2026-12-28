@@ -58,6 +58,10 @@ func LaunchFixture(ctx context.Context, posting string) (*Session, error) {
 	for {
 		if data, err := os.ReadFile(filepath.Join(dir, "DevToolsActivePort")); err == nil {
 			if _, err := fmt.Sscanf(string(data), "%d", &s.port); err == nil && s.port > 0 {
+				if err := navigateInitialTarget(ctx, s.port, posting+"/application"); err != nil {
+					s.Close()
+					return nil, fmt.Errorf("navigate controlled fixture: %w", err)
+				}
 				return s, nil
 			}
 		}

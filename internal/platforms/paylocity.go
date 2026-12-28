@@ -15,10 +15,11 @@ import (
 )
 
 type jobPosting struct {
-	Type        string          `json:"@type"`
-	Title       string          `json:"title"`
-	Description string          `json:"description"`
-	BaseSalary  json.RawMessage `json:"baseSalary"`
+	Type         string          `json:"@type"`
+	Title        string          `json:"title"`
+	Description  string          `json:"description"`
+	BaseSalary   json.RawMessage `json:"baseSalary"`
+	Organization json.RawMessage `json:"hiringOrganization"`
 }
 
 func fetchJobMetadata(ctx context.Context, jobURL string) (Metadata, error) {
@@ -124,6 +125,7 @@ func extractJobMetadata(r io.Reader) (Metadata, error) {
 		if posting.Type == "JobPosting" {
 			return completeMetadata(Metadata{
 				Title:       strings.TrimSpace(posting.Title),
+				Company:     jobviteOrganizationName(posting.Organization),
 				Description: descriptionText(posting.Description),
 				SalaryText:  salaryFromJSONLD(posting.BaseSalary),
 			}), nil

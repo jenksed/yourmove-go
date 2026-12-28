@@ -114,6 +114,42 @@ func TestManagedInspectorNeverPersistsForeignPage(t *testing.T) {
 		t.Fatal("deletion left browser session alive")
 	}
 }
+
+func TestMarketplacePostingCannotAuthorizeExternalATSFromVisibleDestination(t *testing.T) {
+	a, _ := testWorkspace(t)
+	a.enrichmentFetch = kan16FixtureFetch("retrieved", "synthetic open posting")
+	marketplace := "https://www.indeed.com/viewjob?jk=fixture1234"
+	atsPosting := "https://jobs.ashbyhq.com/render/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	if err := a.saveJob(Job{URL: marketplace, Host: "www.indeed.com", Title: "Fixture role"}); err != nil {
+		t.Fatal(err)
+	}
+	launches := 0
+	a.browsers.factory = func(context.Context, string) (readOnlySession, error) {
+		launches++
+		return &fakeBrowser{url: atsPosting + "/application"}, nil
+	}
+
+	// A visible ATS URL, whether reached by redirect or supplied as a proposed
+	// destination, cannot establish that this external posting belongs to the
+	// saved marketplace opportunity.
+	if browser.OwnsPostingURL(marketplace, atsPosting+"/application") {
+		t.Fatal("marketplace posting claimed ownership of an unrelated ATS form")
+	}
+	start := postApp(newMux(a), "/jobs/1/browser/start", url.Values{}, "", "")
+	if start.Code != http.StatusUnprocessableEntity || a.browsers.has(1) || launches != 0 {
+		t.Fatalf("marketplace posting acquired capture session: status=%d active=%v launches=%d body=%s", start.Code, a.browsers.has(1), launches, start.Body.String())
+	}
+
+	continueValues := url.Values{
+		"destination":     {atsPosting},
+		"include_answers": {"yes"},
+	}
+	continued := postApp(newMux(a), "/jobs/1/continue", continueValues, "", "")
+	if continued.Code != http.StatusConflict || a.browsers.has(1) || launches != 0 {
+		t.Fatalf("external ATS destination authorized continuation: status=%d active=%v launches=%d body=%s", continued.Code, a.browsers.has(1), launches, continued.Body.String())
+	}
+}
+
 func TestSessionHostBusyAndLaunchFailure(t *testing.T) {
 	var h sessionHost
 	bad := errors.New("missing browser")

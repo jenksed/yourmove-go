@@ -69,7 +69,10 @@ func TestAnswerLibraryMasterDetailBrowse(t *testing.T) {
 	if !strings.Contains(browse, "105 saved examples") || !strings.Contains(browse, "Page 1 of 6") {
 		t.Fatalf("browse counts/pagination missing")
 	}
-	if !strings.Contains(browse, "Reusable answer") || !strings.Contains(browse, `name="alternatives"`) {
+	if !strings.Contains(browse, "Reusable answer") || !strings.Contains(browse, `name="alternatives"`) ||
+		!strings.Contains(browse, `<details class="library-edit-disclosure"`) ||
+		!strings.Contains(browse, `<summary>Edit reusable answer</summary>`) ||
+		!strings.Contains(browse, `class="evidence-text library-detail-answer"`) {
 		t.Fatalf("detail pane missing full answer or alternatives management")
 	}
 
@@ -125,8 +128,8 @@ func TestAnswerLibraryMasterDetailBrowse(t *testing.T) {
 		t.Fatal(err)
 	}
 	edited := postApp(newMux(a), "/answer-library/"+strconv.FormatInt(outageID, 10)+"/edit", url.Values{
-		"revision": {strconv.FormatInt(revision, 10)},
-		"answer":   {"The zebra-striped runbook guided the midnight failover; I added a follow-up checklist."},
+		"revision":     {strconv.FormatInt(revision, 10)},
+		"answer":       {"The zebra-striped runbook guided the midnight failover; I added a follow-up checklist."},
 		"alternatives": {"Describe a quiet midnight failover\nHandle an overnight production outage"},
 	}, "", "")
 	if edited.Code != http.StatusSeeOther {

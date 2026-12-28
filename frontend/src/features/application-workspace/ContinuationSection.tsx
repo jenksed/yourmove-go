@@ -16,6 +16,18 @@ import {
 } from "./continuationApi";
 import { coverLetterStatusText } from "./coverLetterStatus";
 
+function ManagedBrowserSetup({ jobId }: { jobId: number }) {
+  const [state, setState] = useState<{phase:string;message:string;progress:number;total:number;embedded?:boolean}>({phase:"checking",message:"Checking browser…",progress:0,total:0});
+  const [busy,setBusy]=useState(false);
+  const refresh=useCallback(async()=>{try{const r=await fetch("/api/browser/runtime",{cache:"no-store"});if(!r.ok)throw new Error("Could not check browser availability.");setState(await r.json());}catch(e){setState({phase:"failed",message:e instanceof Error?e.message:"Could not check browser availability.",progress:0,total:0});}},[]);
+  useEffect(()=>{void refresh();const timer=window.setInterval(()=>void refresh(),1000);return()=>window.clearInterval(timer);},[refresh]);
+  const install=async()=>{setBusy(true);try{const r=await fetch("/api/browser/runtime/install",{method:"POST"});if(!r.ok){const x=await r.json().catch(()=>({}));throw new Error(x.error||"Could not start browser installation.");}await refresh();}catch(e){setState({phase:"failed",message:e instanceof Error?e.message:"Installation failed.",progress:0,total:0});}finally{setBusy(false);}};
+  const open=async()=>{setBusy(true);try{const r=await fetch(`/jobs/${jobId}/browser/start`,{method:"POST",headers:{Accept:"application/json"}});if(!r.ok){const x=await r.json().catch(()=>({}));throw new Error(x.error||"Could not open the application browser.");}setState({...state,phase:"ready",message:"Application opened in YourMove browser."});}catch(e){setState({...state,phase:"failed",message:e instanceof Error?e.message:"Could not open application."});}finally{setBusy(false);}};
+  const pct=state.total>0?Math.min(100,Math.round(state.progress/state.total*100)):0;
+  if (state.embedded) return null;
+  return <section className="panel apply-browser-setup" aria-label="YourMove application browser"><div className="section-heading"><div><h2>YourMove browser</h2><p className="small-muted">Open the employer application in a separate window. Transfers remain a separate choice.</p></div></div><p role="status">{state.message}</p>{state.phase==="downloading"&&<progress max={100} value={pct} aria-label="Browser download progress"/>}{state.phase==="ready"?<button className="button button-primary" type="button" disabled={busy} onClick={()=>void open()}>{busy?"Opening…":"Open employer application"}</button>:<button className="button button-primary" type="button" disabled={busy||state.phase==="downloading"||state.phase==="installing"} onClick={()=>void install()}>{state.phase==="failed"?"Retry browser setup":"Install YourMove browser"}</button>}</section>;
+}
+
 function letterEditedSuffix(editedAt: string): string {
   if (editedAt === "") return "";
   const parsed = new Date(editedAt);
@@ -425,6 +437,8 @@ export function ContinuationSection({ jobId, materialRevision, active }: { jobId
   const checkingFill = checking === "fill";
 
   return (
+    <>
+    <ManagedBrowserSetup jobId={jobId}/>
     <section className="panel" aria-labelledby="continuation-title" id="employer">
       <div className="section-heading">
         <div>
@@ -683,5 +697,6 @@ export function ContinuationSection({ jobId, materialRevision, active }: { jobId
         </div>
       )}
     </section>
+    </>
   );
 }

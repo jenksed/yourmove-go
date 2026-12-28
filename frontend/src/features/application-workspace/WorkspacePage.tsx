@@ -18,8 +18,9 @@ import {
 import { CoverLetterSection } from "./CoverLetterSection";
 import { ContinuationSection } from "./ContinuationSection";
 import { SubmissionSection } from "./SubmissionSection";
+import { ApplicationFollowUpsSection } from "./ApplicationFollowUpsSection";
 import { WritingSection } from "./WritingSection";
-import { discoverQuestions } from "./writingApi";
+import { discoverQuestions, fetchQuestions, type QuestionsSnapshot } from "./writingApi";
 
 function suggestionNote(status: string, familyName: string, familyCount: number): React.JSX.Element | null {
   switch (status) {
@@ -75,6 +76,7 @@ export function WorkspacePage(): React.JSX.Element {
   const jobId = workspaceIdFromPath(window.location.pathname);
   const [activity, setActivity] = useState<Activity>("job");
   const [snapshot, setSnapshot] = useState<WorkspaceSnapshot | null>(null);
+  const [questionSummary, setQuestionSummary] = useState<QuestionsSnapshot | null>(null);
   const [loadError, setLoadError] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
   const [summaryError, setSummaryError] = useState<string>("");
@@ -121,6 +123,7 @@ export function WorkspacePage(): React.JSX.Element {
       // Background reads update the snapshot only: drafts and the saved
       // baseline stay intact, and child editors keep their state.
       setSnapshot(next);
+      void fetchQuestions(jobId).then(setQuestionSummary).catch(() => setQuestionSummary(null));
       setSummaryError("");
     } catch {
       if (request !== requestRef.current) return;
@@ -221,6 +224,7 @@ export function WorkspacePage(): React.JSX.Element {
       const next = await fetchWorkspace(jobId);
       if (request !== requestRef.current) return;
       setSnapshot(next);
+      void fetchQuestions(jobId).then(setQuestionSummary).catch(() => setQuestionSummary(null));
       setTitle(next.job.title);
       setCompany(next.job.company);
       setDescription(next.job.description);
@@ -420,6 +424,7 @@ export function WorkspacePage(): React.JSX.Element {
   const materials = useMemo(() => {
     if (!snapshot) return null;
     const { job, readiness } = snapshot;
+    const manualQuestionCount = questionSummary?.questions.filter((question) => question.isManual).length ?? 0;
     const option = snapshot.resumeOptions.find((row) => row.id === snapshot.selectedResumeId);
     let resumeText = "No résumé selected";
     if (snapshot.selectedResumeId !== 0) {
@@ -433,7 +438,11 @@ export function WorkspacePage(): React.JSX.Element {
     let answersText: string;
     let answersQualifier = "";
     if (!readiness.questionsAvailable) {
-      answersText = discoveryStatus === "checking" ? "Checking available questions…" : "Questions not yet established";
+      answersText = discoveryStatus === "checking"
+        ? "Checking the employer form…"
+        : manualQuestionCount > 0
+          ? `${manualQuestionCount} manually retained ${manualQuestionCount === 1 ? "question" : "questions"}; employer questionnaire not observed.`
+          : "Employer questionnaire not observed. Retained questions appear here when available.";
     } else {
       if (readiness.questionPartial) {
         answersQualifier = "Partial inspection — later questions may be missing.";
@@ -466,7 +475,7 @@ export function WorkspacePage(): React.JSX.Element {
     else if (!readiness.questionsAvailable) attention = "";
     else if (readiness.needsAnswerCount > 0) attention = `${readiness.needsAnswerCount} available questions without saved answers.`;
     return { resumeText, answersText, answersQualifier, letterText, attention };
-  }, [snapshot, discoveryStatus]);
+  }, [snapshot, discoveryStatus, questionSummary]);
 
   const selectedOption = snapshot?.resumeOptions.find((row) => row.id === snapshot.selectedResumeId) ?? null;
 
@@ -505,14 +514,15 @@ export function WorkspacePage(): React.JSX.Element {
     return groups;
   }, [snapshot, chooserQuery, chooserFamily, chooserFamilies]);
 
+  const selectingMaterials = activity === "documents" && new URLSearchParams(window.location.search).has("materials");
   const showSuggested =
+    activity === "job" &&
     snapshot !== null &&
     snapshot.nextAction !== undefined &&
-    snapshot.nextAction.activity !== activity &&
-    activity !== "apply";
+    snapshot.nextAction.activity !== activity;
 
   return (
-    <div className="app-shell">
+    <div className="app-shell fielddesk-shell">
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
@@ -539,7 +549,7 @@ export function WorkspacePage(): React.JSX.Element {
 
           {snapshot && materials && (
             <>
-              <div className="page-heading" id="overview">
+              <div className="page-heading fielddesk-opportunity-heading" id="overview">
                 <div>
                   <h1>{snapshot.job.displayTitle}</h1>
                   <p className="page-description">
@@ -549,13 +559,13 @@ export function WorkspacePage(): React.JSX.Element {
                   </p>
                 </div>
                 <div className="heading-actions">
-                  <a className="text-link" href="/resumes">
-                    Document library
-                  </a>
+                  {selectingMaterials
+                    ? <a className="button button-secondary" href={`/jobs/${snapshot.job.id}?preparation`}>Return to preparation</a>
+                    : <a className="text-link" href="/resumes">Document library</a>}
                 </div>
               </div>
 
-              <section className="panel workspace-materials" aria-label="Current materials">
+              <section className="panel workspace-materials" aria-label="Current materials" hidden={selectingMaterials}>
                 <dl className="workspace-materials-grid">
                   <div>
                     <dt>Résumé</dt>
@@ -573,7 +583,7 @@ export function WorkspacePage(): React.JSX.Element {
                             type="button"
                             onClick={() => handleActivitySelect("questions")}
                           >
-                            Check available questions
+                            Open Questions
                           </button>
                         </>
                       )}
@@ -615,7 +625,7 @@ export function WorkspacePage(): React.JSX.Element {
                 )}
               </section>
               {detailsDirty && activity !== "job" && <p className="workspace-unsaved" role="status">Job edits are not saved. <button type="button" onClick={() => handleActivitySelect("job")}>Return to job details</button> to save them.</p>}
-              <nav className="workspace-tabs" aria-label="Application activities">
+              <nav className="workspace-tabs" aria-label="Application activities" hidden={selectingMaterials}>
                 {(["job", "documents", "questions", "apply", "applied"] as const).map((tab) => (
                   <button
                     key={tab}
@@ -1009,13 +1019,6 @@ export function WorkspacePage(): React.JSX.Element {
 
               <div hidden={activity !== "questions"}>
                 {snapshot.job.id > 0 && <WritingSection jobId={snapshot.job.id} destination={snapshot.job.url} onMaterialSaved={materialSaved} readOnly={applied} active={activity === "questions"} discoveryStatus={discoveryStatus} onRetryDiscovery={retryDiscovery} />}
-                {!showSuggested && (
-                  <div className="workspace-secondary-action">
-                    <button className="button button-secondary" type="button" onClick={() => handleActivitySelect("apply")}>
-                      Review application options →
-                    </button>
-                  </div>
-                )}
               </div>
 
               <div hidden={activity !== "apply"}>
@@ -1023,8 +1026,9 @@ export function WorkspacePage(): React.JSX.Element {
               </div>
 
               <div hidden={activity !== "apply" && activity !== "applied"} id="history">
-                {snapshot.job.id > 0 && <SubmissionSection jobId={snapshot.job.id} onRecorded={completionRecorded} onCorrected={correctionApplied} />}
-                <a className="button button-secondary" href="/jobs">Back to Opportunities</a>
+                {snapshot.job.id > 0 && applied && <ApplicationFollowUpsSection key="follow-ups" jobId={snapshot.job.id} />}
+                {snapshot.job.id > 0 && <SubmissionSection key="submission" jobId={snapshot.job.id} onRecorded={completionRecorded} onCorrected={correctionApplied} />}
+                {snapshot.job.id > 0 && !applied && <ApplicationFollowUpsSection key="follow-ups" jobId={snapshot.job.id} />}
               </div>
 
 

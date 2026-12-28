@@ -6,6 +6,14 @@ import (
 	"time"
 )
 
+func formatLocalDateTime(value string) string {
+	parsed, err := time.Parse(time.RFC3339Nano, value)
+	if err != nil {
+		return value
+	}
+	return parsed.Local().Format("Jan 2, 2006, 3:04 PM")
+}
+
 // These read-only presentation models do not change the job lifecycle.
 // In particular, Applied is counted only when a submission exists.
 type opportunityPage struct {

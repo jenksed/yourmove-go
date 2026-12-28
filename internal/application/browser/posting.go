@@ -21,7 +21,14 @@ func PostingPlatform(raw string) string {
 		return ""
 	}
 	parts := strings.Split(strings.Trim(u.Path, "/"), "/")
-	if len(parts) < 2 || !postingToken.MatchString(parts[0]) {
+	if len(parts) < 2 {
+		return ""
+	}
+	board := parts[0]
+	if u.Host == "jobs.ashbyhq.com" {
+		board = strings.ReplaceAll(board, " ", "_")
+	}
+	if !postingToken.MatchString(board) {
 		return ""
 	}
 	switch u.Host {

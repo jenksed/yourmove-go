@@ -7,7 +7,7 @@ package app
 // which shares that single writer and revision gate). Review still requires
 // its explicit confirmation, saves stay revision-aware, and the source
 // snapshot fields stay read-only here — they are written only by the
-// Answer Library bridge and interview promotion.
+// flow that imports the source.
 
 import (
 	"database/sql"
@@ -28,6 +28,7 @@ func careerEvidenceJSON(evidence CareerEvidence) map[string]any {
 		"source_library_entry_id": evidence.SourceLibraryEntryID,
 		"source_question":         evidence.SourceQuestion,
 		"source_writing":          evidence.SourceWriting,
+		"source_document_name":    evidence.SourceDocumentName,
 		"source_employer":         evidence.SourceEmployer,
 		"source_job_title":        evidence.SourceJobTitle,
 		"source_host":             evidence.SourceHost,

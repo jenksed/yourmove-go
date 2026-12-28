@@ -36,6 +36,18 @@ func normalizePostingURL(input string) (string, string, error) {
 	return parsed.String(), strings.ToLower(parsed.Hostname()), nil
 }
 
+// postingURLIdentity preserves each provider's saved URL while using a
+// provider-owned stable key where one is available for intake deduplication.
+func postingURLIdentity(normalized string) string {
+	if identity, err := platforms.IndeedPostingIdentity(normalized); err == nil {
+		return identity
+	}
+	if identity, err := platforms.LinkedInPostingIdentity(normalized); err == nil {
+		return "linkedin:" + identity.PostingID
+	}
+	return normalized
+}
+
 type jobURLQuerier interface {
 	Query(query string, args ...any) (*sql.Rows, error)
 }
@@ -55,10 +67,11 @@ func loadURLIndex(q jobURLQuerier) (map[string]int64, error) {
 		if err := rows.Scan(&id, &stored); err != nil {
 			return nil, err
 		}
-		key, _, err := normalizePostingURL(stored)
+		normalized, _, err := normalizePostingURL(stored)
 		if err != nil {
 			continue
 		} // Old malformed records remain untouched.
+		key := postingURLIdentity(normalized)
 		if _, exists := index[key]; !exists {
 			index[key] = id
 		}
@@ -92,7 +105,7 @@ func (a *App) storeJobIfNewWithPostingSource(
 	if err != nil {
 		return 0, false, err
 	}
-	if existing, ok := index[job.URL]; ok {
+	if existing, ok := index[postingURLIdentity(job.URL)]; ok {
 		return existing, false, nil
 	}
 	result, err := insertJob(tx, job)
@@ -133,10 +146,10 @@ type BatchEnrichment struct {
 }
 
 type BatchResult struct {
-	Items      []BatchItem `json:"items"`
-	Added      int         `json:"added"`
-	Duplicates int         `json:"duplicates"`
-	Invalid    int         `json:"invalid"`
+	Items      []BatchItem      `json:"items"`
+	Added      int              `json:"added"`
+	Duplicates int              `json:"duplicates"`
+	Invalid    int              `json:"invalid"`
 	Enrichment *BatchEnrichment `json:"enrichment,omitempty"`
 }
 
@@ -178,13 +191,17 @@ func (a *App) importJobBatch(raw string) (BatchResult, error) {
 	for _, line := range lines {
 		item := BatchItem{Line: line.number, URL: line.value}
 		cleaned, host, err := normalizePostingURL(line.value)
+		if name, valid := marketplaceContext(cleaned); err == nil && name != "" && !valid {
+			err = fmt.Errorf("use a direct %s posting URL, not a search or redirect link", name)
+		}
 		switch {
 		case err != nil:
 			item.Status, item.Detail = "invalid", err.Error()
 			result.Invalid++
 		default:
 			item.URL = cleaned
-			if existing, ok := index[cleaned]; ok {
+			identity := postingURLIdentity(cleaned)
+			if existing, ok := index[identity]; ok {
 				item.JobID = existing
 				item.Status, item.Detail = "duplicate", "Already in your workspace; existing details retained."
 				result.Duplicates++
@@ -198,7 +215,7 @@ func (a *App) importJobBatch(raw string) (BatchResult, error) {
 					return BatchResult{}, err
 				}
 				item.JobID = id
-				index[cleaned] = id
+				index[identity] = id
 				item.Status, item.Detail = "added", "Saved. Public posting details are checked automatically where supported; see Posting checks for progress."
 				result.Added++
 			}

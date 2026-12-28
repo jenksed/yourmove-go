@@ -93,10 +93,24 @@ type continuationSavedJSON struct {
 
 type continuationSubmissionJSON struct {
 	ID           int64  `json:"id"`
+	ResumeID     int64  `json:"resumeId"`
+	ResumeReady  bool   `json:"resumeReady"`
 	SubmittedAt  string `json:"submittedAt"`
 	ResumeName   string `json:"resumeName"`
 	ResumeSHA256 string `json:"resumeSha256"`
 	Notes        string `json:"notes"`
+}
+
+func (a *App) submissionResumeReady(submission Submission) bool {
+	if submission.ResumeID <= 0 || submission.ResumeSHA256 == "" {
+		return false
+	}
+	resume, err := a.resumeByID(submission.ResumeID)
+	if err != nil || resume.SHA256 != submission.ResumeSHA256 {
+		return false
+	}
+	_, err = a.readResumeBytes(resume)
+	return err == nil
 }
 
 // buildContinuation assembles the read-only transfer scope. It never mints a
@@ -237,7 +251,7 @@ func (a *App) buildContinuation(jobID int64) (map[string]any, error) {
 	}
 	submissionJSON := make([]continuationSubmissionJSON, 0, len(submissions))
 	for _, s := range submissions {
-		submissionJSON = append(submissionJSON, continuationSubmissionJSON{ID: s.ID, SubmittedAt: s.SubmittedAt, ResumeName: s.ResumeName, ResumeSHA256: s.ResumeSHA256, Notes: s.Notes})
+		submissionJSON = append(submissionJSON, continuationSubmissionJSON{ID: s.ID, ResumeID: s.ResumeID, ResumeReady: a.submissionResumeReady(s), SubmittedAt: s.SubmittedAt, ResumeName: s.ResumeName, ResumeSHA256: s.ResumeSHA256, Notes: s.Notes})
 	}
 	fullName := strings.TrimSpace(profile.FirstName + " " + profile.LastName)
 	editingAllowed := job.Stage != StageApplied && job.Stage != StageClosed && job.SubmissionCount == 0
@@ -871,7 +885,7 @@ func (a *App) continuationSubmissionsAPI(w http.ResponseWriter, r *http.Request)
 	}
 	out := make([]continuationSubmissionJSON, 0, len(submissions))
 	for _, s := range submissions {
-		out = append(out, continuationSubmissionJSON{ID: s.ID, SubmittedAt: s.SubmittedAt, ResumeName: s.ResumeName, ResumeSHA256: s.ResumeSHA256, Notes: s.Notes})
+		out = append(out, continuationSubmissionJSON{ID: s.ID, ResumeID: s.ResumeID, ResumeReady: a.submissionResumeReady(s), SubmittedAt: s.SubmittedAt, ResumeName: s.ResumeName, ResumeSHA256: s.ResumeSHA256, Notes: s.Notes})
 	}
 	var next *NextAction
 	if jobs, loadErr := a.allJobs(); loadErr == nil {

@@ -20,7 +20,7 @@
 .list-toolbar{display:flex;align-items:end;gap:10px;padding:0 24px 22px;border-bottom:1px solid var(--color-border)}.search-field{flex:1}.select-field{width:165px}
 .job-row{display:flex;justify-content:space-between;align-items:center;gap:25px;padding:21px 24px;border-bottom:1px solid var(--color-border)}.job-row:last-child{border-bottom:0}
 .job-row:hover{background:var(--color-surface-muted)}.job-row-body{min-width:0;flex:1}.job-row-meta{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin-bottom:7px}
-.company-label{font-size:11px;text-transform:uppercase;letter-spacing:.075em;color:var(--color-muted);font-weight:760}
+.company-label{font-size:12px;color:var(--color-muted);font-weight:650}
 .job-row h3{font-size:15px;margin:0 0 5px;overflow-wrap:anywhere}.job-title{text-decoration:none;color:var(--color-text);font-weight:700}.job-title:hover{color:var(--color-primary);text-decoration:underline}
 .job-row-detail{color:var(--color-muted);font-size:12px;margin:0;overflow-wrap:anywhere}.dot-sep{margin:0 5px;color:var(--color-border-strong)}
 .job-row-actions{display:flex;align-items:center;gap:17px;flex-shrink:0}.row-secondary{font-size:12px}.row-primary{min-height:36px;font-size:12px;padding:7px 11px}
@@ -98,6 +98,32 @@ a.progress-metric:hover span {text-decoration:underline;color:var(--color-primar
 .dashboard-next h2 {font-size:17px;overflow-wrap:anywhere}
 .dashboard-next-identity {min-width:0}
 .dashboard-next-reason {margin:0;font-size:13px;line-height:1.55;color:var(--color-muted);min-width:0;overflow-wrap:anywhere;align-self:center}
+
+/* Interview and next-action rows stay close to the existing application list. */
+.opportunity-follow-ups {margin:20px 0 16px;border:0;border-top:1px solid var(--color-border);border-radius:0;background:transparent;box-shadow:none;padding:0}
+.opportunity-follow-ups > .section-heading {padding:15px 0 8px}
+.opportunity-follow-ups > .section-heading h2 {font-size:16px}
+.opportunity-follow-up-columns {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0;padding:0 0 8px}
+.opportunity-follow-up-group {min-width:0;padding:0 18px 12px 0}
+.opportunity-follow-up-group + .opportunity-follow-up-group {border-left:1px solid var(--color-border);padding-left:18px;padding-right:0}
+.opportunity-follow-up-group h2 {font-size:13px;margin:3px 0 8px}
+.opportunity-follow-up-list {list-style:none;margin:0;padding:0}
+.opportunity-follow-up-list li {display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--color-border)}
+.opportunity-follow-up-list a {display:grid;gap:2px;min-width:0;color:var(--color-text);text-decoration:none}
+.opportunity-follow-up-list a:hover strong {color:var(--color-primary);text-decoration:underline;text-underline-offset:3px}
+.opportunity-follow-up-list strong {font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.opportunity-follow-up-list a span,.opportunity-follow-up-list time {font-size:11px;color:var(--color-muted);line-height:1.4}
+.opportunity-follow-up-list time {white-space:nowrap;font-variant-numeric:tabular-nums}
+.opportunity-follow-up-list .follow-up-overdue {color:var(--color-danger);font-weight:650}
+.opportunity-follow-up-empty {margin:0;padding:4px 0 8px;color:var(--color-muted);font-size:12px}
+.opportunity-follow-up-callout {padding:0 0 8px}
+@media(max-width:760px) {
+ .opportunity-follow-up-columns {grid-template-columns:minmax(0,1fr)}
+ .opportunity-follow-up-group {padding-right:0}
+ .opportunity-follow-up-group + .opportunity-follow-up-group {border-left:0;border-top:1px solid var(--color-border);padding:12px 0 0}
+ .opportunity-follow-up-list li {grid-template-columns:minmax(0,1fr);gap:3px}
+ .opportunity-follow-up-list time {white-space:normal}
+}
 @media(min-width:820px){.dashboard-next-identity + .button {grid-column:3}}
 .dashboard-next-company,.dashboard-next .small-muted {margin:3px 0 8px;overflow-wrap:anywhere}
 .dashboard-next .button {min-height:36px;padding:7px 14px;justify-self:end;max-width:none;white-space:nowrap;text-align:center}
@@ -135,3 +161,69 @@ button.progress-metric:hover span{text-decoration:underline;color:var(--color-pr
 .batch-results li{border:1px solid var(--color-border);border-radius:8px;padding:8px 12px;display:grid;gap:4px}
 .batch-item-invalid{border-color:var(--color-danger);border-width:2px}
 .form-notice{color:var(--color-muted)}
+
+/* Fielddesk design recovery: compact, record-first hierarchy.
+   Presentation only. Tokens come from quiet-ink.css, so light, explicit
+   dark, and system dark all move together; no literal palette in this block.
+   The .opportunities-page root hook outranks shared/fielddesk.css, which
+   is imported after this file. */
+.fielddesk-shell.opportunities-page .page-container{padding-top:18px}
+.fielddesk-shell.opportunities-page .page-heading{margin-bottom:14px;align-items:center}
+.fielddesk-shell.opportunities-page .page-heading h1{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:clamp(26px,2.4vw,32px);font-weight:500;line-height:1.12;letter-spacing:-.02em;color:var(--color-text)}
+.fielddesk-shell.opportunities-page .heading-actions{gap:8px}
+.fielddesk-shell.opportunities-page .heading-actions .button{min-height:36px;padding:6px 12px;font-size:13px}
+
+/* Overview: small-caps section labels, tighter cadence, editorial lead role. */
+.fielddesk-shell.opportunities-page .fielddesk-start{gap:clamp(18px,3vw,36px);margin:4px 0 20px}
+.fielddesk-shell.opportunities-page .fielddesk-start h2{font-size:13px;font-weight:650;letter-spacing:0;text-transform:none;color:var(--color-primary);padding-bottom:6px}
+.fielddesk-shell.opportunities-page .fielddesk-resume{margin-bottom:10px;padding-bottom:8px}
+.fielddesk-shell.opportunities-page .fielddesk-start .fielddesk-resume li{padding:8px 0}
+.fielddesk-shell.opportunities-page .fielddesk-start .fielddesk-resume li .resume-role{font-size:15px;font-weight:650;color:var(--color-text);text-decoration:none}
+.fielddesk-shell.opportunities-page .fielddesk-start .fielddesk-resume li .resume-role:hover{color:var(--color-primary);text-decoration:underline;text-underline-offset:3px}
+.fielddesk-shell.opportunities-page .fielddesk-employer{font-size:12px}
+.fielddesk-shell.opportunities-page .fielddesk-progress{margin-top:3px;font-size:12px}
+.fielddesk-shell.opportunities-page .fielddesk-suggestion{padding-top:10px}
+.fielddesk-shell.opportunities-page .fielddesk-suggestion-role{display:block;font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:clamp(20px,1.9vw,25px);font-weight:500;line-height:1.18;letter-spacing:-.015em;color:var(--color-text);text-decoration:none;overflow-wrap:anywhere}
+.fielddesk-shell.opportunities-page .fielddesk-suggestion-role:hover{color:var(--color-primary);text-decoration:underline;text-underline-offset:4px}
+.fielddesk-shell.opportunities-page .fielddesk-suggestion p{margin-top:4px;font-size:12px;line-height:1.5}
+.fielddesk-shell.opportunities-page .fielddesk-follow-through .fielddesk-timeline li{padding:7px 0}
+.fielddesk-shell.opportunities-page .fielddesk-follow-through .fielddesk-date{font-size:11px;font-weight:700;letter-spacing:.04em}
+.fielddesk-shell.opportunities-page .fielddesk-follow-through .fielddesk-timeline li strong{font-size:13px}
+.fielddesk-shell.opportunities-page .fielddesk-follow-through .small-muted{font-size:11px}
+.fielddesk-shell.opportunities-page .fielddesk-follow-through .fielddesk-submissions{font-size:12px}
+
+/* Intake panel: denser summary row and body. */
+.fielddesk-shell.opportunities-page .create-panel{margin-bottom:12px}
+.fielddesk-shell.opportunities-page .create-panel>summary{min-height:40px;padding:8px 16px}
+.fielddesk-shell.opportunities-page .create-body{padding:14px 16px 16px}
+.fielddesk-shell.opportunities-page .field{gap:4px}
+.fielddesk-shell.opportunities-page .field input,.fielddesk-shell.opportunities-page .field select,.fielddesk-shell.opportunities-page .field textarea{min-height:36px;padding:7px 10px;font-size:13px}
+
+/* Record list: restrained editorial title, tab-like views, dense rows. */
+.fielddesk-shell.opportunities-page #saved-jobs-title{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:20px;font-weight:500;letter-spacing:-.015em;margin:0 0 6px}
+.fielddesk-shell.opportunities-page .list-panel .section-heading{padding:8px 14px 6px}
+.fielddesk-shell.opportunities-page .attention-tabs{gap:2px}
+.fielddesk-shell.opportunities-page .attention-tabs .button{min-height:34px;padding:6px 12px;font-size:13px}
+.fielddesk-shell.opportunities-page .attention-tabs .button[aria-pressed="true"]{border-bottom-color:var(--color-primary);color:var(--color-text)}
+.fielddesk-shell.opportunities-page .list-toolbar{gap:8px;padding:8px 14px 10px}
+.fielddesk-shell.opportunities-page .list-toolbar .list-select-toggle{min-height:36px;padding:6px 11px}
+.fielddesk-shell.opportunities-page .job-row{padding:8px 14px;gap:10px}
+.fielddesk-shell.opportunities-page .job-row:hover{background:color-mix(in srgb,var(--color-primary) 6%,var(--color-surface))}
+.fielddesk-shell.opportunities-page .job-row h3{font-size:15px;line-height:1.35;margin-bottom:2px}
+.fielddesk-shell.opportunities-page .job-row-meta{gap:3px 7px}
+.fielddesk-shell.opportunities-page .company-label{font-size:12px}
+.fielddesk-shell.opportunities-page .job-row-detail{font-size:11px;line-height:1.45}
+.fielddesk-shell.opportunities-page .status{font-size:10px;padding:2px 7px}
+.fielddesk-shell.opportunities-page .job-row-actions{gap:5px 9px}
+.fielddesk-shell.opportunities-page .row-primary{min-height:32px;padding:5px 10px;font-size:12px}
+.fielddesk-shell.opportunities-page .row-secondary{font-size:12px}
+.fielddesk-shell.opportunities-page .empty-state{padding:30px 20px 34px}
+.fielddesk-shell.opportunities-page .empty-state h3{font-family:Georgia,"Iowan Old Style","Times New Roman",serif;font-size:17px;font-weight:500}
+.fielddesk-shell.opportunities-page .job-title:focus-visible,.fielddesk-shell.opportunities-page .resume-role:focus-visible,.fielddesk-shell.opportunities-page .fielddesk-suggestion-role:focus-visible{outline:2px solid var(--color-focus);outline-offset:3px;border-radius:2px}
+@media(max-width:640px){
+ .fielddesk-shell.opportunities-page .page-heading h1{font-size:25px}
+ .fielddesk-shell.opportunities-page .fielddesk-start{margin-bottom:14px}
+ .fielddesk-shell.opportunities-page .job-row{padding:8px 10px}
+ .fielddesk-shell.opportunities-page .list-toolbar{padding-inline:10px}
+ .fielddesk-shell.opportunities-page .list-panel .section-heading{padding-inline:10px}
+}

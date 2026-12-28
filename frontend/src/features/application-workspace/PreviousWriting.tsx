@@ -10,6 +10,7 @@ import {
   fetchStartingPoint,
   type LibraryBrowseEntry,
   type LibraryBrowseResult,
+  type LibraryFullExample,
   type WritingQuestion,
 } from "./writingApi";
 
@@ -42,6 +43,7 @@ export function PreviousWriting({
   const [previewId, setPreviewId] = useState<number>(0);
   const [previewRevision, setPreviewRevision] = useState<number>(0);
   const [previewTitle, setPreviewTitle] = useState<string>("");
+  const [previewEvidence, setPreviewEvidence] = useState<LibraryFullExample["evidence"]>([]);
   const [previewBody, setPreviewBody] = useState<string>("");
   const [previewEmployer, setPreviewEmployer] = useState<string>("");
   const [previewJobTitle, setPreviewJobTitle] = useState<string>("");
@@ -63,6 +65,7 @@ export function PreviousWriting({
     setPreviewRevision(0);
     setPreviewTitle("");
     setPreviewBody("");
+    setPreviewEvidence([]);
     setPreviewEmployer("");
     setPreviewJobTitle("");
     setPreviewError("");
@@ -76,6 +79,7 @@ export function PreviousWriting({
       setPreviewRevision(revision);
       setPreviewTitle(title);
       setPreviewBody("");
+      setPreviewEvidence([]);
       setPreviewEmployer(context.employer);
       setPreviewJobTitle(context.jobTitle);
       setPreviewError("");
@@ -85,6 +89,7 @@ export function PreviousWriting({
         const full = await fetchLibraryExample(entryId);
         if (request !== requestRef.current) return;
         setPreviewBody(full.answer);
+        setPreviewEvidence(full.evidence);
         setPreviewRevision(full.revision);
         setPreviewTitle(full.original_question);
         // The full record carries authoritative source context; keep the
@@ -107,6 +112,7 @@ export function PreviousWriting({
     setPreviewRevision(0);
     setPreviewTitle("");
     setPreviewBody("");
+    setPreviewEvidence([]);
     setPreviewEmployer("");
     setPreviewJobTitle("");
     setPreviewError("");
@@ -190,7 +196,7 @@ export function PreviousWriting({
       )}
       {suggestions.length > 0 && (
         <ul className="writing-suggestions">
-          {suggestions.map((s) => (
+          {suggestions.slice(0, 2).map((s) => (
             <li key={s.identity}>
               <strong>{s.question}</strong>
               <small>
@@ -212,6 +218,7 @@ export function PreviousWriting({
           ))}
         </ul>
       )}
+      {suggestions.length > 2 && <p className="fielddesk-writing-match-count">Showing the closest 2 of {suggestions.length} related examples. Browse all for more.</p>}
       {previewId !== 0 && (
         <div className="writing-preview" aria-label="Full source preview">
           <h5>{previewTitle !== "" ? previewTitle : "Full example"}</h5>
@@ -229,6 +236,11 @@ export function PreviousWriting({
           {!previewLoading && previewError === "" && (
             <>
               <p className="writing-answer-preview">{previewBody}</p>
+              {previewEvidence.length > 0 && <ul aria-label="Linked Career Evidence">{previewEvidence.map((item) => (
+                <li key={item.id}><a href={`/career-evidence/${item.id}`}>{item.title || "Untitled evidence"}</a>
+                  {" · "}{item.status === "reviewed" ? "Reviewed evidence" : "Evidence draft"}
+                </li>
+              ))}</ul>}
               <p className="small-muted">Using this places the complete validated text in your editor as an unsaved draft. It does not approve exact reuse.</p>
               {useError !== "" && (
                 <p className="job-form-error" role="alert">
@@ -281,7 +293,7 @@ export function PreviousWriting({
               {browseError} Your editor is unchanged.
             </p>
           )}
-          {browseResult && browseResult.libraryEmpty && <p className="small-muted">The Answer Library is empty. Choose “Save to Answer Library” on a narrative question to reuse it here.</p>}
+          {browseResult && browseResult.libraryEmpty && <p className="small-muted">The Answer Library is empty. On a saved narrative answer, choose “Keep for future applications.”</p>}
           {browseResult && !browseResult.libraryEmpty && browseResult.entries.length === 0 && (
             <p className="small-muted">
               {browseResult.query !== "" ? `No ranked matches for “${browseResult.query}”. Try different wording or browse the full list.` : "No saved answers yet."}

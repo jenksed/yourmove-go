@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -103,6 +104,10 @@ func (j Job) PriorityLabel() string {
 	}
 }
 
+func (j Job) LastSubmittedDisplay() string {
+	return formatLocalDateTime(j.LastSubmittedAt)
+}
+
 func validStage(s string) bool {
 	return s == StageReview || s == StageReady || s == StageClosed || s == StageApplied
 }
@@ -118,7 +123,9 @@ func (j Job) PostingProvider() string { return platforms.PostingProvider(j.URL) 
 
 // PostingProviderLabel is the accessible source name for PostingProvider,
 // or "" for unrecognized URLs (rendered with the neutral indicator).
-func (j Job) PostingProviderLabel() string { return platforms.PostingProviderLabel(j.PostingProvider()) }
+func (j Job) PostingProviderLabel() string {
+	return platforms.PostingProviderLabel(j.PostingProvider())
+}
 
 func (j Job) DisplayDescription() string { return platforms.NormalizeDescription(j.Description) }
 
@@ -183,15 +190,15 @@ func (j Job) DisplayTitle() string {
 	if readable := readableTitleFromPostingURL(j.URL); readable != "" {
 		return readable
 	}
-	if strings.TrimSpace(j.Host) != "" {
-		return j.Host
-	}
-	return j.URL
+	return "Title unavailable"
 }
+
+var opaquePostingSlug = regexp.MustCompile(`(?i)^(?:[a-f0-9]{8,}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}|[0-9]+)$`)
+var trailingRequisition = regexp.MustCompile(`(?i)[_-](?:r[-_]?)?[0-9]{5,}$`)
 
 // readableTitleFromPostingURL derives a human-readable fallback from the
 // posting slug only. It returns "" when the URL has no usable slug, so
-// callers can fall back to host or URL instead of inventing a title.
+// callers can show that the title is unavailable.
 func readableTitleFromPostingURL(rawURL string) string {
 	u, err := url.Parse(strings.TrimSpace(rawURL))
 	if err != nil || u.Host == "" {
@@ -205,8 +212,15 @@ func readableTitleFromPostingURL(rawURL string) string {
 			break
 		}
 	}
-	if slug == "" {
+	if opaquePostingSlug.MatchString(slug) {
 		return ""
+	}
+	switch platforms.PostingProvider(rawURL) {
+	case "ashby", "greenhouse", "lever", "workable", "indeed", "linkedin":
+		// The final segment is a board identifier or routing word.
+		return ""
+	case "workday":
+		slug = trailingRequisition.ReplaceAllString(slug, "")
 	}
 	slug = strings.ReplaceAll(slug, "-", " ")
 	slug = strings.ReplaceAll(slug, "_", " ")

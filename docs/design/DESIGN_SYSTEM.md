@@ -11,7 +11,7 @@ Aesthetic direction: **editorial utility with precise operational feedback**. Pr
 ## Foundations already implemented
 
 - **Typography:** system sans-serif in `styles.css`; use size, weight, and alignment for hierarchy before introducing labels, pills, or decorative frames. One page heading; section headings identify tasks, not marketing promises.
-- **Color:** existing light/dark tokens (`--color-bg`, `--color-surface`, `--color-text`, `--color-muted`, `--color-border`, `--color-primary`, semantic attention/info/danger variants). Green is an action accent, not a background treatment for every section.
+- **Color:** existing light/dark tokens (`--color-bg`, `--color-surface`, `--color-text`, `--color-muted`, `--color-border`, `--color-primary`, semantic attention/info/danger variants). Green is an action accent, not a background treatment for every section. There is one canonical palette (fielddesk values) shared identically by Go pages (`static/styles.css`), React pages (`frontend/src/shared/quiet-ink.css`), and the Electron toolbar; in System mode (no explicit `data-theme`) the `prefers-color-scheme: dark` block applies the same values as explicit dark, and an explicit Light/Dark choice wins over System.
 - **Spacing:** prefer a stable rhythm of 8 / 12 / 16 / 24 px. Dense form controls are fine; large vertical gaps must separate *decisions* rather than decorate individual inputs.
 - **Surfaces:** start with page background + separators. Add a panel only when it encloses a meaningful independent workspace or evidence group. No default panel-within-panel stacks.
 - **Status:** expose selected, missing, ready, active, interrupted, and recorded only when they change the user's action or interpretation. Do not use badge chips for ordinary metadata.
@@ -24,8 +24,8 @@ Aesthetic direction: **editorial utility with precise operational feedback**. Pr
 | --- | --- | --- |
 | Opportunities | Which opportunity should I work on? | Sorting, filters, bulk operations |
 | Job overview | Is this opportunity worth pursuing / do details need correction? | Source provenance, deletion |
-| Prepare | Which resume will I use, then how do I continue? | Optional cover-letter studio, job brief, submission recording |
-| Employer browser | What do I need to do to complete this application? | Field observations, public requirements, troubleshooting |
+| Preparation | What can I answer or assemble before I open the employer application? | Question source, previous writing, reviewed evidence, document selection |
+| Employer application | What remains on this form, and what am I authorizing for transfer? | Capture, selected materials, contextual return to Preparation, troubleshooting |
 | Applications | Which recorded submission should I review? | Evidence caveat and history count |
 | History | What submission did I record? | Details and notes |
 
@@ -59,12 +59,14 @@ See `RULES.md` R6–R10 for specific failure modes and verification criteria.
 
 ## Prepare: discovered questions and exact reuse
 
-Missing application questions lead in one bounded editor area; ready answers and approved candidate facts use a secondary disclosure. Each question has one authoritative local editor with an optional, narrowly scoped reuse choice. Saving is local. Prepare displays the exact eligible resume/contact, saved-letter, and answer scope beside one combined continuation action; the applicant authorizes that scope with its single submit, while the included transfers remain independently guarded and reported. Live status polling must offer refresh instead of discarding unsaved edits. Native qualification of the new save/transfer paths remains release work.
+Full-width Preparation is the primary application workspace. It shows saved and open answers from Go’s question projection, with materials and a direct route to the existing document selector. The active question and editor lead. Previous writing and reviewed evidence are available on demand, and question provenance stays accessible beside the editor.
 
-Ready, editable answers from the approved candidate profile appear in a compact “From your profile” disclosure below employer questions. They do not contribute to question navigation or counts. Missing, unapproved, manual, and application-specific answers remain in the workbench. The disclosure retains values and per-application override forms; presentation does not change transfer scope or approval. Checked in isolated Chromium at desktop and 390px widths, including keyboard navigation and no-JavaScript saving; native Wails visual verification remains separate.
+The desktop opens with task navigation. The address and browser navigation appear during browsing, and an explicit Open website control makes them available from other views. The employer application presents the live page and a compact companion. Hide workspace gives the employer page the full window. Show workspace restores the same view and preserves the live page. Capture can lead directly back to Preparation, and returning to the employer application keeps the open page. Transfer review displays the destination and included material before the applicant authorizes Fill. Errors remain visible in the activity where they block the next step. Submission stays with the applicant.
 
-## Opportunities: progress drives the dashboard
+## Fielddesk: continue work first
 
-A prominent progress panel pairs current work with the suggested next opportunity. It shows opportunities left to work on, distinct jobs with applications recorded today (local calendar day), and overall jobs with recorded applications. Its progress bar measures recorded jobs against active plus applied opportunities; closed jobs are excluded. Recording an application increases the recorded counters and reduces remaining work on the next list load.
+Fielddesk pairs unfinished applications and their Go-projected progress with a dated follow-through column. The existing suggestion appears beside the active work and the rationale follows the resume entry when it refers to the same opportunity. The two working regions stack at constrained widths. Search, filters and bulk controls belong with Saved opportunities.
 
-The suggested job and its existing action sit alongside progress on desktop and below it on narrow windows. Clicking the remaining metric returns the list to active opportunities and clears search. The saved lifetime total stays secondary list context. “Marked ready” remains a manual planning label, not an automated readiness check. All saved rows remain available through All stages and without JavaScript.
+Use the forest-green accent for focus and meaningful actions in both appearances. Keep comfortable writing measures, plain section hierarchy and restrained separators. Preserve effective collection-and-detail layouts in the libraries.
+
+Posting review leads with requirements to investigate and related career material, with original excerpts available for inspection. Recorded opportunities lead with interviews and next actions while preserving access to the local submission and its materials.

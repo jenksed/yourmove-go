@@ -5,6 +5,7 @@ package chromium
 
 import (
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -32,6 +33,8 @@ var ErrNoPageTargets = browser.ErrNoPageTargets
 var ErrBrowserUnavailable = browser.ErrBrowserUnavailable
 
 type Session struct {
+	embedded   EmbeddedCall
+	jobID      int64
 	mu         sync.Mutex
 	cmd        *exec.Cmd
 	dir        string
@@ -40,6 +43,7 @@ type Session struct {
 	// Test-only ownership seam; production always uses exact supported posting identity.
 	fixtureOwner func(string) bool
 	closed       bool
+	persistent   bool
 }
 
 func Launch(ctx context.Context, posting string) (*Session, error) {
@@ -54,9 +58,23 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 	if err != nil {
 		return nil, err
 	}
-	dir, err := os.MkdirTemp("", "yourmove-browser-")
-	if err != nil {
-		return nil, err
+	dir, persistent := "", false
+	if os.Getenv("YOURMOVE_BROWSER_HOME") != "" || ManagedRuntimeAvailable() {
+		home, e := os.UserHomeDir()
+		if e != nil {
+			return nil, e
+		}
+		sum := sha256.Sum256([]byte(posting))
+		dir = filepath.Join(home, "Library", "Application Support", "YourMove", "BrowserProfiles", fmt.Sprintf("%x", sum[:12]))
+		if e = os.MkdirAll(dir, 0700); e != nil {
+			return nil, e
+		}
+		persistent = true
+	} else {
+		dir, err = os.MkdirTemp("", "yourmove-browser-")
+		if err != nil {
+			return nil, err
+		}
 	}
 	if err := os.Chmod(dir, 0700); err != nil {
 		os.RemoveAll(dir)
@@ -78,6 +96,14 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 		u.Path = strings.TrimSuffix(u.Path, "/") + "/apply"
 		landing = u.String()
 	}
+	if persistent {
+		if saved, e := os.ReadFile(filepath.Join(dir, "last-page")); e == nil {
+			candidate := strings.TrimSpace(string(saved))
+			if browser.OwnsPostingURL(posting, candidate) {
+				landing = candidate
+			}
+		}
+	}
 	args := launchArguments(dir, landing)
 	if headless {
 		args = previewLaunchArguments(dir, landing)
@@ -91,7 +117,7 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 		os.RemoveAll(dir)
 		return nil, fmt.Errorf("start Chromium: %w", err)
 	}
-	s := &Session{cmd: cmd, dir: dir, postingURL: posting}
+	s := &Session{cmd: cmd, dir: dir, postingURL: posting, persistent: persistent}
 	deadline := time.NewTimer(10 * time.Second)
 	defer deadline.Stop()
 	tick := time.NewTicker(100 * time.Millisecond)
@@ -103,6 +129,9 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 			port, err := strconv.Atoi(strings.TrimSpace(first))
 			if err == nil && port > 0 && port < 65536 {
 				s.port = port
+				if err := navigateInitialTarget(ctx, port, landing); err != nil {
+					return nil, errors.Join(fmt.Errorf("navigate managed browser to application: %w", err), s.Close())
+				}
 				return s, nil
 			}
 		}
@@ -112,6 +141,59 @@ func launch(ctx context.Context, posting string, headless bool) (*Session, error
 		case <-deadline.C:
 			return nil, errors.Join(errors.New("Chromium did not expose a debugging port; verify it can launch"), s.Close())
 		case <-tick.C:
+		}
+	}
+}
+
+// Chrome for Testing builds may expose their debugging endpoint before honoring
+// the startup URL argument. Navigate the initial page explicitly over CDP so
+// the browser is ready at the saved application destination on every build.
+func navigateInitialTarget(ctx context.Context, port int, destination string) error {
+	deadline, cancel := context.WithTimeout(ctx, 8*time.Second)
+	defer cancel()
+	for {
+		req, err := http.NewRequestWithContext(deadline, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/json/list", port), nil)
+		if err != nil {
+			return err
+		}
+		resp, err := http.DefaultClient.Do(req)
+		if err == nil {
+			var targets []target
+			decodeErr := json.NewDecoder(io.LimitReader(resp.Body, 128<<10)).Decode(&targets)
+			_ = resp.Body.Close()
+			if decodeErr == nil {
+				for _, candidate := range targets {
+					if candidate.Type != "page" {
+						continue
+					}
+					u, parseErr := url.Parse(candidate.WebSocketURL)
+					if parseErr != nil || u.Scheme != "ws" || (u.Host != fmt.Sprintf("127.0.0.1:%d", port) && u.Host != fmt.Sprintf("localhost:%d", port)) || !strings.HasPrefix(u.Path, "/devtools/page/") {
+						continue
+					}
+					u.Host = fmt.Sprintf("127.0.0.1:%d", port)
+					ws, dialErr := dialCDP(deadline, u.String())
+					if dialErr != nil {
+						return dialErr
+					}
+					var result struct {
+						ErrorText string `json:"errorText"`
+					}
+					navErr := cdpCall(deadline, ws, 1, "Page.navigate", map[string]any{"url": destination}, &result)
+					_ = ws.Close(websocket.StatusNormalClosure, "")
+					if navErr != nil {
+						return navErr
+					}
+					if result.ErrorText != "" {
+						return errors.New(result.ErrorText)
+					}
+					return nil
+				}
+			}
+		}
+		select {
+		case <-deadline.Done():
+			return fmt.Errorf("initial page target unavailable: %w", deadline.Err())
+		case <-time.After(50 * time.Millisecond):
 		}
 	}
 }
@@ -179,7 +261,7 @@ func observePreviewPage(ctx context.Context, session *Session) (browser.Observat
 // launchArguments is deliberately small and independently tested: Chromium
 // must start on the application page, never the job description page.
 func launchArguments(profileDir, applicationURL string) []string {
-	return []string{"--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--user-data-dir=" + profileDir, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1150,850", "--app=" + applicationURL}
+	return []string{"--remote-debugging-port=0", "--remote-debugging-address=127.0.0.1", "--user-data-dir=" + profileDir, "--no-first-run", "--no-default-browser-check", "--disable-sync", "--window-size=1150,850", applicationURL}
 }
 
 func previewLaunchArguments(profileDir, applicationURL string) []string {
@@ -194,19 +276,54 @@ func (s *Session) Close() error {
 	}
 	s.closed = true
 	if s.cmd != nil && s.cmd.Process != nil {
+		if s.persistent {
+			s.rememberCurrentPage()
+		}
 		_ = s.cmd.Process.Kill()
 		_ = s.cmd.Wait()
+	}
+	if s.persistent || s.embedded != nil {
+		return nil
 	}
 	return os.RemoveAll(s.dir)
 }
 
+func (s *Session) rememberCurrentPage() {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	t, err := s.target(ctx)
+	if err != nil {
+		return
+	}
+	ws, err := dialCDP(ctx, t.WebSocketURL)
+	if err != nil {
+		return
+	}
+	defer ws.Close(websocket.StatusNormalClosure, "")
+	var value struct {
+		Result struct {
+			Value string `json:"value"`
+		} `json:"result"`
+	}
+	if err := cdpCall(ctx, ws, 1, "Runtime.evaluate", map[string]any{"expression": "location.href", "returnByValue": true, "silent": true}, &value); err != nil {
+		return
+	}
+	if browser.OwnsPostingURL(s.postingURL, value.Result.Value) {
+		_ = os.WriteFile(filepath.Join(s.dir, "last-page"), []byte(value.Result.Value), 0600)
+	}
+}
+
 type target struct {
+	token        string
 	Type         string `json:"type"`
 	URL          string `json:"url"`
 	WebSocketURL string `json:"webSocketDebuggerUrl"`
 }
 
 func (s *Session) target(ctx context.Context) (target, error) {
+	if s.embedded != nil {
+		return s.embeddedTarget(ctx)
+	}
 	request, err := http.NewRequestWithContext(ctx, "GET", fmt.Sprintf("http://127.0.0.1:%d/json/list", s.port), nil)
 	if err != nil {
 		return target{}, err
@@ -295,7 +412,7 @@ func (s *Session) Focus(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	ws, err := dialCDP(c, t.WebSocketURL)
+	ws, err := s.connect(c, t)
 	if err != nil {
 		return err
 	}
@@ -318,7 +435,7 @@ func (s *Session) Observe(ctx context.Context) (browser.Observation, error) {
 	if err != nil {
 		return browser.Observation{}, err
 	}
-	ws, err := dialCDP(c, t.WebSocketURL)
+	ws, err := s.connect(c, t)
 	if err != nil {
 		return browser.Observation{}, fmt.Errorf("connect to local inspection tab: %w", err)
 	}
@@ -411,4 +528,9 @@ func (s *Session) lockContext(ctx context.Context) error {
 }
 
 // Engine reports the managed browser type for session status.
-func (s *Session) Engine() string { return "chromium" }
+func (s *Session) Engine() string {
+	if s.embedded != nil {
+		return "electron"
+	}
+	return "chromium"
+}

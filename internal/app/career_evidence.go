@@ -45,6 +45,9 @@ type CareerEvidence struct {
 	SourceLibraryEntryID int64
 	SourceQuestion       string
 	SourceWriting        string
+	SourceDocumentID     int64
+	SourceDocumentName   string
+	SourceDocumentSHA256 string
 	SourceEmployer       string
 	SourceJobTitle       string
 	SourceHost           string
@@ -95,19 +98,24 @@ type careerEvidenceQueryer interface {
 }
 
 const careerEvidenceSelect = `SELECT id,title,situation,actions,employer_context,role_context,technologies,outcome,outcome_state,period,source_notes,
-	source_library_entry_id,source_question,source_writing,source_employer,source_job_title,source_host,status,revision,created_at,updated_at
+	source_library_entry_id,source_question,source_writing,source_employer,source_job_title,source_host,source_document_id,source_document_name,source_document_sha256,status,revision,created_at,updated_at
 	FROM career_evidence`
 
-func careerEvidenceByID(queryer careerEvidenceQueryer, id int64) (CareerEvidence, error) {
+func scanCareerEvidence(row interface{ Scan(...any) error }) (CareerEvidence, error) {
 	var evidence CareerEvidence
-	err := queryer.QueryRow(careerEvidenceSelect+` WHERE id=?`, id).Scan(
+	err := row.Scan(
 		&evidence.ID, &evidence.Title, &evidence.Situation, &evidence.Actions,
 		&evidence.EmployerContext, &evidence.RoleContext, &evidence.Technologies,
 		&evidence.Outcome, &evidence.OutcomeState, &evidence.Period, &evidence.SourceNotes,
 		&evidence.SourceLibraryEntryID, &evidence.SourceQuestion, &evidence.SourceWriting,
 		&evidence.SourceEmployer, &evidence.SourceJobTitle, &evidence.SourceHost,
+		&evidence.SourceDocumentID, &evidence.SourceDocumentName, &evidence.SourceDocumentSHA256,
 		&evidence.Status, &evidence.Revision, &evidence.CreatedAt, &evidence.UpdatedAt)
 	return evidence, err
+}
+
+func careerEvidenceByID(queryer careerEvidenceQueryer, id int64) (CareerEvidence, error) {
+	return scanCareerEvidence(queryer.QueryRow(careerEvidenceSelect+` WHERE id=?`, id))
 }
 
 func (a *App) careerEvidenceEntries() ([]CareerEvidence, error) {
@@ -118,14 +126,8 @@ func (a *App) careerEvidenceEntries() ([]CareerEvidence, error) {
 	defer rows.Close()
 	var entries []CareerEvidence
 	for rows.Next() {
-		var evidence CareerEvidence
-		if err := rows.Scan(
-			&evidence.ID, &evidence.Title, &evidence.Situation, &evidence.Actions,
-			&evidence.EmployerContext, &evidence.RoleContext, &evidence.Technologies,
-			&evidence.Outcome, &evidence.OutcomeState, &evidence.Period, &evidence.SourceNotes,
-			&evidence.SourceLibraryEntryID, &evidence.SourceQuestion, &evidence.SourceWriting,
-			&evidence.SourceEmployer, &evidence.SourceJobTitle, &evidence.SourceHost,
-			&evidence.Status, &evidence.Revision, &evidence.CreatedAt, &evidence.UpdatedAt); err != nil {
+		evidence, err := scanCareerEvidence(rows)
+		if err != nil {
 			return nil, err
 		}
 		entries = append(entries, evidence)

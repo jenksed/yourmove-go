@@ -1,4 +1,4 @@
-//go:build desktop && darwin && qualification
+//go:build darwin && qualification
 
 package browser
 
@@ -47,14 +47,27 @@ func StartNativeFillFixture() (func(), error) {
 		return nil, err
 	}
 	server := &http.Server{ReadHeaderTimeout: 5 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method != http.MethodGet || r.Host != nativeFillFixtureAddress || r.URL.RequestURI() != nativeFillFixturePath {
+		if r.Method != http.MethodGet || r.Host != nativeFillFixtureAddress {
 			http.NotFound(w, r)
 			return
 		}
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; form-action 'none'; frame-ancestors 'none'; base-uri 'none'")
-		_, _ = io.WriteString(w, nativeFillFixturePage)
+		switch r.URL.RequestURI() {
+		case nativeFillFixturePath:
+			_, _ = io.WriteString(w, nativeFillFixturePage)
+		case "/application-next-step":
+			_, _ = io.WriteString(w, `<h1>Application next step</h1><a href="/kan17-synthetic-application">Back to the form</a>`)
+		case "/opportunity-platform":
+			_, _ = io.WriteString(w, opportunityPlatformFixture)
+		case "/opportunity-logistics":
+			_, _ = io.WriteString(w, opportunityLogisticsFixture)
+		case "/earlier-opportunity":
+			_, _ = io.WriteString(w, `<h1>Earlier synthetic opportunity</h1>`)
+		default:
+			http.NotFound(w, r)
+		}
 	})}
 	nativeFillFixtureActive.Store(true)
 	go func() {
@@ -79,6 +92,7 @@ const nativeFillFixturePage = `<!doctype html>
   <label>Résumé<input id="resume" name="resume" type="file" accept=".pdf"></label>
   <button type="submit">Synthetic submit</button>
 </form>
+<a href="/application-next-step">Next application step</a>
 <p>Submission attempts: <output id="attempts">0</output></p>
 <script>
   const attempts = document.getElementById('attempts');
@@ -87,3 +101,26 @@ const nativeFillFixturePage = `<!doctype html>
     attempts.value = Number(attempts.value) + 1;
   });
 </script>`
+
+const opportunityPlatformFixture = `<!doctype html>
+<title>Platform Reliability Engineer</title>
+<script type="application/ld+json">
+{
+  "@type": "JobPosting",
+  "title": "Platform Reliability Engineer",
+  "hiringOrganization": {"@type": "Organization", "name": "Synthetic Platform Works"},
+  "description": "<h2>Responsibilities</h2><p>Improve incident response for production services.</p><h2>Requirements</h2><ul><li>Lead incident response and coordinate service recovery.</li><li>Active security clearance is required.</li></ul>"
+}
+</script>
+<main><h1>Platform Reliability Engineer</h1>
+<p>Improve incident response for production services.</p>
+<p>Lead incident response and coordinate service recovery.</p>
+<p>Active security clearance is required.</p></main>`
+
+const opportunityLogisticsFixture = `<!doctype html>
+<title>Warehouse Operations Coordinator</title>
+<main><h1>Warehouse Operations Coordinator</h1>
+<p>Plan inventory audits for warehouse operations.</p>
+<p>Coordinate inventory audits and stock reconciliation.</p>
+<p>Forklift operator certification is required.</p>
+<p>Weekend availability is required.</p></main>`

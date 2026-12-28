@@ -287,6 +287,475 @@ export function ResumesPage(): React.JSX.Element {
     [deleteTarget, deleteConfirm, deletePhrase, runMutation],
   );
 
+  const importContent = (
+    <>
+      <div className="docs-import-text">
+        <h2>Import a resume</h2>
+        <p className="section-subtitle">PDF or DOCX, up to 10 MiB. Stored locally.</p>
+      </div>
+      {data?.desktop ? (
+        <button
+          className="button button-primary"
+          type="button"
+          disabled={busy}
+          onClick={() =>
+            void runMutation("Native import", () => importResumeNative(), (result) => {
+              const imported = result as { duplicate: boolean };
+              return imported.duplicate
+                ? "That file is already in your document library. Existing bytes and document identity were kept."
+                : "Resume imported from the native picker.";
+            })
+          }
+        >
+          Choose PDF or DOCX <span aria-hidden="true">↗</span>
+        </button>
+      ) : (
+        <label className="field docs-import-file">
+          <span>Select a file</span>
+          <input
+            type="file"
+            accept=".pdf,.docx"
+            disabled={busy}
+            onChange={(event) => {
+              handleImportFile(event.target.files?.[0]);
+              event.target.value = "";
+            }}
+          />
+        </label>
+      )}
+    </>
+  );
+
+  const importSection = !data ? null : data.total === 0 ? (
+    <section className="panel docs-import-toolbar" aria-label="Import a resume">
+      {importContent}
+    </section>
+  ) : (
+    <details className="panel docs-import-disclosure">
+      <summary>
+        <span>
+          <strong>Import a document</strong>
+        </span>
+        <span className="summary-chevron" aria-hidden="true">
+          ⌄
+        </span>
+      </summary>
+      <div className="docs-import-toolbar docs-import-disclosure-body">
+        {importContent}
+      </div>
+    </details>
+  );
+
+  const assocSection = data ? (
+    <details
+      className="panel docs-assoc"
+      open={assocOpen}
+      onToggle={(event) => setAssocOpen(event.currentTarget.open)}
+    >
+      <summary>
+        <span>
+          <strong>Associate a résumé with an opportunity</strong>
+        </span>
+        <span className="summary-chevron" aria-hidden="true">
+          ⌄
+        </span>
+      </summary>
+      <div className="docs-assoc-body">
+        <div className="docs-assoc-grid">
+          <div className="docs-assoc-destination">
+            <h3>Choose an opportunity</h3>
+            <div className="field">
+              <label htmlFor="assoc-opportunity-search">Search saved opportunities</label>
+              <input
+                id="assoc-opportunity-search"
+                type="search"
+                placeholder="Title, company, or posting source"
+                autoComplete="off"
+                value={oppSearch}
+                disabled={oppLoading || jobLoading || assignBusy}
+                onChange={(event) => setOppSearch(event.target.value)}
+              />
+            </div>
+            {oppLoading && <p role="status">Loading opportunities…</p>}
+            {oppError !== "" && (
+              <>
+                <p className="job-form-error" role="alert">
+                  {oppError}
+                </p>
+                <button className="button button-secondary" type="button" onClick={() => void loadOpportunities()}>
+                  Retry
+                </button>
+              </>
+            )}
+            {!oppLoading && oppError === "" && oppList !== null && (
+              <>
+                {oppList.length === 0 ? (
+                  <p className="small-muted">
+                    No saved opportunities. <a href="/jobs#add-opportunity">Save an opportunity</a> to
+                    associate a résumé.
+                  </p>
+                ) : visibleOpportunities.length === 0 ? (
+                  <p className="small-muted" role="status">
+                    No matching opportunities.
+                  </p>
+                ) : (
+                  <ul className="assoc-results" aria-label="Saved opportunities">
+                    {visibleOpportunities.map((job) => (
+                      <li key={job.id} className={job.id === selectedJobId ? "assoc-result is-selected" : "assoc-result"}>
+                        <label>
+                          <input
+                            type="radio"
+                            name="assoc-opportunity"
+                            checked={job.id === selectedJobId}
+                            disabled={jobLoading || assignBusy}
+                            onChange={() => void handleSelectJob(job.id)}
+                          />
+                          <span className="assoc-result-text">
+                            <strong>{job.displayTitle}</strong>
+                            <small>
+                              {job.companyOrHost} · {job.stageLabel}
+                            </small>
+                            <small className="assoc-result-url">{job.url}</small>
+                          </span>
+                        </label>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </>
+            )}
+          </div>
+          <div className="docs-assoc-choice">
+            {selectedJobId === null ? (
+              <p className="small-muted" role="status">
+                Choose an opportunity to see its selected résumé and eligible alternatives.
+              </p>
+            ) : (
+              <>
+                <h3>
+                  {jobTitle !== "" ? jobTitle : `Job ${selectedJobId}`}
+                  {jobCompany !== "" ? ` — ${jobCompany}` : ""}
+                </h3>
+                {jobLoading && <p role="status">Loading document choices…</p>}
+                {jobError !== "" && (
+                  <>
+                    <p className="job-form-error" role="alert">
+                      {jobError}
+                    </p>
+                    <button
+                      className="button button-secondary"
+                      type="button"
+                      onClick={() => void handleRetryJobOptions()}
+                      disabled={jobLoading || assignBusy}
+                    >
+                      Retry
+                    </button>
+                  </>
+                )}
+                {!jobLoading && jobError === "" && (
+                  <>
+                    <p className="section-subtitle">
+                      Selecting a résumé saves it immediately for {jobTitle !== "" ? jobTitle : `Job ${selectedJobId}`}
+                      {jobCompany !== "" ? ` — ${jobCompany}` : ""}.
+                    </p>
+                    {jobOptions.length === 0 && (
+                      <p className="small-muted">No selectable résumés for this opportunity.</p>
+                    )}
+                    <ul className="resume-options">
+                      <li>
+                        <label className="confirm-row">
+                          <input
+                            type="radio"
+                            name="job-resume"
+                            checked={jobSelected === 0}
+                            onChange={() => void handleAssign(0)}
+                            disabled={assignBusy || jobLoading}
+                          />
+                          <span>No resume (clear selection)</span>
+                        </label>
+                      </li>
+                      {jobOptions.map((option) => (
+                        <li key={option.id}>
+                          <label className="confirm-row">
+                            <input
+                              type="radio"
+                              name="job-resume"
+                              checked={jobSelected === option.id}
+                              onChange={() => void handleAssign(option.id)}
+                              disabled={assignBusy || jobLoading}
+                            />
+                            <span>
+                              {option.name} · {option.kind} · Version {option.version}
+                              {option.roleFamilyName !== "" ? ` · ${option.roleFamilyName}` : ""}
+                            </span>
+                          </label>
+                        </li>
+                      ))}
+                    </ul>
+                    {assignBusy && <p role="status">Saving…</p>}
+                    {assignNotice !== "" && (
+                      <p className="form-notice" role="status">
+                        {assignNotice} <a href={`/jobs/${selectedJobId}`}>Open workspace</a>
+                      </p>
+                    )}
+                    {assignError !== "" && (
+                      <>
+                        <p className="job-form-error" role="alert">
+                          {assignError}
+                        </p>
+                        <button
+                          className="button button-secondary"
+                          type="button"
+                          onClick={() => void handleRetryJobOptions()}
+                          disabled={jobLoading || assignBusy}
+                        >
+                          Reload choices
+                        </button>
+                      </>
+                    )}
+                  </>
+                )}
+              </>
+            )}
+          </div>
+        </div>
+      </div>
+    </details>
+  ) : null;
+
+  const listSection = data ? (
+    <section className="panel list-panel" aria-labelledby="resumes-list-title">
+      <div className="section-heading">
+        <div>
+          <h2 id="resumes-list-title">Saved documents</h2>
+        </div>
+      </div>
+      <div className="list-toolbar docs-toolbar">
+        <div className="field search-field">
+          <label htmlFor="resume-search">Search documents</label>
+          <input
+            id="resume-search"
+            type="search"
+            placeholder="Name, kind, or family"
+            autoComplete="off"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+          />
+        </div>
+        <label className="confirm-row docs-archived-toggle">
+          <input
+            type="checkbox"
+            checked={showArchived}
+            onChange={(event) => setShowArchived(event.target.checked)}
+          />
+          <span>Show archived</span>
+        </label>
+      </div>
+      <div className="resume-list">
+        {visible.map((resume) => (
+          <article key={resume.id} className="resume-row document-row">
+            <div className="resume-file-icon" aria-hidden="true">
+              {resume.kind === ".pdf" ? "PDF" : "DOCX"}
+            </div>
+            <div className="resume-info">
+              <h3>{resume.name}</h3>
+              <p>
+                {resume.kind} · Version {resume.version} · {resume.displaySize}
+              </p>
+              <p className={resume.archived ? "document-unassigned" : "document-family"}>{statusLabel(resume)}</p>
+            </div>
+            <a className="button button-secondary" href={`/career-evidence/from-document?document=${resume.id}`}>
+              Find career evidence
+            </a>
+            <a className="button button-secondary" href={`/resumes/${resume.id}/download`}>
+              Download ↓
+            </a>
+            <details className="document-manage">
+              <summary>
+                <span>Manage document</span>
+                <span className="summary-chevron" aria-hidden="true">
+                  ⌄
+                </span>
+              </summary>
+              <div className="document-manage-body">
+                <p className="small-muted">
+                  Imported {resume.importedAt}. Master resumes provide career evidence for cover letters,
+                  not employer uploads. Deletion is refused for referenced or master documents; archive
+                  them instead.
+                </p>
+                {!resume.isMaster && !resume.archived && (
+                  <form
+                    className="document-routing-form"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      const form = new FormData(event.currentTarget);
+                      const familyId = Number.parseInt(String(form.get("family_id") ?? "0"), 10);
+                      const primary = form.get("primary") === "yes";
+                      void runMutation("Routing", () => setResumeFamily(resume.id, familyId, primary), "Routing saved.");
+                    }}
+                  >
+                    <div className="field">
+                      <label htmlFor={`family-for-${resume.id}`}>Role family</label>
+                      <select id={`family-for-${resume.id}`} name="family_id" defaultValue={String(resume.roleFamilyId)}>
+                        <option value="0">Unassigned</option>
+                        {data.families.map((family) => (
+                          <option key={family.id} value={String(family.id)}>
+                            {family.name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <label className="confirm-row">
+                      <input type="checkbox" name="primary" value="yes" defaultChecked={resume.isPrimary} />
+                      <span>Primary resume for this family</span>
+                    </label>
+                    <button className="button button-secondary" type="submit" disabled={busy}>
+                      Save routing
+                    </button>
+                  </form>
+                )}
+                {!resume.archived && (
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void runMutation(
+                        "Master",
+                        () => setResumeMaster(resume.id, !resume.isMaster),
+                        resume.isMaster ? "Master designation removed." : "Designated as master resume.",
+                      )
+                    }
+                  >
+                    {resume.isMaster ? "Remove master designation" : "Set as master resume"}
+                  </button>
+                )}
+                {!resume.archived ? (
+                  <>
+                    {data.desktop ? (
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        disabled={busy}
+                        onClick={() =>
+                          void runMutation("Native revision", () => reviseResumeNative(resume.id), "New revision saved.")
+                        }
+                      >
+                        Import new revision (native picker)
+                      </button>
+                    ) : (
+                      <label className="field">
+                        <span>Revised PDF or DOCX</span>
+                        <input
+                          type="file"
+                          accept=".pdf,.docx"
+                          disabled={busy}
+                          onChange={(event) => {
+                            handleReviseFile(resume.id, event.target.files?.[0]);
+                            event.target.value = "";
+                          }}
+                        />
+                      </label>
+                    )}
+                    <form
+                      className="document-routing-form"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        void runMutation("Archive", () => setResumeArchived(resume.id, "archive", true), "Resume archived. Job assignments and history are unchanged.");
+                      }}
+                    >
+                      <p className="confirmation-note">
+                        Archive removes this document from current choices while preserving application evidence.
+                      </p>
+                      <button className="button button-secondary" type="submit" disabled={busy}>
+                        Archive
+                      </button>
+                    </form>
+                  </>
+                ) : (
+                  <button
+                    className="button button-secondary"
+                    type="button"
+                    disabled={busy}
+                    onClick={() =>
+                      void runMutation("Restore", () => setResumeArchived(resume.id, "restore", false), "Resume restored to the active library.")
+                    }
+                  >
+                    Restore to active library
+                  </button>
+                )}
+                <details className="danger-zone">
+                  <summary>Delete resume</summary>
+                  <div className="danger-zone-body">
+                    <p className="confirmation-note">
+                      Permanent removal is allowed only for unreferenced, non-master files. Archiving preserves the
+                      exact submitted document and never changes a job assignment.
+                    </p>
+                    {deleteTarget === resume.id ? (
+                      <form
+                        className="job-form"
+                        onSubmit={(event) => {
+                          event.preventDefault();
+                          handleDelete(resume.id);
+                        }}
+                      >
+                        <label className="confirm-row">
+                          <input
+                            type="checkbox"
+                            checked={deleteConfirm}
+                            onChange={(event) => setDeleteConfirm(event.target.checked)}
+                          />
+                          <span>I understand this document will be permanently deleted.</span>
+                        </label>
+                        <div className="field">
+                          <label htmlFor={`delete-resume-${resume.id}`}>Type DELETE to confirm</label>
+                          <input
+                            id={`delete-resume-${resume.id}`}
+                            autoComplete="off"
+                            value={deletePhrase}
+                            onChange={(event) => setDeletePhrase(event.target.value)}
+                          />
+                        </div>
+                        <button className="button button-danger" type="submit" disabled={busy}>
+                          Delete this resume
+                        </button>
+                      </form>
+                    ) : (
+                      <button
+                        className="button button-secondary"
+                        type="button"
+                        onClick={() => {
+                          setDeleteTarget(resume.id);
+                          setDeletePhrase("");
+                          setDeleteConfirm(false);
+                        }}
+                      >
+                        Delete…
+                      </button>
+                    )}
+                  </div>
+                </details>
+              </div>
+            </details>
+          </article>
+        ))}
+        {visible.length === 0 && (
+          <div className="empty-state">
+            <div className="empty-mark" aria-hidden="true">
+              ▤
+            </div>
+            <h3>{data.total === 0 ? "Your document library is empty" : "No matching documents"}</h3>
+            <p>
+              {data.total === 0
+                ? "Import a PDF or DOCX to start preparing applications."
+                : "Try a different search or show archived documents."}
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
+  ) : null;
+
   return (
     <div className="app-shell">
       <a className="skip-link" href="#main-content">
@@ -335,445 +804,19 @@ export function ResumesPage(): React.JSX.Element {
 
           {data && (
             <>
-              <section className="panel docs-import-toolbar" aria-label="Import a resume">
-                <div className="docs-import-text">
-                  <h2>Import a resume</h2>
-                  <p className="section-subtitle">PDF or DOCX, up to 10 MiB. Stored locally.</p>
-                </div>
-                {data.desktop ? (
-                  <button
-                    className="button button-primary"
-                    type="button"
-                    disabled={busy}
-                    onClick={() =>
-                      void runMutation("Native import", () => importResumeNative(), (result) => {
-                        const imported = result as { duplicate: boolean };
-                        return imported.duplicate
-                          ? "That file is already in your document library. Existing bytes and document identity were kept."
-                          : "Resume imported from the native picker.";
-                      })
-                    }
-                  >
-                    Choose PDF or DOCX <span aria-hidden="true">↗</span>
-                  </button>
-                ) : (
-                  <label className="field docs-import-file">
-                    <span>Select a file</span>
-                    <input
-                      type="file"
-                      accept=".pdf,.docx"
-                      disabled={busy}
-                      onChange={(event) => {
-                        handleImportFile(event.target.files?.[0]);
-                        event.target.value = "";
-                      }}
-                    />
-                  </label>
-                )}
-              </section>
-
-              <details
-                className="panel docs-assoc"
-                open={assocOpen}
-                onToggle={(event) => setAssocOpen(event.currentTarget.open)}
-              >
-                <summary>
-                  <span>
-                    <strong>Associate a résumé with an opportunity</strong>
-                  </span>
-                  <span className="summary-chevron" aria-hidden="true">
-                    ⌄
-                  </span>
-                </summary>
-                <div className="docs-assoc-body">
-                  <div className="docs-assoc-grid">
-                    <div className="docs-assoc-destination">
-                      <h3>Choose an opportunity</h3>
-                      <div className="field">
-                        <label htmlFor="assoc-opportunity-search">Search saved opportunities</label>
-                        <input
-                          id="assoc-opportunity-search"
-                          type="search"
-                          placeholder="Title, company, or posting source"
-                          autoComplete="off"
-                          value={oppSearch}
-                          disabled={oppLoading || jobLoading || assignBusy}
-                          onChange={(event) => setOppSearch(event.target.value)}
-                        />
-                      </div>
-                      {oppLoading && <p role="status">Loading opportunities…</p>}
-                      {oppError !== "" && (
-                        <>
-                          <p className="job-form-error" role="alert">
-                            {oppError}
-                          </p>
-                          <button className="button button-secondary" type="button" onClick={() => void loadOpportunities()}>
-                            Retry
-                          </button>
-                        </>
-                      )}
-                      {!oppLoading && oppError === "" && oppList !== null && (
-                        <>
-                          {oppList.length === 0 ? (
-                            <p className="small-muted">
-                              No saved opportunities. <a href="/jobs#add-opportunity">Save an opportunity</a> to
-                              associate a résumé.
-                            </p>
-                          ) : visibleOpportunities.length === 0 ? (
-                            <p className="small-muted" role="status">
-                              No matching opportunities.
-                            </p>
-                          ) : (
-                            <ul className="assoc-results" aria-label="Saved opportunities">
-                              {visibleOpportunities.map((job) => (
-                                <li key={job.id} className={job.id === selectedJobId ? "assoc-result is-selected" : "assoc-result"}>
-                                  <label>
-                                    <input
-                                      type="radio"
-                                      name="assoc-opportunity"
-                                      checked={job.id === selectedJobId}
-                                      disabled={jobLoading || assignBusy}
-                                      onChange={() => void handleSelectJob(job.id)}
-                                    />
-                                    <span className="assoc-result-text">
-                                      <strong>{job.displayTitle}</strong>
-                                      <small>
-                                        {job.companyOrHost} · {job.stageLabel}
-                                      </small>
-                                      <small className="assoc-result-url">{job.url}</small>
-                                    </span>
-                                  </label>
-                                </li>
-                              ))}
-                            </ul>
-                          )}
-                        </>
-                      )}
-                    </div>
-                    <div className="docs-assoc-choice">
-                      {selectedJobId === null ? (
-                        <p className="small-muted" role="status">
-                          Choose an opportunity to see its selected résumé and eligible alternatives.
-                        </p>
-                      ) : (
-                        <>
-                          <h3>
-                            {jobTitle !== "" ? jobTitle : `Job ${selectedJobId}`}
-                            {jobCompany !== "" ? ` — ${jobCompany}` : ""}
-                          </h3>
-                          {jobLoading && <p role="status">Loading document choices…</p>}
-                          {jobError !== "" && (
-                            <>
-                              <p className="job-form-error" role="alert">
-                                {jobError}
-                              </p>
-                              <button
-                                className="button button-secondary"
-                                type="button"
-                                onClick={() => void handleRetryJobOptions()}
-                                disabled={jobLoading || assignBusy}
-                              >
-                                Retry
-                              </button>
-                            </>
-                          )}
-                          {!jobLoading && jobError === "" && (
-                            <>
-                              <p className="section-subtitle">
-                                Selecting a résumé saves it immediately for {jobTitle !== "" ? jobTitle : `Job ${selectedJobId}`}
-                                {jobCompany !== "" ? ` — ${jobCompany}` : ""}.
-                              </p>
-                              {jobOptions.length === 0 && (
-                                <p className="small-muted">No selectable résumés for this opportunity.</p>
-                              )}
-                              <ul className="resume-options">
-                                <li>
-                                  <label className="confirm-row">
-                                    <input
-                                      type="radio"
-                                      name="job-resume"
-                                      checked={jobSelected === 0}
-                                      onChange={() => void handleAssign(0)}
-                                      disabled={assignBusy || jobLoading}
-                                    />
-                                    <span>No resume (clear selection)</span>
-                                  </label>
-                                </li>
-                                {jobOptions.map((option) => (
-                                  <li key={option.id}>
-                                    <label className="confirm-row">
-                                      <input
-                                        type="radio"
-                                        name="job-resume"
-                                        checked={jobSelected === option.id}
-                                        onChange={() => void handleAssign(option.id)}
-                                        disabled={assignBusy || jobLoading}
-                                      />
-                                      <span>
-                                        {option.name} · {option.kind} · Version {option.version}
-                                        {option.roleFamilyName !== "" ? ` · ${option.roleFamilyName}` : ""}
-                                      </span>
-                                    </label>
-                                  </li>
-                                ))}
-                              </ul>
-                              {assignBusy && <p role="status">Saving…</p>}
-                              {assignNotice !== "" && (
-                                <p className="form-notice" role="status">
-                                  {assignNotice} <a href={`/jobs/${selectedJobId}`}>Open workspace</a>
-                                </p>
-                              )}
-                              {assignError !== "" && (
-                                <>
-                                  <p className="job-form-error" role="alert">
-                                    {assignError}
-                                  </p>
-                                  <button
-                                    className="button button-secondary"
-                                    type="button"
-                                    onClick={() => void handleRetryJobOptions()}
-                                    disabled={jobLoading || assignBusy}
-                                  >
-                                    Reload choices
-                                  </button>
-                                </>
-                              )}
-                            </>
-                          )}
-                        </>
-                      )}
-                    </div>
-                  </div>
-                </div>
-              </details>
-
-              <section className="panel list-panel" aria-labelledby="resumes-list-title">
-                <div className="section-heading">
-                  <div>
-                    <h2 id="resumes-list-title">Saved documents</h2>
-                  </div>
-                </div>
-                <div className="list-toolbar docs-toolbar">
-                  <div className="field search-field">
-                    <label htmlFor="resume-search">Search documents</label>
-                    <input
-                      id="resume-search"
-                      type="search"
-                      placeholder="Name, kind, or family"
-                      autoComplete="off"
-                      value={query}
-                      onChange={(event) => setQuery(event.target.value)}
-                    />
-                  </div>
-                  <label className="confirm-row docs-archived-toggle">
-                    <input
-                      type="checkbox"
-                      checked={showArchived}
-                      onChange={(event) => setShowArchived(event.target.checked)}
-                    />
-                    <span>Show archived</span>
-                  </label>
-                </div>
-                <div className="resume-list">
-                  {visible.map((resume) => (
-                    <article key={resume.id} className="resume-row document-row">
-                      <div className="resume-file-icon" aria-hidden="true">
-                        {resume.kind === ".pdf" ? "PDF" : "DOCX"}
-                      </div>
-                      <div className="resume-info">
-                        <h3>{resume.name}</h3>
-                        <p>
-                          {resume.kind} · Version {resume.version} · {resume.displaySize}
-                        </p>
-                        <p className={resume.archived ? "document-unassigned" : "document-family"}>{statusLabel(resume)}</p>
-                      </div>
-                      <a className="button button-secondary" href={`/resumes/${resume.id}/download`}>
-                        Download ↓
-                      </a>
-                      <details className="document-manage">
-                        <summary>
-                          <span>Manage document</span>
-                          <span className="summary-chevron" aria-hidden="true">
-                            ⌄
-                          </span>
-                        </summary>
-                        <div className="document-manage-body">
-                          <p className="small-muted">
-                            Imported {resume.importedAt}. Master resumes provide career evidence for cover letters,
-                            not employer uploads. Deletion is refused for referenced or master documents; archive
-                            them instead.
-                          </p>
-                          {!resume.isMaster && !resume.archived && (
-                            <form
-                              className="document-routing-form"
-                              onSubmit={(event) => {
-                                event.preventDefault();
-                                const form = new FormData(event.currentTarget);
-                                const familyId = Number.parseInt(String(form.get("family_id") ?? "0"), 10);
-                                const primary = form.get("primary") === "yes";
-                                void runMutation("Routing", () => setResumeFamily(resume.id, familyId, primary), "Routing saved.");
-                              }}
-                            >
-                              <div className="field">
-                                <label htmlFor={`family-for-${resume.id}`}>Role family</label>
-                                <select id={`family-for-${resume.id}`} name="family_id" defaultValue={String(resume.roleFamilyId)}>
-                                  <option value="0">Unassigned</option>
-                                  {data.families.map((family) => (
-                                    <option key={family.id} value={String(family.id)}>
-                                      {family.name}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                              <label className="confirm-row">
-                                <input type="checkbox" name="primary" value="yes" defaultChecked={resume.isPrimary} />
-                                <span>Primary resume for this family</span>
-                              </label>
-                              <button className="button button-secondary" type="submit" disabled={busy}>
-                                Save routing
-                              </button>
-                            </form>
-                          )}
-                          {!resume.archived && (
-                            <button
-                              className="button button-secondary"
-                              type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                void runMutation(
-                                  "Master",
-                                  () => setResumeMaster(resume.id, !resume.isMaster),
-                                  resume.isMaster ? "Master designation removed." : "Designated as master resume.",
-                                )
-                              }
-                            >
-                              {resume.isMaster ? "Remove master designation" : "Set as master resume"}
-                            </button>
-                          )}
-                          {!resume.archived ? (
-                            <>
-                              {data.desktop ? (
-                                <button
-                                  className="button button-secondary"
-                                  type="button"
-                                  disabled={busy}
-                                  onClick={() =>
-                                    void runMutation("Native revision", () => reviseResumeNative(resume.id), "New revision saved.")
-                                  }
-                                >
-                                  Import new revision (native picker)
-                                </button>
-                              ) : (
-                                <label className="field">
-                                  <span>Revised PDF or DOCX</span>
-                                  <input
-                                    type="file"
-                                    accept=".pdf,.docx"
-                                    disabled={busy}
-                                    onChange={(event) => {
-                                      handleReviseFile(resume.id, event.target.files?.[0]);
-                                      event.target.value = "";
-                                    }}
-                                  />
-                                </label>
-                              )}
-                              <form
-                                className="document-routing-form"
-                                onSubmit={(event) => {
-                                  event.preventDefault();
-                                  void runMutation("Archive", () => setResumeArchived(resume.id, "archive", true), "Resume archived. Job assignments and history are unchanged.");
-                                }}
-                              >
-                                <p className="confirmation-note">
-                                  Archive removes this document from current choices while preserving application evidence.
-                                </p>
-                                <button className="button button-secondary" type="submit" disabled={busy}>
-                                  Archive
-                                </button>
-                              </form>
-                            </>
-                          ) : (
-                            <button
-                              className="button button-secondary"
-                              type="button"
-                              disabled={busy}
-                              onClick={() =>
-                                void runMutation("Restore", () => setResumeArchived(resume.id, "restore", false), "Resume restored to the active library.")
-                              }
-                            >
-                              Restore to active library
-                            </button>
-                          )}
-                          <details className="danger-zone">
-                            <summary>Delete resume</summary>
-                            <div className="danger-zone-body">
-                              <p className="confirmation-note">
-                                Permanent removal is allowed only for unreferenced, non-master files. Archiving preserves the
-                                exact submitted document and never changes a job assignment.
-                              </p>
-                              {deleteTarget === resume.id ? (
-                                <form
-                                  className="job-form"
-                                  onSubmit={(event) => {
-                                    event.preventDefault();
-                                    handleDelete(resume.id);
-                                  }}
-                                >
-                                  <label className="confirm-row">
-                                    <input
-                                      type="checkbox"
-                                      checked={deleteConfirm}
-                                      onChange={(event) => setDeleteConfirm(event.target.checked)}
-                                    />
-                                    <span>I understand this document will be permanently deleted.</span>
-                                  </label>
-                                  <div className="field">
-                                    <label htmlFor={`delete-resume-${resume.id}`}>Type DELETE to confirm</label>
-                                    <input
-                                      id={`delete-resume-${resume.id}`}
-                                      autoComplete="off"
-                                      value={deletePhrase}
-                                      onChange={(event) => setDeletePhrase(event.target.value)}
-                                    />
-                                  </div>
-                                  <button className="button button-danger" type="submit" disabled={busy}>
-                                    Delete this resume
-                                  </button>
-                                </form>
-                              ) : (
-                                <button
-                                  className="button button-secondary"
-                                  type="button"
-                                  onClick={() => {
-                                    setDeleteTarget(resume.id);
-                                    setDeletePhrase("");
-                                    setDeleteConfirm(false);
-                                  }}
-                                >
-                                  Delete…
-                                </button>
-                              )}
-                            </div>
-                          </details>
-                        </div>
-                      </details>
-                    </article>
-                  ))}
-                  {visible.length === 0 && (
-                    <div className="empty-state">
-                      <div className="empty-mark" aria-hidden="true">
-                        ▤
-                      </div>
-                      <h3>{data.total === 0 ? "Your document library is empty" : "No matching documents"}</h3>
-                      <p>
-                        {data.total === 0
-                          ? "Import a PDF or DOCX to start preparing applications."
-                          : "Try a different search or show archived documents."}
-                      </p>
-                    </div>
-                  )}
-                </div>
-              </section>
+              {data.total > 0 ? (
+                <>
+                  {listSection}
+                  {importSection}
+                  {assocSection}
+                </>
+              ) : (
+                <>
+                  {importSection}
+                  {assocSection}
+                  {listSection}
+                </>
+              )}
             </>
           )}
         </main>

@@ -7,6 +7,8 @@
 //
 // A fresh module instance means a fresh page load: reset the host flag so
 // a previous page cannot leave a stale prompt behind. No framework.
+import { yourmoveDesktop } from "./yourmoveDesktop";
+
 const scopes = new Map<string, boolean>();
 let lastReported = false;
 
@@ -20,6 +22,10 @@ function aggregate(): boolean {
 function postHost(dirty: boolean): void {
   if (dirty === lastReported) return;
   lastReported = dirty;
+  if (yourmoveDesktop) {
+    yourmoveDesktop.setDraftDirty(dirty);
+    return;
+  }
   // Fire-and-forget: the desktop asset handler records the flag for its
   // native close guards. Failures leave beforeunload as the fallback.
   void fetch("/api/desktop/unsaved", {

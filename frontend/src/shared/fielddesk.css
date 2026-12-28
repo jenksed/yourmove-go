@@ -1,0 +1,414 @@
+/* Fielddesk: a local career workroom with one quiet rail and a working canvas.
+   Color tokens come from the canonical blocks in quiet-ink.css (light,
+   explicit dark, and system dark); this file owns layout/components only. */
+body { background: var(--color-bg); }
+.app-shell { grid-template-columns: 226px minmax(0, 1fr); }
+.fielddesk-sidebar {
+  background: var(--color-navigation);
+  color: #f2f0e5;
+  border: 0;
+  padding: 24px 13px 18px;
+}
+.fielddesk-sidebar .brand { padding: 4px 12px 23px; border-bottom: 1px solid rgba(238,241,229,.18); }
+.fielddesk-sidebar .brand-light { display: none; }
+.fielddesk-sidebar .brand-dark { display: block; width: 142px; }
+.fielddesk-nav { gap: 26px; padding: 20px 0; }
+.fielddesk-sidebar .nav-caption { color: #a9bdb0; font-size: 11px; letter-spacing: .035em; text-transform: none; padding-left: 12px; margin-bottom: 8px; }
+.fielddesk-sidebar .nav-item { color: #d9e2d8; min-height: 39px; padding: 8px 12px; font-size: 13px; border-radius: 4px; }
+.fielddesk-sidebar .nav-item:hover { background: rgba(239,244,231,.09); color: white; }
+.fielddesk-sidebar .nav-item.is-active { color: white; background: var(--color-navigation-selected); box-shadow: inset 3px 0 #d7c56a; }
+.fielddesk-sidebar .nav-item svg { opacity: .82; }
+.fielddesk-more, .fielddesk-tools { margin: 8px 0 0; }
+.fielddesk-more summary, .fielddesk-tools summary { list-style: none; cursor: pointer; color: #c2d1c5; font-size: 12px; padding: 10px 12px; }
+.fielddesk-more summary::-webkit-details-marker, .fielddesk-tools summary::-webkit-details-marker { display: none; }
+.fielddesk-more summary::after, .fielddesk-tools summary::after { content: "+"; float: right; }
+.fielddesk-more[open] summary::after, .fielddesk-tools[open] summary::after { content: "−"; }
+.fielddesk-sidebar .sidebar-bottom { color: #c3d1c4; border-color: rgba(238,241,229,.18); font-weight: 500; }
+.fielddesk-sidebar .local-dot { background: #d5bd63; }
+.app-topbar, .topbar { background: var(--color-bg); border-bottom: 1px solid var(--color-border); }
+.page-container { max-width: 1500px; padding-top: 31px; }
+.page-heading { margin-bottom: 24px; align-items: center; }
+.page-heading h1, .job-hero h1 { font-family: Georgia, "Iowan Old Style", serif; font-size: clamp(32px, 3vw, 43px); font-weight: 500; line-height: 1.08; letter-spacing: -.035em; color: var(--color-text); }
+.page-heading .page-description { font-size: 14px; color: var(--color-muted); max-width: 540px; margin-top: 8px; }
+.heading-actions .text-link { color: var(--color-muted); }
+.button { border-radius: 4px; font-weight: 650; }
+.button-primary { box-shadow: none; }
+.panel { border-radius: 5px; box-shadow: none; border-color: var(--color-border); background: var(--color-surface); }
+.opportunity-dashboard { border: 0; background: var(--color-navigation); color: #f1f0e7; box-shadow: none; }
+.opportunity-dashboard .progress-metric { color: #d9e2d8; border-color: rgba(239,244,231,.18); }
+.opportunity-dashboard .progress-metric strong { color: #f4f0df; font-family: Georgia, "Iowan Old Style", serif; font-size: 29px; font-weight: 500; }
+.opportunity-dashboard .progress-metric span { color: #b5c7bb; }
+.opportunity-dashboard .next-opportunity { color: #f4f0df; }
+.opportunity-follow-ups { background: #dce5db; border: 0; border-left: 4px solid #977e3e; box-shadow: none; }
+.opportunity-follow-ups > .section-heading { padding: 17px 20px 8px; }
+.opportunity-follow-ups > .section-heading h2 { font-family: Georgia, "Iowan Old Style", serif; font-size: 21px; font-weight: 500; }
+.opportunity-follow-up-columns { gap: 0; padding: 0 20px 15px; }
+.opportunity-follow-up-group { padding: 0 18px 0 0; }
+.opportunity-follow-up-group + .opportunity-follow-up-group { border-left-color: #b6c4b8; }
+.opportunity-follow-up-group h2 { font-size: 11px; font-weight: 700; color: #51645b; text-transform: uppercase; letter-spacing: .045em; }
+.opportunity-follow-up-list li { padding: 8px 0; border-top-color: #c3d0c3; }
+.opportunity-follow-up-list a { color: #183c39; }
+.list-panel { border: 0; border-top: 1px solid var(--color-border-strong); background: transparent; }
+.attention-tabs { gap: 0; border-bottom: 1px solid var(--color-border); }
+.attention-tabs .button { border: 0; border-radius: 0; background: transparent; color: var(--color-muted); padding: 12px 17px; }
+.attention-tabs .button[aria-pressed="true"] { color: var(--color-text); box-shadow: inset 0 -3px var(--color-primary); }
+.list-toolbar { background: transparent; padding: 13px 0 14px; }
+.list-toolbar .field label { color: var(--color-muted); font-size: 11px; }
+.list-toolbar input, .list-toolbar select { background: var(--color-surface); border-radius: 4px; }
+.job-row { background: transparent; border-top: 1px solid var(--color-border); padding: 17px 8px; }
+.job-row:hover { background: color-mix(in srgb, var(--color-surface) 58%, transparent); }
+.job-row h3 { font-size: 18px; }
+.job-title { font-family: Georgia, "Iowan Old Style", serif; font-size: 19px; font-weight: 500; }
+.job-row-meta { color: var(--color-muted); }
+.job-row-actions .button-primary { background: var(--color-primary); color: var(--color-on-action); }
+.job-row-actions .button-secondary { border-color: var(--color-border-strong); }
+.create-panel { background: var(--color-surface); border: 1px solid var(--color-border); }
+.workspace-tabs { border-bottom: 1px solid var(--color-border-strong); }
+.workspace-tabs button { border-radius: 0; }
+.workspace-tabs button[aria-current="page"] { background: var(--color-navigation); color: #f4f0df; }
+.workspace-career-context { border-radius: 4px; box-shadow: none; }
+:focus-visible { outline: 3px solid var(--color-focus); outline-offset: 2px; }
+@media (max-width: 760px) {
+  .app-shell { grid-template-columns: 1fr; }
+  .fielddesk-sidebar { padding: 8px 12px 0; background: var(--color-navigation); }
+  .fielddesk-sidebar .brand { display: none; }
+  .fielddesk-nav { padding: 0; gap: 0; }
+  .fielddesk-nav .nav-group { display: flex; align-items: center; flex-direction: row; }
+  .fielddesk-sidebar .nav-caption, .fielddesk-memory, .fielddesk-tools, .fielddesk-sidebar .sidebar-bottom { display: none; }
+  .fielddesk-sidebar .nav-item { flex: 1; justify-content: center; }
+  .page-container { padding: 22px 16px 50px; }
+  .opportunity-dashboard { grid-template-columns: 1fr; }
+  .opportunity-follow-up-columns { grid-template-columns: 1fr; }
+  .opportunity-follow-up-group + .opportunity-follow-up-group { border: 0; border-top: 1px solid #b6c4b8; padding: 10px 0 0; }
+}
+
+/* Opportunity overview: a field note followed by the working register. */
+.fielddesk-overview {
+  background: var(--color-surface-elevated);
+  border: 1px solid var(--color-border);
+  margin: 0 0 26px;
+  overflow: hidden;
+}
+.fielddesk-overview-topline { display:flex; justify-content:space-between; align-items:center; padding:12px 23px; border-bottom:1px solid var(--color-border); color:var(--color-muted); font-size:11px; }
+.fielddesk-date,.fielddesk-kicker { color:var(--color-primary); font-size:10px; line-height:1.2; letter-spacing:.11em; font-weight:750; }
+.fielddesk-overview-body { display:grid; grid-template-columns:minmax(340px,.95fr) minmax(360px,1.05fr); }
+.fielddesk-focus { background:var(--color-navigation); color:#f2f0e5; padding:28px 30px 25px; display:flex; flex-direction:column; justify-content:space-between; min-height:252px; }
+.fielddesk-focus .fielddesk-kicker { color:#d7c56a; margin:0 0 12px; }
+.fielddesk-focus h2 { color:#f5f1e6; font:500 clamp(25px,2.3vw,34px)/1.08 Georgia,"Iowan Old Style",serif; letter-spacing:-.025em; margin:0; max-width:540px; }
+.fielddesk-company { margin:6px 0 0; color:#c4d0c4; font-size:13px; }
+.fielddesk-next-reason { margin:13px 0 15px; color:#d7ded4; font-size:13px; max-width:440px; }
+.fielddesk-open-link { display:inline-flex; align-items:center; gap:12px; color:#f3d878; font-size:13px; font-weight:650; text-decoration:none; }
+.fielddesk-open-link:hover { color:white; text-decoration:underline; text-underline-offset:4px; }
+.fielddesk-search-counts { display:flex; align-items:end; gap:0; margin-top:26px; border-top:1px solid rgba(239,244,231,.17); padding-top:15px; }
+.fielddesk-search-counts button { display:flex; gap:7px; align-items:baseline; padding:0 15px; border:0; border-left:1px solid rgba(239,244,231,.19); color:#c7d4c9; background:transparent; cursor:pointer; font:inherit; }
+.fielddesk-search-counts button:first-child { padding-left:0; border-left:0; }
+.fielddesk-search-counts button:hover span { color:#fff; text-decoration:underline; text-underline-offset:3px; }
+.fielddesk-search-counts strong { color:#f5f1e6; font:500 23px/1 Georgia,serif; }
+.fielddesk-search-counts span { font-size:11px; }
+.fielddesk-calendar { padding:25px 26px 20px; }
+.fielddesk-calendar-heading { display:flex; justify-content:space-between; align-items:start; gap:12px; }
+.fielddesk-calendar-heading .fielddesk-kicker { margin:0 0 8px; }
+.fielddesk-calendar-heading h2 { margin:0; color:var(--color-text); font:500 21px/1.15 Georgia,serif; letter-spacing:-.015em; }
+.fielddesk-calendar-heading>a { display:grid; place-items:center; width:31px; height:31px; border:1px solid var(--color-border); color:var(--color-primary); text-decoration:none; }
+.fielddesk-timeline { list-style:none; padding:0; margin:17px 0 0; }
+.fielddesk-timeline li { display:grid; grid-template-columns:14px minmax(0,1fr) auto; gap:11px; align-items:start; border-top:1px solid var(--color-border); padding:10px 0; }
+.fielddesk-timeline-marker { width:7px; height:7px; margin-top:5px; border-radius:50%; background:var(--color-primary); box-shadow:0 0 0 3px var(--color-primary-soft); }
+.fielddesk-timeline li a { display:grid; gap:2px; text-decoration:none; min-width:0; }
+.fielddesk-timeline li a:hover strong { color:var(--color-primary); text-decoration:underline; text-underline-offset:3px; }
+.fielddesk-timeline-kind { color:var(--color-muted); font-size:9px; font-weight:750; letter-spacing:.09em; }
+.fielddesk-timeline li strong { color:var(--color-text); font-size:12px; font-weight:650; }
+.fielddesk-timeline-role { color:var(--color-muted); font-size:11px; }
+.fielddesk-timeline time { color:var(--color-muted); font-size:10px; white-space:nowrap; padding-top:13px; }
+.fielddesk-calendar-empty { margin:19px 0 0; padding:15px; background:var(--color-surface-muted); color:var(--color-muted); font-size:12px; }
+.fielddesk-memory-line { display:flex; flex-wrap:wrap; align-items:center; gap:17px; border-top:1px solid var(--color-border); padding:13px 23px; color:var(--color-muted); font-size:11px; }
+.fielddesk-memory-mark { color:var(--color-primary); font-size:15px; }
+.fielddesk-memory-line>span:nth-child(2) { margin-right:auto; }
+.fielddesk-memory-line a { color:var(--color-primary); font-weight:650; text-decoration:none; }
+.fielddesk-memory-line a:hover { text-decoration:underline; text-underline-offset:3px; }
+
+.workspace-page .breadcrumbs { display:flex; gap:9px; align-items:center; color:var(--color-muted); font-size:11px; margin:0 0 24px; }
+.workspace-page .breadcrumbs a { color:var(--color-primary); text-decoration:none; }
+.workspace-page .breadcrumbs a:hover { text-decoration:underline; text-underline-offset:3px; }
+.workspace-page>.page-heading { margin-bottom:16px; }
+.workspace-page .workspace-materials { background:transparent; border:0; border-top:1px solid var(--color-border-strong); border-bottom:1px solid var(--color-border); padding:0; margin:0 0 20px; }
+.workspace-page .workspace-materials-grid { gap:0; }
+.workspace-page .workspace-materials-grid>div { padding:13px 16px 13px 0; border-right:1px solid var(--color-border); }
+.workspace-page .workspace-materials-grid>div+div { padding-left:17px; }
+.workspace-page .workspace-materials-grid>div:last-child { border-right:0; }
+.workspace-page .workspace-materials-grid dt { color:var(--color-muted); font-size:10px; letter-spacing:.07em; text-transform:uppercase; }
+.workspace-page .workspace-materials-grid dd { color:var(--color-text); font-size:12px; }
+.workspace-page .workspace-tabs { gap:4px; border:0; margin:0 0 22px; }
+.workspace-page .workspace-tabs button { min-height:39px; padding:8px 14px; border:1px solid transparent; background:transparent; color:var(--color-muted); }
+.workspace-page .workspace-tabs button:hover { background:var(--color-surface-muted); }
+.workspace-page .workspace-tabs button[aria-current="page"] { background:var(--color-navigation); color:#f4f0df; border-color:var(--color-navigation); }
+.workspace-page>[hidden] { display:none!important; }
+.workspace-page .panel { box-shadow:none; }
+@media(max-width:940px) { .fielddesk-overview-body { grid-template-columns:1fr; } .fielddesk-focus { min-height:unset; } }
+@media(max-width:760px) {
+  .fielddesk-overview-topline { padding:10px 15px; }
+  .fielddesk-overview-body { display:block; }
+  .fielddesk-focus,.fielddesk-calendar { padding:22px 17px; }
+  .fielddesk-search-counts { margin-top:20px; }
+  .fielddesk-memory-line { padding:12px 15px; gap:10px 14px; }
+  .fielddesk-memory-line>span:nth-child(2) { flex:1 1 calc(100% - 40px); }
+  .workspace-page .workspace-materials-grid>div { border-right:0; border-bottom:1px solid var(--color-border); padding:10px 0!important; }
+}
+
+/* Fielddesk work surfaces: keep the register and the writing task in view. */
+.fielddesk-shell .page-container { padding-top: 22px; }
+.fielddesk-shell:has(.fielddesk-overview) .page-heading { margin-bottom: 14px; }
+.fielddesk-shell:has(.fielddesk-overview) .page-heading h1 { font-size: clamp(29px, 2.7vw, 37px); }
+.fielddesk-overview { margin-bottom: 15px; }
+.fielddesk-overview-topline { padding: 8px 17px; }
+.fielddesk-overview-body { grid-template-columns: minmax(310px, .95fr) minmax(350px, 1.05fr); }
+.fielddesk-focus { min-height: 0; padding: 17px 20px 14px; }
+.fielddesk-focus .fielddesk-kicker { margin-bottom: 6px; }
+.fielddesk-focus h2 { font-size: clamp(22px, 1.8vw, 28px); }
+.fielddesk-next-reason { margin: 6px 0 8px; font-size: 12px; }
+.fielddesk-open-link { font-size: 12px; }
+.fielddesk-search-counts { margin-top: 12px; padding-top: 10px; }
+.fielddesk-search-counts strong { font-size: 20px; }
+.fielddesk-calendar { padding: 17px 20px 12px; }
+.fielddesk-calendar-heading h2 { font-size: 19px; }
+.fielddesk-calendar-heading>a { width: 27px; height: 27px; }
+.fielddesk-timeline { margin-top: 10px; }
+.fielddesk-timeline li { padding: 7px 0; }
+.fielddesk-timeline time { padding-top: 11px; }
+.fielddesk-memory-line { display: none; }
+.fielddesk-overview .fielddesk-date { letter-spacing: .08em; }
+.create-panel[hidden] { display: none; }
+.create-panel:not([hidden]) { margin: 0 0 14px; padding: 14px 17px; }
+.create-panel .create-body { padding: 0; }
+.create-panel .job-form { grid-template-columns: minmax(0, 1.3fr) minmax(220px, 1fr) auto; align-items: end; gap: 12px; }
+.create-panel .job-form .form-actions { margin: 0; }
+.create-panel .batch-disclosure { grid-column: 1 / -1; }
+.fielddesk-shell .list-panel { margin-top: 0; }
+.fielddesk-shell .list-panel>.section-heading { padding: 8px 0; }
+.fielddesk-shell .list-toolbar { padding: 8px 0 10px; }
+.fielddesk-shell .job-row { min-height: 62px; padding: 9px 8px; }
+.fielddesk-shell .job-row h3 { font-size: 16px; }
+.fielddesk-shell .job-row-meta { gap: 4px 7px; }
+.fielddesk-shell .job-row-actions { gap: 7px 12px; }
+.fielddesk-shell .job-row-actions .button { min-height: 34px; }
+.fielddesk-shell .attention-tabs .button { padding: 9px 14px; }
+
+.workspace-page .breadcrumbs { margin-bottom: 7px; }
+.workspace-page>.fielddesk-opportunity-heading { margin: 0 0 8px; }
+.workspace-page>.fielddesk-opportunity-heading h1 { font-size: clamp(25px, 2.2vw, 32px); line-height: 1.08; }
+.workspace-page>.fielddesk-opportunity-heading .page-description { margin-top: 4px; font-size: 12px; }
+.workspace-page .workspace-materials { margin-bottom: 8px; }
+.workspace-page .workspace-materials-grid>div { padding-top: 8px; padding-bottom: 8px; }
+.workspace-page .workspace-materials-grid dt { font-size: 9px; }
+.workspace-page .workspace-materials-grid dd { margin-top: 3px; font-size: 11px; line-height: 1.35; }
+.workspace-page .workspace-attention-row { margin-top: 5px; }
+.workspace-page .workspace-attention { font-size: 11px; }
+.workspace-page .workspace-tabs { margin-bottom: 12px; border-bottom: 1px solid var(--color-border); }
+.workspace-page .workspace-tabs button { min-height: 34px; padding: 6px 11px; font-size: 12px; }
+
+#writing.fielddesk-question-desk { border: 0; background: transparent; padding: 0; }
+#writing.fielddesk-question-desk>.section-heading { align-items: center; padding: 0 0 7px; margin-bottom: 0; }
+#writing.fielddesk-question-desk>.section-heading h2 { font-family: Georgia, "Iowan Old Style", serif; font-weight: 500; font-size: 23px; }
+#writing.fielddesk-question-desk>.section-heading .section-subtitle { max-width: 650px; font-size: 11px; }
+#writing.fielddesk-question-desk>.section-heading .heading-actions { align-items: center; }
+#writing .question-navigator { padding: 0 0 8px; align-items: center; }
+#writing .question-navigator>.button { min-height: 34px; padding: 6px 10px; font-size: 11px; }
+#writing .question-selector { flex-basis: 300px; }
+#writing .question-selector>span { font-size: 10px; }
+#writing .question-select-trigger { min-height: 36px; padding: 7px 9px; font-size: 12px; }
+#writing .writing-desk { grid-template-columns: minmax(0, 1.65fr) minmax(270px, .85fr); gap: 18px; padding: 0; }
+#writing .writing-editor { border: 0; border-top: 1px solid var(--color-border-strong); border-radius: 0; background: transparent; padding: 13px 0 0; gap: 9px; }
+#writing .writing-editor h3 { max-width: 850px; font-family: Georgia, "Iowan Old Style", serif; font-size: clamp(20px, 1.8vw, 25px); font-weight: 500; line-height: 1.2; }
+#writing .writing-editor>.small-muted { max-width: 850px; margin: 0; font-size: 11px; }
+#writing .writing-editor .field { max-width: 950px; gap: 5px; }
+#writing .writing-editor textarea { min-height: 200px; padding: 13px 15px; font-size: 14px; line-height: 1.65; }
+#writing .fielddesk-question-status { margin: 0 0 7px; color: var(--color-muted); font-size: 10px; line-height: 1.4; }
+#writing .writing-editor .field>label { font-size: 11px; color: var(--color-muted); }
+#writing .fielddesk-answer-actions { display: flex; align-items: center; gap: 10px; }
+#writing .fielddesk-answer-actions>.button-primary { min-height: 38px; }
+#writing .fielddesk-answer-more { position: relative; }
+#writing .fielddesk-answer-more>summary { cursor: pointer; color: var(--color-muted); font-size: 12px; padding: 9px 8px; }
+#writing .fielddesk-answer-more-menu { display: grid; gap: 6px; position: absolute; z-index: 3; top: 100%; left: 0; min-width: 190px; padding: 8px; background: var(--color-surface-elevated); border: 1px solid var(--color-border-strong); box-shadow: 0 9px 25px rgba(10,20,18,.17); }
+#writing .fielddesk-answer-more-menu .button { justify-content: flex-start; min-height: 34px; font-size: 11px; }
+#writing .previous-column { gap: 10px; }
+#writing .previous-writing { border: 0; border-top: 1px solid var(--color-border-strong); border-radius: 0; background: transparent; padding: 11px 0; }
+#writing .previous-writing h4 { font-family: Georgia, "Iowan Old Style", serif; font-weight: 500; font-size: 17px; }
+#writing .fielddesk-question-evidence { border-top: 1px solid var(--color-border); padding-top: 10px; display: grid; gap: 8px; }
+#writing .fielddesk-context-heading { display: flex; align-items: start; justify-content: space-between; gap: 10px; }
+#writing .fielddesk-context-heading h4 { margin: 0; font-family: Georgia, "Iowan Old Style", serif; font-size: 17px; font-weight: 500; }
+#writing .fielddesk-context-heading p { margin: 3px 0 0; color: var(--color-muted); font-size: 10px; line-height: 1.4; }
+#writing .fielddesk-context-heading button { padding: 3px 0; font-size: 11px; white-space: nowrap; }
+#writing .fielddesk-context-heading button.text-link { border:0; background:transparent; color:var(--color-primary); }
+#writing .fielddesk-context-heading button.text-link:hover { text-decoration:underline; text-underline-offset:3px; }
+#writing .fielddesk-evidence-item { display: grid; gap: 4px; padding: 8px 10px; background: var(--color-surface-muted); }
+#writing .fielddesk-evidence-item strong { font-size: 12px; }
+#writing .fielddesk-evidence-item small { color: var(--color-muted); font-size: 10px; }
+#writing .fielddesk-evidence-item p { margin: 0; color: var(--color-muted); font-size: 11px; line-height: 1.45; }
+#writing .fielddesk-context-link { color: var(--color-primary); font-size: 11px; font-weight: 650; text-decoration: none; }
+#writing .fielddesk-context-link:hover { text-decoration: underline; text-underline-offset: 3px; }
+#writing .fielddesk-relevance-note { margin: 0; color: var(--color-muted); font-size: 10px; line-height: 1.4; }
+#writing .fielddesk-writing-match-count { margin:0; color:var(--color-muted); font-size:10px; }
+#writing .capture-tools summary { min-height: 34px; padding: 6px 9px; font-size: 11px; }
+#writing .writing-assist { margin-top: 10px; }
+
+/* Follow-through stays record-first; editors appear only after an explicit action. */
+.application-follow-ups-body { padding: 0 0 14px; }
+.application-follow-ups { padding: 0 16px 16px; }
+.follow-up-context-row { min-height: 22px; margin-bottom: 10px; }
+.follow-up-current-application { margin: 0; color: var(--color-muted); font-size: 11px; }
+.application-record-choice { max-width: 560px; margin: 0; font-size: 11px; }
+.application-record-choice select { min-height: 34px; }
+.follow-up-form { min-width: 0; }
+.application-follow-ups .follow-up-editor { display: grid; align-content: start; gap: 10px; max-width: 760px; margin: 0 0 14px; padding: 13px 15px; border: 1px solid var(--color-border); background: var(--color-surface); }
+.follow-up-editor-heading,.follow-up-record-heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.follow-up-editor-heading h3,.follow-up-record-heading h3 { margin: 0; font: 500 17px/1.2 Georgia,"Iowan Old Style",serif; }
+.follow-up-editor .field { margin: 0; }
+.follow-up-editor .field-hint { font-size: 11px; }
+.follow-up-form-actions { display: flex; align-items: center; gap: 9px; margin: 0; }
+.follow-up-form-actions .button { min-height: 36px; }
+.follow-up-records { display: grid; gap: 14px; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--color-border); }
+.follow-up-record-section { min-width: 0; }
+.follow-up-record-heading { margin-bottom: 2px; }
+.follow-up-record-heading .button { min-height: 32px; padding: 6px 10px; font-size: 11px; }
+.follow-up-empty { margin: 0; padding: 8px 0 3px; }
+.follow-up-list li { align-items: center; padding: 9px 8px; }
+.follow-up-record-content small { color: var(--color-metadata); font-size: 10px; }
+.library-edit-disclosure,.library-alternatives { border-top: 1px solid var(--color-border); }
+.fielddesk-page-answer-library .library-edit-disclosure { margin-top: 14px; }
+.library-edit-disclosure>summary,.library-alternatives>summary { list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 39px; cursor: pointer; color: var(--color-primary); font-size: 12px; font-weight: 650; }
+.library-edit-disclosure>summary::-webkit-details-marker,.library-alternatives>summary::-webkit-details-marker { display: none; }
+.library-edit-disclosure>summary::after,.library-alternatives>summary::after { content: "+"; font-size: 18px; font-weight: 400; }
+.library-edit-disclosure[open]>summary::after,.library-alternatives[open]>summary::after { content: "−"; }
+.library-edit-disclosure>p { margin: 0 0 8px; font-size: 11px; }
+.fielddesk-page-answer-library .library-edit-disclosure .answer-library-edit { margin-top: 0; }
+.fielddesk-page-answer-library .answer-library-edit-actions { display: flex; gap: 8px; flex-wrap: wrap; grid-column: 1 / -1; }
+.library-alternatives { margin-top: 10px; }
+.library-alternatives ul { margin: 0 0 12px; padding: 0 0 0 20px; color: var(--color-muted); font-size: 12px; line-height: 1.5; }
+.library-alternatives li + li { margin-top: 4px; }
+
+@media (max-width: 940px) {
+  .fielddesk-overview-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #writing .writing-desk { grid-template-columns: minmax(0, 1fr) minmax(230px, .8fr); }
+}
+@media (max-width: 760px) {
+  .fielddesk-overview-body { display: block; }
+  .fielddesk-focus { min-height: 0; }
+  .fielddesk-calendar { border-top: 1px solid var(--color-border); }
+  .create-panel .job-form { grid-template-columns: minmax(0, 1fr); }
+  #writing .writing-desk { grid-template-columns: minmax(0, 1fr); }
+  #writing .writing-editor textarea { min-height: 220px; }
+  .follow-up-record-heading { align-items: flex-start; }
+  .follow-up-record-heading .button { white-space: nowrap; }
+}
+
+.fielddesk-resume {
+  margin: 0 0 15px;
+  padding: 4px 0 10px;
+  border-bottom: 1px solid var(--color-border);
+}
+.fielddesk-resume h2 { margin: 0 0 8px; font-size: 1.1rem; }
+.fielddesk-resume ul { display: grid; padding: 0; margin: 0; list-style: none; }
+.fielddesk-resume li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 8px 0;
+}
+.fielddesk-resume li + li { border-top: 1px solid var(--color-border); }
+
+/* Fielddesk gives ongoing work the lead and leaves administration in the list. */
+.fielddesk-shell .page-heading h1 { font: 700 clamp(26px, 3vw, 36px)/1.12 system-ui, sans-serif; letter-spacing: -.035em; }
+.fielddesk-shell .fielddesk-resume { margin: 0 0 22px; padding: 0 0 12px; border-bottom: 1px solid var(--color-border); }
+.fielddesk-shell .fielddesk-resume h2,
+.fielddesk-work-queue h2 { margin: 0 0 8px; font: 650 16px/1.35 system-ui, sans-serif; }
+.fielddesk-resume .resume-role, .fielddesk-work-queue .resume-role { font-size: 16px; color: var(--color-text); font-weight: 650; }
+.fielddesk-shell .fielddesk-resume li { padding: 10px 0; }
+.fielddesk-shell .fielddesk-resume .small-muted, .fielddesk-work-queue .small-muted { font-size: 13px; }
+.fielddesk-work-queue {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 22px;
+}
+.fielddesk-work-queue > section {
+  min-width: 0;
+  min-height: 130px;
+  padding: 16px 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+}
+.fielddesk-work-queue > section > .text-link { margin-top: 8px; padding: 4px 0; }
+@media (max-width: 1020px) {
+  .fielddesk-work-queue { grid-template-columns: minmax(0, 1fr); }
+}
+.fielddesk-work-queue p { margin: 3px 0 0; }
+.fielddesk-work-queue .fielddesk-calendar-heading a { width: auto; height: auto; padding: 4px 0; border: 0; font-size: 13px; white-space: nowrap; }
+.fielddesk-work-queue .fielddesk-timeline { margin: 0; }
+.fielddesk-work-queue .fielddesk-timeline li { grid-template-columns: minmax(0, 1fr) auto; padding-inline: 0; }
+.desk-references-inline > summary { display: none; }
+
+/* Current work and scheduled follow-through share the first view. The
+   opportunity collection stays below them with its own search and filters. */
+.fielddesk-shell .fielddesk-start {
+  display: grid;
+  grid-template-columns: minmax(0, 1.7fr) minmax(255px, 1fr);
+  gap: clamp(24px, 4vw, 52px);
+  align-items: start;
+  margin: 10px 0 42px;
+}
+.fielddesk-shell .fielddesk-resume { padding: 0; border: 0; margin: 0; }
+.fielddesk-shell .fielddesk-start h2 {
+  width: auto;
+  margin: 0;
+  padding: 0 0 10px;
+  font: 640 16px/1.3 system-ui, sans-serif;
+}
+.fielddesk-start .fielddesk-resume li { padding: 15px 0; border-top: 1px solid var(--color-border); }
+.fielddesk-start .fielddesk-resume li .resume-role { font-size: 17px; text-decoration: none; }
+.fielddesk-start .fielddesk-resume li .resume-role:hover { text-decoration: underline; }
+.fielddesk-employer { color: var(--color-muted); margin-top: 2px; }
+.fielddesk-progress { margin-top: 6px; color: var(--color-primary); font-size: 13px; }
+.fielddesk-suggestion { border-top: 1px solid var(--color-border); padding-top: 15px; }
+.fielddesk-start .fielddesk-suggestion h2 { padding-bottom: 5px; }
+.fielddesk-suggestion p { margin: 0; }
+.fielddesk-follow-through { border-inline-start: 1px solid var(--color-border); padding-inline-start: clamp(20px, 3vw, 38px); }
+.fielddesk-follow-through .fielddesk-timeline { margin: 0 0 12px; }
+.fielddesk-follow-through .fielddesk-timeline li {
+  display: block;
+  border-top: 1px solid var(--color-border);
+  padding: 11px 0;
+}
+.fielddesk-follow-through .fielddesk-timeline li a { display: grid; gap: 2px; }
+.fielddesk-follow-through .fielddesk-date { color: var(--color-primary); font-size: 12px; font-weight: 600; }
+.fielddesk-follow-through .fielddesk-submissions { font-size: 13px; padding-inline: 0; }
+.fielddesk-shell #saved-jobs-title { font: 640 19px/1.3 system-ui, sans-serif; margin: 0 0 11px; }
+.fielddesk-shell .attention-tabs .button { border-radius: 0; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--color-muted); }
+.fielddesk-shell .attention-tabs .button[aria-pressed="true"] { border-color: var(--color-primary); color: var(--color-text); }
+.fielddesk-shell .attention-tabs .button:hover { background: var(--color-hover); }
+@media (max-width: 965px) {
+  .fielddesk-shell .fielddesk-start { grid-template-columns: minmax(0, 1fr); margin-bottom: 30px; }
+  .fielddesk-follow-through { padding-inline-start: 0; border-inline-start: 0; }
+}
+
+#cover-letters textarea {
+  font: 15px/1.65 system-ui, sans-serif;
+  padding: 14px 16px;
+  resize: vertical;
+}
+.follow-up-record-heading h3, .follow-up-editor-heading h3 { font: 630 15px/1.35 system-ui, sans-serif; }
+.follow-up-list li { padding-inline: 0; }
+.follow-up-record-content strong, .fielddesk-follow-through .fielddesk-timeline li strong { font-size: 14px; }
+.follow-up-record-content span, .follow-up-record-content small { font-size: 12px; }
+@media (min-width: 1120px) {
+  .follow-up-records { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; }
+}
+@media (min-width: 820px) {
+  .app-shell { grid-template-columns: 190px minmax(0, 1fr); }
+  .fielddesk-sidebar .brand-dark { width: 122px; }
+  .app-main > .topbar { height: 36px; min-height: 36px; flex-basis: 36px; border-bottom: 0; }
+}
+
+#history > .application-follow-ups:first-child { margin-top: 0; border-top: 0; }
+#history > .application-follow-ups:first-child + #submission { margin-top: 16px; }

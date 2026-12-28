@@ -1,3 +1,6 @@
+import { fetchQuestions } from "../application-workspace/writingApi";
+import { fetchWorkspace, type WorkspaceReadiness } from "../application-workspace/api";
+import { yourmoveDesktop } from "../../shared/yourmoveDesktop";
 import { AppNavigation, AppTopbar } from "../../shared/AppNavigation";
 import { ATSPlatformIcon } from "../../shared/ATSPlatformIcon";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -19,6 +22,15 @@ import {
 type StageFilter = "active" | "all" | "review" | "ready" | "applied" | "closed";
 type AttentionFilter = "focus" | "saved" | "history";
 type SortKey = "priority" | "newest" | "company";
+
+function formatFollowUpWhen(value: string, hasTime: boolean): string {
+  if (value === "") return "No due date";
+  const parsed = new Date(hasTime ? value : `${value}T12:00:00`);
+  if (Number.isNaN(parsed.valueOf())) return value;
+  return parsed.toLocaleString(undefined, hasTime
+    ? { dateStyle: "medium", timeStyle: "short" }
+    : { dateStyle: "medium" });
+}
 
 const STAGE_FILTERS: { value: StageFilter; label: string }[] = [
   { value: "active", label: "Still to work on" },
@@ -50,10 +62,58 @@ function isClosed(job: OpportunityJob): boolean {
   return job.stage === "closed";
 }
 
+function ResumeApplicationRow({ job, suggestion }: { job: OpportunityJob; suggestion?: string }) {
+  const [readiness, setReadiness] = useState<WorkspaceReadiness | null>(null);
+  const [progress, setProgress] = useState<{ saved: number; open: number } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void fetchWorkspace(job.id).then((workspace) => {
+      if (active) setReadiness(workspace.readiness);
+    }).catch(() => {});
+    void fetchQuestions(job.id).then(({ progress: current }) => {
+      if (active) setProgress(current);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [job.id]);
+
+  const open = progress?.open ?? 0;
+  const saved = progress?.saved ?? 0;
+  const details = [
+    open > 0 && `${open} to answer`,
+    saved > 0 && `${saved} saved`,
+    readiness && (readiness.resumeReady ? "Résumé selected" : "Choose résumé"),
+    readiness?.coverLetterSaved && "Letter saved",
+  ].filter(Boolean).join(" · ");
+
+  return (
+    <li>
+      <div>
+        <a className="resume-role" href={`/jobs/${job.id}`}>{job.displayTitle}</a>
+        <div className="fielddesk-employer">{job.companyOrHost}</div>
+        {details && <div className="fielddesk-progress">{details}</div>}
+        {suggestion && <div className="small-muted">{suggestion}</div>}
+      </div>
+      <a className="button button-secondary" href={`/jobs/${job.id}`} aria-label={`Resume ${job.displayTitle}`}>Resume application</a>
+    </li>
+  );
+}
+
 export function OpportunitiesPage(): React.JSX.Element {
   const [data, setData] = useState<OpportunitiesResponse | null>(null);
   const [loadError, setLoadError] = useState<string>("");
   const [loading, setLoading] = useState<boolean>(true);
+  const [recentVisits, setRecentVisits] = useState<{ id: number; posting: string }[]>([]);
+
+  useEffect(() => {
+    void yourmoveDesktop?.recentApplications().then(setRecentVisits).catch(() => {});
+  }, []);
+
+  const recentApplications = recentVisits.flatMap(({ id, posting }) => {
+    const job = data?.jobs.find((item) => item.id === id && item.url === posting);
+    return job && !isApplied(job) && !isClosed(job) ? [job] : [];
+  });
+
 
   const [query, setQuery] = useState<string>("");
   const [attention, setAttention] = useState<AttentionFilter>("focus");
@@ -124,6 +184,40 @@ export function OpportunitiesPage(): React.JSX.Element {
   }, [reload]);
 
   useEffect(() => {
+    const added = new Set(bulkResult?.items.filter((item) => item.status === "added").map((item) => item.jobId));
+    const pending = data?.jobs.filter((job) => added.has(job.id) && job.sourceStatus === "not_checked") ?? [];
+    if (pending.length === 0) return;
+    let cancelled = false;
+    let timer: ReturnType<typeof setTimeout>;
+    const deadline = Date.now() + 6 * 60_000;
+
+    const refreshImportedDetails = async () => {
+      try {
+        const updated = await fetchOpportunities();
+        if (cancelled) return;
+        const stillPending = new Set(updated.jobs
+          .filter((job) => job.sourceStatus === "not_checked")
+          .map((job) => job.id));
+        if (pending.some((job) => !stillPending.has(job.id))) {
+          // Discard this snapshot if a user action has already refreshed the list.
+          setData((current) => current === data ? updated : current);
+          return;
+        }
+      } catch {
+        // Posting checks owns the durable status and retry path.
+      }
+      if (!cancelled && Date.now() < deadline) {
+        timer = setTimeout(() => void refreshImportedDetails(), 2000);
+      }
+    };
+    timer = setTimeout(() => void refreshImportedDetails(), 2000);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [bulkResult, data]);
+
+  useEffect(() => {
     const applyPlacementHash = () => {
       // Closure-notice navigation targets: the workspace links here so a
       // retired job is one click away without auto-navigation.
@@ -186,6 +280,13 @@ export function OpportunitiesPage(): React.JSX.Element {
     });
     return ordered;
   }, [data, query, attention, stage, sort]);
+
+  const highlightedJob = data?.next ? data.jobs.find((job) => job.id === data.next?.jobId) : undefined;
+  const nextRationale = data?.next
+    ? highlightedJob?.priority === "high"
+      ? `You marked this role high priority. ${data.next.reason}`
+      : data.next.reason
+    : "";
 
   // Selections never leak across views: only jobs in the current visible
   // rows/view/filter stay selected, so hidden jobs are never moved or
@@ -498,7 +599,7 @@ export function OpportunitiesPage(): React.JSX.Element {
   }, [reload]);
 
   return (
-    <div className="app-shell">
+    <div className="app-shell fielddesk-shell opportunities-page">
       <a className="skip-link" href="#main-content">
         Skip to content
       </a>
@@ -508,20 +609,19 @@ export function OpportunitiesPage(): React.JSX.Element {
         <main id="main-content" className="page-container">
           <div className="page-heading">
             <div>
-              <h1>Opportunities</h1>
-              <p className="page-description">Choose an opportunity to continue.</p>
+                <h1>Fielddesk</h1>
             </div>
             <div className="heading-actions">
-              <a className="text-link" href="/resumes">
-                Document library
-              </a>
-              <a
-                className={data?.next ? "button button-secondary" : "button button-primary"}
-                href="#add-opportunity"
-                onClick={() => setCreateOpen(true)}
-              >
-                + Add opportunity
-              </a>
+              <a className="text-link" href="#saved-jobs-title">Browse saved opportunities</a>
+                <button
+                  className={data?.next ? "button button-secondary" : "button button-primary"}
+                  type="button"
+                  aria-expanded={createOpen}
+                  aria-controls="add-opportunity"
+                  onClick={() => setCreateOpen((open) => !open)}
+                >
+                  {createOpen ? "Close intake" : "Add opportunity"}
+                </button>
             </div>
           </div>
 
@@ -537,127 +637,60 @@ export function OpportunitiesPage(): React.JSX.Element {
 
           {data && (
             <>
-              {data.total > 0 && (
-              <section className="panel opportunity-dashboard" aria-labelledby="opportunity-progress-title">
-                <div className="queue-progress">
-                  <h2 className="visually-hidden" id="opportunity-progress-title">
-                    Queue progress
-                  </h2>
-                  <div className="progress-metrics">
-                    <button
-                      type="button"
-                      className="progress-metric progress-remaining"
-                      onClick={() => {
-                        setAttention("focus");
-                        setStage("all");
-                        setQuery("");
-                      }}
-                    >
-                      <strong>{focusCount}</strong> <span>in Focus</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="progress-metric"
-                      onClick={() => {
-                        setAttention("saved");
-                        setStage("all");
-                        setQuery("");
-                      }}
-                    >
-                      <strong>{savedCount}</strong> <span>saved for later</span>
-                    </button>
-                    <button
-                      type="button"
-                      className="progress-metric"
-                      onClick={() => {
-                        setAttention("history");
-                        setStage("all");
-                        setQuery("");
-                      }}
-                    >
-                      <strong>{historyCount}</strong> <span>in history</span>
-                    </button>
-                    <div className="progress-metric">
-                      <strong>{data.recordedToday}</strong> <span>recorded today</span>
-                    </div>
-                    <a className="progress-metric" href="/applications">
-                      <strong>{data.applied}</strong> <span>recorded overall</span>
-                    </a>
-                  </div>
-                  <details className="queue-details">
-                    <summary>Progress details</summary>
-                    {data.queueTotal > 0 ? (
+              <div className="fielddesk-start">
+                <div className="fielddesk-current">
+                  {recentApplications.length > 0 && (
+                    <section className="fielddesk-resume" aria-labelledby="resume-applications">
+                      <h2 id="resume-applications">Continue applications</h2>
+                      <ul>
+                        {recentApplications.slice(0, 3).map((job) => (
+                          <ResumeApplicationRow key={job.id} job={job}
+                            suggestion={data.next?.jobId === job.id ? nextRationale : undefined} />
+                        ))}
+                      </ul>
+                    </section>
+                  )}
+                  <section className="fielddesk-suggestion" aria-labelledby="next-opportunity">
+                    <h2 id="next-opportunity">Suggested opportunity</h2>
+                    {data.next && !recentApplications.slice(0, 3).some((job) => data.next?.jobId === job.id) ? (
                       <>
-                        <div className="queue-progress-caption">
-                          <span>Current queue</span>
-                          <strong>{data.recordedPercent}% recorded</strong>
-                        </div>
-                        <progress
-                          className="queue-progress-bar"
-                          value={data.applied}
-                          max={data.queueTotal}
-                          aria-label="Applications recorded out of Focus plus recorded submissions"
-                        >
-                          {data.applied} of {data.queueTotal}
-                        </progress>
-                        <p className="queue-progress-note">
-                          {data.applied} of {data.queueTotal} opportunities in Focus plus recorded
-                          submissions. Saved for Later and other History never count as outstanding
-                          work.
-                        </p>
+                        <a className="resume-role fielddesk-suggestion-role" href={data.next.href}>{data.next.title}</a>
+                        <p className="small-muted">{[data.next.company, nextRationale].filter(Boolean).join(" · ")}</p>
                       </>
                     ) : (
-                      <p className="queue-progress-note">
-                        Save an opportunity to start your next application.
-                      </p>
+                      <p className="small-muted">{data.next ? "In your applications above." : "No opportunity suggested."}</p>
                     )}
-                  </details>
+                  </section>
                 </div>
-                <div className="dashboard-next">
-                  {data.next ? (
-                    <>
-                      <div className="dashboard-next-identity">
-                        <p className="eyebrow">Suggested next opportunity</p>
-                        <h2>{data.next.title}</h2>
-                        <p className="dashboard-next-company">{data.next.company}</p>
-                      </div>
-                      <p className="dashboard-next-reason">{data.next.reason}</p>
-                      <a className="button button-primary" href={data.next.href}>
-                        {data.next.label} <span aria-hidden="true">→</span>
-                      </a>
-                    </>
-                  ) : data.applied > 0 ? (
-                    <>
-                      <div className="dashboard-next-identity">
-                        <p className="eyebrow">CURRENT QUEUE COMPLETE</p>
-                        <h2>Your applications are recorded.</h2>
-                        <p className="small-muted">
-                          Review your history or save another opportunity to keep going.
-                        </p>
-                      </div>
-                      <a className="button button-secondary" href="/applications">
-                        Review applications →
-                      </a>
-                    </>
-                  ) : null}
-                </div>
-              </section>
-              )}
+                <section className="fielddesk-follow-through" aria-labelledby="fielddesk-calendar-title">
+                  <div className="fielddesk-calendar-heading">
+                    <h2 id="fielddesk-calendar-title">Interviews and next actions</h2>
+                  </div>
+                  {data.upcomingInterviews.length + data.outstandingActions.length > 0 ? (
+                    <ol className="fielddesk-timeline">
+                      {[...data.upcomingInterviews.map((row) => ({ ...row, kind: "Interview" })), ...data.outstandingActions.map((row) => ({ ...row, kind: "Next action" }))]
+                        .sort((a, b) => Number(!a.when) - Number(!b.when) || a.when.localeCompare(b.when))
+                        .map((row) => (
+                          <li key={`${row.kind}-${row.jobId}-${row.id}`}>
+                            <a href={row.href}>
+                              <span className="fielddesk-date">{formatFollowUpWhen(row.when, row.kind === "Interview")}</span>
+                              <strong>{row.detail}</strong>
+                              <span className="small-muted">{row.kind} · {row.title}</span>
+                            </a>
+                          </li>
+                        ))}
+                    </ol>
+                  ) : <p className="small-muted">No upcoming interviews or open actions.</p>}
+                  <a className="text-link fielddesk-submissions" href="/applications">Submission history</a>
+                </section>
+              </div>
 
-              <details
+              <section
                 className="panel create-panel"
                 id="add-opportunity"
-                open={createOpen}
-                onToggle={(event) => setCreateOpen(event.currentTarget.open)}
+                hidden={!createOpen}
+                aria-label="Add an opportunity"
               >
-                <summary>
-                  <span className="create-summary-text">
-                    <strong>Add an opportunity</strong>
-                  </span>
-                  <span className="summary-chevron" aria-hidden="true">
-                    ⌄
-                  </span>
-                </summary>
                 <div className="create-body">
                   <p className="small-muted create-helper">
                     Paste a job posting link to save it locally. New postings land in Saved for
@@ -761,8 +794,7 @@ export function OpportunitiesPage(): React.JSX.Element {
                         )}
                         {bulkResult.enrichment && bulkResult.enrichment.total > 0 && (
                           <p role="status">
-                            {bulkResult.enrichment.total} {bulkResult.enrichment.total === 1 ? "opportunity is" : "opportunities are"} checking public posting details
-                            {bulkResult.enrichment.started ? " automatically." : " — another metadata check is already running or paused, so these stay unchecked for now."}{" "}
+                            YourMove checks public posting details in the background.{" "}
                             <a href="/enrichment">Posting checks →</a>
                           </p>
                         )}
@@ -798,14 +830,12 @@ export function OpportunitiesPage(): React.JSX.Element {
                       )}
                   </details>
                 </div>
-              </details>
+              </section>
 
               <section className="panel list-panel" aria-labelledby="saved-jobs-title">
                 <div className="section-heading">
                   <div>
-                    <h2 id="saved-jobs-title" className="visually-hidden">
-                      Saved opportunities
-                    </h2>
+                    <h2 id="saved-jobs-title" tabIndex={-1}>Saved opportunities</h2>
                     <div className="attention-tabs" role="group" aria-label="Opportunity views">
                       <button
                         type="button"
@@ -1089,13 +1119,20 @@ export function OpportunitiesPage(): React.JSX.Element {
                               </button>
                             )}
                             <a className="button button-primary row-primary" href={`/jobs/${job.id}`}>
-                              Open workspace <span aria-hidden="true">→</span>
+                              {recentApplications.some((item) => item.id === job.id) ? "Resume application" : "Open workspace"} <span aria-hidden="true">→</span>
                             </a>
                           </div>
                         </article>
                       );
                     })}
-                    {visibleJobs.length === 0 && (
+                    {visibleJobs.length === 0 && attention === "focus" && focusCount === 0 && savedCount > 0 ? (
+                      <div className="empty-state">
+                        <h3>Nothing in Focus</h3>
+                        <button className="button button-secondary" type="button" onClick={() => { setAttention("saved"); setQuery(""); setStage("all"); }}>
+                          View Saved for Later
+                        </button>
+                      </div>
+                    ) : visibleJobs.length === 0 && (
                       <div className="empty-state">
                         <h3>{data.total === 0 ? "Save your first opportunity" : "No matching opportunities"}</h3>
                         <p>{data.total === 0 ? "Add a job posting to begin." : "Try a different search or stage."}</p>

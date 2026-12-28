@@ -1,3 +1,4 @@
+import { ApplicationDraftReferences } from "./ApplicationDraftReferences";
 // S2 question desk: one working question, a comfortable editor, and visible
 // previous writing at the point of need. Go stays authoritative for
 // validation, durable saves, and reuse eligibility.
@@ -15,6 +16,7 @@ import {
   fetchBrief,
   fetchQuestions,
   captureQuestions,
+  promoteToLibrary,
   saveAnswer,
   saveManualAnswer,
   type AssistanceSnapshot,
@@ -23,14 +25,16 @@ import {
   type WritingQuestion,
 } from "./writingApi";
 import { browserAction } from "./continuationApi";
+import { ReusableWritingDialog } from "./ReusableWritingDialog";
 import { PreviousWriting, type PendingSource } from "./PreviousWriting";
 import { setUnsaved } from "../../shared/unsaved";
+import { fetchStudioEvidence, type StudioEvidenceRecord } from "../career/studioApi";
 
-function questionId(q: WritingQuestion): string {
+export function questionId(q: WritingQuestion): string {
   return `${q.isEarly ? "early" : "live"}:${q.key}`;
 }
 
-function triageOf(q: WritingQuestion): string {
+export function triageOf(q: WritingQuestion): string {
   if (q.triageCategory !== "") return q.triageCategory;
   return q.editable ? "answer" : "review";
 }
@@ -93,22 +97,33 @@ function QuestionEditor({
   );
 }
 
+export interface PreparationRequest {
+  questionId: string;
+  showReferences: boolean;
+}
+
 export function WritingSection({
   jobId,
   destination,
   onMaterialSaved,
   readOnly,
   active,
-  discoveryStatus,
+  discoveryStatus = "",
   onRetryDiscovery,
+  onDraftChange,
+  embeddedDesk = false,
+  preparationRequest,
 }: {
   jobId: number;
   destination: string;
   onMaterialSaved: () => void;
   readOnly: boolean;
   active: boolean;
-  discoveryStatus: string;
-  onRetryDiscovery: () => void;
+  discoveryStatus?: string;
+  onRetryDiscovery?: () => void;
+  onDraftChange?: (dirty: boolean) => void;
+  embeddedDesk?: boolean;
+  preparationRequest?: PreparationRequest | null;
 }): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<QuestionsSnapshot | null>(null);
   const [captureBusy, setCaptureBusy] = useState(false);
@@ -119,6 +134,8 @@ export function WritingSection({
   const [loadError, setLoadError] = useState<string>("");
   const [selectedId, setSelectedId] = useState<string>("");
   const selectedIdRef = useRef("");
+  const referencesRef = useRef<HTMLDetailsElement>(null);
+  const handledPreparation = useRef<PreparationRequest | null>(null);
   selectedIdRef.current = selectedId;
   const [draft, setDraft] = useState<string>("");
   const [dirty, setDirty] = useState<boolean>(false);
@@ -130,6 +147,8 @@ export function WritingSection({
   const dirtyRef = useRef(false);
   dirtyRef.current = dirty;
   const [saveError, setSaveError] = useState<string>("");
+  const [retaining, setRetaining] = useState(false);
+  const [retainedEntryId, setRetainedEntryId] = useState(0);
   const [saveNotice, setSaveNotice] = useState<string>("");
   const [navNotice, setNavNotice] = useState<string>("");
   const [saving, setSaving] = useState<boolean>(false);
@@ -144,6 +163,11 @@ export function WritingSection({
   const [copyNotice, setCopyNotice] = useState<string>("");
   const [copyFallback, setCopyFallback] = useState<string>("");
   const [assistance, setAssistance] = useState<AssistanceSnapshot | null>(null);
+  const [evidenceRecords, setEvidenceRecords] = useState<StudioEvidenceRecord[] | null>(null);
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
+  const [evidenceBusy, setEvidenceBusy] = useState(false);
+  const [evidenceError, setEvidenceError] = useState("");
+  const [evidenceQuery, setEvidenceQuery] = useState("");
   const [assistBusy, setAssistBusy] = useState<boolean>(false);
   const [assistError, setAssistError] = useState<string>("");
   const [assistOpen, setAssistOpen] = useState<boolean>(false);
@@ -177,7 +201,7 @@ export function WritingSection({
       // default; an explicit selection is never overridden here.
       if (selectedIdRef.current === "") {
         const tasks = (next.questions ?? []).filter((q) => (q.triageCategory !== "" ? q.triageCategory : q.editable ? "answer" : "review") === "answer");
-        const firstOpen = tasks.find((q) => q.value === "") ?? tasks[0];
+        const firstOpen = tasks.find((q) => q.value === "" || q.libraryAutoPrepared) ?? tasks[0];
         if (firstOpen) setSelectedId(`${firstOpen.isEarly ? "early" : "live"}:${firstOpen.key}`);
       }
       setAssistance(null);
@@ -281,7 +305,7 @@ export function WritingSection({
     const resolved = selectedId === "" ? undefined : allQuestions.find((q) => questionId(q) === selectedId);
     if (resolved && triageOf(resolved) === "answer") return;
     const tasks = allQuestions.filter((q) => triageOf(q) === "answer");
-    const firstOpen = tasks.find((q) => q.value === "") ?? tasks[0];
+    const firstOpen = tasks.find((q) => q.value === "" || q.libraryAutoPrepared) ?? tasks[0];
     if (firstOpen && questionId(firstOpen) !== selectedId) setSelectedId(questionId(firstOpen));
   }, [loading, selectedId, allQuestions]);
 
@@ -289,13 +313,14 @@ export function WritingSection({
     // Report answer drafts to the desktop close guard; the in-app
     // question switcher already blocks on the same dirty flag.
     setUnsaved("answers", dirty);
+    onDraftChange?.(dirty);
     if (!dirty) return;
     const guard = (event: BeforeUnloadEvent) => {
       event.preventDefault();
     };
     window.addEventListener("beforeunload", guard);
     return () => window.removeEventListener("beforeunload", guard);
-  }, [dirty]);
+  }, [dirty, onDraftChange]);
 
   const discardEdits = useCallback(() => {
     if (!selected) return;
@@ -329,6 +354,21 @@ export function WritingSection({
     [dirty, selectedId],
   );
 
+  useEffect(() => {
+    if (!active || !preparationRequest || handledPreparation.current === preparationRequest || !snapshot || dirty) return;
+    const target = allQuestions.find((q) => questionId(q) === preparationRequest.questionId && triageOf(q) === "answer");
+    if (!target) return;
+    if (questionId(target) !== selectedId) {
+      pickQuestion(target);
+      return;
+    }
+    handledPreparation.current = preparationRequest;
+    if (preparationRequest.showReferences && referencesRef.current) {
+      referencesRef.current.open = true;
+    }
+    document.getElementById("writing-answer")?.focus();
+  }, [active, allQuestions, dirty, pickQuestion, preparationRequest, selectedId, snapshot]);
+
   const handleUseAsDraft = useCallback(
     (answer: string, origin: PendingSource | null, label: string) => {
       if (!selected) return;
@@ -341,7 +381,7 @@ export function WritingSection({
       setDirty(dirtyRef.current);
       setPendingOrigin(origin);
       setPendingSourceLabel(label);
-      setSaveNotice(origin ? `Started from ${label}. Review employer-specific wording, then save.` : "");
+      setSaveNotice("");
       setSaveError("");
     },
     [selected, dirty, draft],
@@ -354,12 +394,12 @@ export function WritingSection({
     setDirty(dirtyRef.current);
     setPendingOrigin(replaceCandidate.origin);
     setPendingSourceLabel(replaceCandidate.label);
-    setSaveNotice(`Started from ${replaceCandidate.label}. Review employer-specific wording, then save.`);
+    setSaveNotice("");
     setSaveError("");
     setReplaceCandidate(null);
   }, [selected, replaceCandidate]);
 
-  const handleSave = useCallback(async (toLibrary = false) => {
+  const handleSave = useCallback(async () => {
     if (!selected || !snapshot?.editingAllowed || readOnly) return;
     setSaveError("");
     setSaveNotice("");
@@ -376,7 +416,6 @@ export function WritingSection({
           question: questionChanged ? questionDraft.trim() : undefined,
           answer: draft,
           revision: baselineRevision,
-          save_to_library: toLibrary,
           origin_entry_id: autoEntryId || undefined,
           origin_revision: autoRevision || undefined,
         });
@@ -387,13 +426,12 @@ export function WritingSection({
         setReplaceCandidate(null);
         setEditingQuestionText(false);
         setBaselineRevision(result.question.revision);
-        setSaveNotice(toLibrary ? "Saved for this application and available in the Answer Library." : "Saved for this application only. Complete it on the employer website yourself; nothing was filled automatically.");
+        setSaveNotice("Saved for this application only.");
         onMaterialSaved();
         await reload();
         return;
       }
       const result = await saveAnswer(jobId, {
-        save_to_library: toLibrary,
         question_key: selected.key,
         revision: baselineRevision,
         destination,
@@ -412,7 +450,7 @@ export function WritingSection({
       setPendingOrigin(null);
       setReplaceCandidate(null);
       setBaselineRevision(result.revision);
-      setSaveNotice(toLibrary ? "Saved for this application and available in the Answer Library. Existing reusable answers remain unchanged; edit them explicitly in the library." : "Saved for this application only. Nothing was filled on the employer website.");
+      setSaveNotice("Saved for this application only.");
       onMaterialSaved();
       await reload();
       void result;
@@ -422,6 +460,22 @@ export function WritingSection({
       setSaving(false);
     }
   }, [selected, snapshot, jobId, destination, draft, reusable, baselineRevision, pendingOrigin, reload, onMaterialSaved, readOnly, editingQuestionText, questionDraft]);
+
+  async function retainSavedAnswer() {
+    if (!selected || dirtyRef.current || saving || retaining) return;
+    setRetaining(true);
+    setSaveError("");
+    try {
+      const retained = await promoteToLibrary(jobId, {
+        question_key: selected.key, revision: selected.revision, early: selected.isEarly, manual: selected.isManual,
+      });
+      setRetainedEntryId(retained.entryId);
+    } catch (reason) {
+      setSaveError(reason instanceof Error ? reason.message : "Unable to keep reusable writing.");
+    } finally {
+      setRetaining(false);
+    }
+  }
 
   const handleAddManualQuestion = useCallback(async () => {
     if (!snapshot?.editingAllowed || readOnly || manualQuestionText.trim() === "") return;
@@ -514,6 +568,25 @@ export function WritingSection({
       setAssistBusy(false);
     }
   }, [selected, jobId, destination]);
+
+  const browseReviewedEvidence = useCallback(async () => {
+    if (evidenceOpen) {
+      setEvidenceOpen(false);
+      return;
+    }
+    setEvidenceOpen(true);
+    if (evidenceRecords !== null) return;
+    setEvidenceBusy(true);
+    setEvidenceError("");
+    try {
+      const records = await fetchStudioEvidence();
+      setEvidenceRecords(records.filter((record) => record.status === "reviewed"));
+    } catch (error) {
+      setEvidenceError(error instanceof Error ? error.message : "Unable to load reviewed Career Evidence.");
+    } finally {
+      setEvidenceBusy(false);
+    }
+  }, [evidenceOpen, evidenceRecords]);
 
   const handleReview = useCallback(async () => {
     if (!selected) return;
@@ -631,7 +704,11 @@ export function WritingSection({
 
   const selectedIndex = selected ? answerTasks.findIndex((q) => questionId(q) === selectedId) : -1;
   const staleBaseline = selected !== null && selected.revision !== baselineRevision && dirty;
-  const canSave = selected !== null && (dirty || (reusable && selected.reusableEligible)) && selected.editable && snapshot.editingAllowed && !readOnly;
+  const canSave = selected !== null && (dirty || selected.libraryAutoPrepared || (reusable && selected.reusableEligible)) && selected.editable && snapshot.editingAllowed && !readOnly;
+  const evidenceMatches = (evidenceRecords ?? []).filter((record) => {
+    const needle = evidenceQuery.trim().toLocaleLowerCase();
+    return needle === "" || `${record.title} ${record.situation} ${record.actions} ${record.employer_context} ${record.role_context} ${record.technologies}`.toLocaleLowerCase().includes(needle);
+  });
 
   // Capture, refresh, and manual entry stay fully available but visually
   // secondary beside the primary View Application action while a question is
@@ -639,7 +716,7 @@ export function WritingSection({
   // so discovery and manual entry are the obvious next step.
   const supportActions = (
     <>
-      <button className="button button-secondary" type="button" disabled={captureBusy || readOnly || !snapshot.editingAllowed || !snapshot.ownsPosting} onClick={async () => {            setCaptureBusy(true);
+      {!embeddedDesk && <button className="button button-secondary" type="button" disabled={captureBusy || readOnly || !snapshot.editingAllowed || !snapshot.ownsPosting} onClick={async () => {            setCaptureBusy(true);
         setCaptureNotice("");
         try {
           await captureQuestions(jobId);
@@ -649,7 +726,7 @@ export function WritingSection({
         } finally { setCaptureBusy(false); }
       }}>
         {captureBusy ? "Opening capture browser…" : "Capture application questions"}
-      </button>
+      </button>}
       <button className="button button-secondary" type="button" disabled={dirty} onClick={() => void reload()}>
         Refresh questions
       </button>
@@ -662,21 +739,36 @@ export function WritingSection({
   );
 
   return (
-    <section className="panel" aria-labelledby="writing-title" id="writing">
+    <section className="panel fielddesk-question-desk" aria-labelledby="writing-title" id="writing">
+      {retainedEntryId > 0 && <ReusableWritingDialog entryId={retainedEntryId} onClose={() => {
+        setRetainedEntryId(0);
+        void reload();
+      }} />}
       <div className="section-heading">
         <div>
           <h2 id="writing-title">Questions</h2>
-          <p className="section-subtitle">
+          {!embeddedDesk && <p className="section-subtitle">
             {snapshot.available
               ? snapshot.activeContext === "live"
                 ? `${snapshot.source}. Answers save locally. Nothing is filled on the employer site.`
                 : `${snapshot.source}. Preview only — not yet verified on your live form.`
               : "Saved writing below is preserved."}
             {snapshot.partial ? " Partial inspection." : ""}
-          </p>
+          </p>}
+          {embeddedDesk && (
+            <>
+              {snapshot.partial && <p className="section-subtitle">Only some questions were observed.</p>}
+              <details className="question-provenance">
+                <summary>Question sources and capture status</summary>
+                <p>{snapshot.source || "No employer form has been observed for this question list."}</p>
+                {snapshot.captureState?.message && <p>{snapshot.captureState.message}</p>}
+                {snapshot.activeContext === "early" && <p>Published preview. Check these questions on the employer form.</p>}
+              </details>
+            </>
+          )}
         </div>
         <div className="heading-actions">
-          <button className="button" type="button" disabled={viewBusy || readOnly || !snapshot.editingAllowed || !snapshot.ownsPosting} onClick={async () => {
+          {!embeddedDesk && <button className="button" type="button" disabled={viewBusy || readOnly || !snapshot.editingAllowed || !snapshot.ownsPosting} onClick={async () => {
             setViewBusy(true);
             setViewNotice("");
             try {
@@ -691,10 +783,10 @@ export function WritingSection({
             } finally { setViewBusy(false); }
           }}>
             {viewBusy ? "Opening…" : snapshot.browserActive ? "Return to Application" : "View Application"}
-          </button>
+          </button>}
           {answerTasks.length > 0 ? (
             <details className="capture-tools">
-              <summary>Capture and refresh</summary>
+              <summary>{embeddedDesk ? "Question tools" : "Capture and refresh"}</summary>
               <div className="capture-tools-actions">
                 {supportActions}
               </div>
@@ -733,20 +825,20 @@ export function WritingSection({
 
       {captureNotice && <p role="status">{captureNotice}</p>}
       {viewNotice && <p role="status">{viewNotice}</p>}
-      <p role="status" aria-label="Question capture status">
+      {!embeddedDesk && <p role="status" aria-label="Question capture status" className="fielddesk-question-status">
         {snapshot.captureState?.phase
           ? `Capture — ${snapshot.captureState.phase}: ${snapshot.captureState.message}`
           : snapshot.browserActive
             ? "Browser open. New questions appear as you navigate."
             : snapshot.ownsPosting
-              ? "Capture is not running. Open View Application; questions appear as you navigate."
-              : "Automatic capture isn't available for this posting. Add questions manually and enter your answers on the employer site."}
-      </p>
-      {dirty && <p className="small-muted">Save your answer before refreshing the question list.</p>}
+              ? "Employer form has not been observed. Manually retained questions stay application-only."
+              : "Employer form cannot be observed here. Retained questions stay application-only; complete answers on the employer site yourself."}
+      </p>}
+      {!embeddedDesk && dirty && <p className="small-muted">Save your answer before refreshing the question list.</p>}
 
       {discoveryStatus === "checking" && <p role="status">Checking for application questions…</p>}
       {discoveryStatus === "unsupported" && snapshot.ownsPosting && answerTasks.length > 0 && <p className="writing-notice">This employer offers no early question preview. Open View Application and navigate the employer form; observed questions appear here automatically.</p>}
-      {discoveryStatus === "failed" && <p className="writing-notice">We could not check questions right now. Your saved work is safe. <button className="button button-secondary" type="button" onClick={onRetryDiscovery}>Retry question check</button>{snapshot.ownsPosting && snapshot.editingAllowed && !readOnly && " You can also select Capture application questions."}</p>}
+      {discoveryStatus === "failed" && onRetryDiscovery && <p className="writing-notice">We could not check questions right now. Your saved work is safe. <button className="button button-secondary" type="button" onClick={onRetryDiscovery}>Retry question check</button>{snapshot.ownsPosting && snapshot.editingAllowed && !readOnly && " You can also select Capture application questions."}</p>}
 
       {(snapshot.returnNotice !== "" || snapshot.earlyNotice !== "") && (
         <p className="writing-notice" role="note">
@@ -764,13 +856,29 @@ export function WritingSection({
         <div className="empty-state">
           <h3>No questions discovered yet</h3>
           <p>
-            {!snapshot.ownsPosting ? "Add a question manually to get started." : discoveryStatus === "checking" ? "Checking this posting for questions." : "Questions require live observation for this employer. Open View Application and navigate the employer form; questions appear here automatically."}
+            {!snapshot.ownsPosting ? "Add a question manually to get started." : discoveryStatus === "checking" ? "Checking this posting for questions." : embeddedDesk ? "Open the application form beside this desk, then choose Capture questions." : "Questions require live observation for this employer. Open View Application and navigate the employer form; questions appear here automatically."}
           </p>
         </div>
       )}
 
       {answerTasks.length > 0 && (
         <>
+          {embeddedDesk && answerTasks.length > 1 && (
+            <details className="preparation-question-list" open>
+              <summary>All preparation items</summary>
+              <ul>
+                {answerTasks.map((question) => (
+                  <li key={questionId(question)}>
+                    <button type="button" aria-current={selectedId === questionId(question) ? "true" : undefined}
+                      onClick={() => pickQuestion(question)}>
+                      <span>{question.label}</span>
+                      <small>{question.libraryAutoPrepared ? "Suggested" : question.value.trim() ? "Saved locally" : question.required ? "Required · Unanswered" : "Unanswered"}</small>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
           <div className="question-navigator" aria-label="Question navigation">
             <button
               className="button button-secondary"
@@ -803,9 +911,9 @@ export function WritingSection({
                   </Select.Value>
                   <span
                     id="question-select-status"
-                    className={`question-select-status${selected && selected.value !== "" ? " is-prepared" : " is-open"}`}
+                    className={`question-select-status${selected && selected.value !== "" && !selected.libraryAutoPrepared ? " is-prepared" : " is-open"}`}
                   >
-                    {selected && selected.value !== "" ? "Prepared" : "Needs answer"}
+                    {selected?.libraryAutoPrepared ? "Suggested" : selected && selected.value !== "" ? "Saved" : "Needs answer"}
                   </span>
                   <Select.Icon className="question-select-icon" aria-hidden="true">
                     <svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true">
@@ -835,7 +943,7 @@ export function WritingSection({
                             </Select.ItemIndicator>
                             <Select.ItemText className="question-select-label">{q.label}</Select.ItemText>
                             <span className="small-muted">
-                              {q.value !== "" ? "Prepared" : "Needs answer"}
+                              {q.libraryAutoPrepared ? "Suggested" : q.value !== "" ? "Saved" : "Needs answer"}
                             </span>
                           </Select.Item>
                         ))}
@@ -853,15 +961,12 @@ export function WritingSection({
           >
             Next →
           </button>
-          {dirty && selected && (
+          {dirty && selected && (!embeddedDesk || navNotice) && (
             <div className="question-dirty-note">
               <p className="small-muted" role="alert">
-                {navNotice !== "" ? navNotice : "Unsaved edits on this question — save or discard them to move to another question."}
+                {navNotice !== "" ? navNotice : "Unsaved answer. Save it or discard your edits."}
               </p>
               <div className="form-actions">
-                <button className="button button-secondary" type="button" disabled={saving || !canSave} onClick={() => void handleSave()}>
-                  {saving ? "Saving…" : "Save for this application only"}
-                </button>
                 <button className="button button-secondary" type="button" onClick={discardEdits}>
                   Discard edits
                 </button>
@@ -871,16 +976,18 @@ export function WritingSection({
           </div>
 
           <div className="writing-desk">
-            <div className="writing-editor" aria-live="polite">
+            <div className="writing-editor">
               {selected ? (
                 <>
                   <h3>{selected.label}</h3>
-                  <p className="small-muted">
-                    {selected.isManual && !selected.libraryAutoPrepared
-                      ? selected.value !== "" ? "Answer saved" : "Needs answer"
-                      : selected.isEarly ? `Published definition (${selected.discoverySource})` : selected.localStatus}
-                    {selected.revision > 0 ? ` · Saved revision ${selected.revision}` : " · Not saved yet"}
-                    {selected.required ? " · Required by employer" : " · Optional"}
+                  <p className="small-muted answer-save-state" aria-live="polite">
+                    {embeddedDesk
+                      ? [dirty ? "Unsaved edits" : selected.libraryAutoPrepared ? "Suggested answer · Review before saving" : selected.value !== "" ? selected.isManual ? "Draft saved locally" : "Saved locally · Review before transfer" : "Needs answer",
+                        selected.required ? "Required by employer" : "", selected.isManual ? "Manual entry on employer site" : ""].filter(Boolean).join(" · ")
+                      : `${selected.isManual && !selected.libraryAutoPrepared
+                        ? selected.value !== "" ? "Answer saved" : "Needs answer"
+                        : selected.isEarly ? `Published definition (${selected.discoverySource})` : selected.localStatus}${selected.revision > 0
+                          ? ` · Saved revision ${selected.revision}` : " · Not saved yet"}${selected.required ? " · Required by employer" : " · Optional"}`}
                   </p>
                   {selected.originRecorded && (
                     <p className="small-muted">
@@ -922,32 +1029,59 @@ export function WritingSection({
                       Manually added question. It is saved for this application only and never fills the employer site automatically — complete it on the employer website yourself.
                     </p>
                   )}
-                  {selected.isManual && snapshot.editingAllowed && !readOnly && (
+                  {selected.isManual && snapshot.editingAllowed && !readOnly && editingQuestionText && (
                     <div className="field field-full">
-                      {!editingQuestionText ? (
-                        <div className="form-actions">
-                          <button className="button button-secondary" type="button" disabled={dirty} onClick={() => { setEditingQuestionText(true); setQuestionDraft(selected.label); }}>
-                            Edit question
-                          </button>
-                        </div>
-                      ) : (
-                        <>
-                          <label htmlFor="manual-question-edit">Employer question (exact wording)</label>
-                            <input
-                              id="manual-question-edit"
-                              value={questionDraft}
-                              onChange={(event) => { setUnsaved("answers", true); setQuestionDraft(event.target.value); markAnswerDirty(draft, event.target.value); }}
-                              maxLength={500}
-                            />
-                          <div className="form-actions">
-                            <button className="button button-secondary" type="button" onClick={() => { setEditingQuestionText(false); setQuestionDraft(selected.label); markAnswerDirty(draft, selected.label); }}>
-                              Keep current wording
-                            </button>
-                          </div>
-                        </>
-                      )}
+                      <label htmlFor="manual-question-edit">Employer question (exact wording)</label>
+                      <input
+                        id="manual-question-edit"
+                        value={questionDraft}
+                        onChange={(event) => { setUnsaved("answers", true); setQuestionDraft(event.target.value); markAnswerDirty(draft, event.target.value); }}
+                        maxLength={500}
+                      />
+                      <div className="form-actions">
+                        <button className="button button-secondary" type="button" onClick={() => { setEditingQuestionText(false); setQuestionDraft(selected.label); markAnswerDirty(draft, selected.label); }}>
+                          Keep current wording
+                        </button>
+                      </div>
                     </div>
                   )}
+                  {embeddedDesk && (
+                    <button className="text-link writing-reference-link" type="button" aria-controls="question-references" onClick={() => {
+                      const references = referencesRef.current;
+                      if (!references) return;
+                      references.open = true;
+                      references.querySelector("summary")?.focus();
+                    }}>Find writing and evidence</button>
+                  )}
+                  <div className="fielddesk-answer-actions">
+                    <button
+                      className="button button-primary"
+                      type="button"
+                      disabled={saving || !canSave}
+                      onClick={() => void handleSave()}
+                    >
+                      {saving ? "Saving…" : "Save for this application only"}
+                    </button>
+                    {selected.libraryEligible && !selected.libraryAutoPrepared && selected.revision > 0 &&
+                      selected.value.trim() !== "" && selected.editable && snapshot.editingAllowed && !readOnly && (
+                        <button className="button button-secondary" type="button" disabled={dirty || saving || retaining}
+                          onClick={() => void retainSavedAnswer()}>{retaining ? "Keeping…" : "Keep for future applications"}</button>
+                      )}
+                    <details className="fielddesk-answer-more">
+                      <summary>More</summary>
+                      <div className="fielddesk-answer-more-menu">
+                        {selected.isManual && snapshot.editingAllowed && !readOnly && !editingQuestionText && <button className="button button-secondary" type="button" disabled={dirty} onClick={() => { setEditingQuestionText(true); setQuestionDraft(selected.label); }}>Edit question wording</button>}
+                        {dirty && <button className="button button-secondary" type="button" onClick={discardEdits}>Discard edits</button>}
+                        {selected.isManual && <button className="button button-secondary" type="button" disabled={dirty && draft.trim() === "" && selected.value === ""} onClick={() => void handleCopyManualAnswer()}>Copy answer</button>}
+                        {selected.isManual && snapshot.editingAllowed && !readOnly && (confirmingRemove ? (
+                          <>
+                            <button className="button button-danger" type="button" disabled={saving || dirty} onClick={() => void handleRemoveManualQuestion()}>{saving ? "Removing…" : "Confirm remove"}</button>
+                            <button className="button button-secondary" type="button" onClick={() => setConfirmingRemove(false)}>Keep question</button>
+                          </>
+                        ) : <button className="button button-danger" type="button" disabled={dirty} onClick={() => setConfirmingRemove(true)}>Remove question</button>)}
+                      </div>
+                    </details>
+                  </div>
                   <QuestionEditor
                     question={selected}
                     value={draft}
@@ -983,23 +1117,6 @@ export function WritingSection({
                       {saveNotice}
                     </p>
                   )}
-                  <div className="form-actions">
-                    {selected.libraryEligible && <button className="button button-secondary" type="button" disabled={saving || !selected.editable || !snapshot.editingAllowed || readOnly || !draft.trim()} onClick={() => void handleSave(true)}>{saving ? "Saving…" : "Save to Answer Library"}</button>}
-                    {dirty && <button className="button button-secondary" type="button" onClick={discardEdits}>Discard edits</button>}
-                    <button
-                      className="button button-primary"
-                      type="button"
-                      disabled={saving || !canSave}
-                      onClick={() => void handleSave()}
-                    >
-                      {saving ? "Saving…" : "Save for this application only"}
-                    </button>
-                    {selected.isManual && (
-                      <button className="button button-secondary" type="button" disabled={dirty && draft.trim() === "" && selected.value === ""} onClick={() => void handleCopyManualAnswer()}>
-                        Copy answer
-                      </button>
-                    )}
-                  </div>
                   {selected.isManual && copyNotice !== "" && (
                     <p className="form-notice" role="status">
                       {copyNotice}
@@ -1007,24 +1124,6 @@ export function WritingSection({
                   )}
                   {selected.isManual && copyFallback !== "" && (
                     <textarea rows={6} readOnly value={copyFallback} onFocus={(event) => event.target.select()} aria-label="Prepared answer to copy" />
-                  )}
-                  {selected.isManual && snapshot.editingAllowed && !readOnly && (
-                    <div className="form-actions">
-                      {confirmingRemove ? (
-                        <>
-                          <button className="button button-primary" type="button" disabled={saving || dirty} onClick={() => void handleRemoveManualQuestion()}>
-                            {saving ? "Removing…" : "Confirm remove"}
-                          </button>
-                          <button className="button button-secondary" type="button" onClick={() => setConfirmingRemove(false)}>
-                            Keep question
-                          </button>
-                        </>
-                      ) : (
-                        <button className="button button-secondary" type="button" disabled={dirty} onClick={() => setConfirmingRemove(true)}>
-                          Remove question
-                        </button>
-                      )}
-                    </div>
                   )}
                   {confirmingRemove && selected.isManual && (
                     <p className="small-muted" role="note">Removing deletes this prepared answer. Saved Answer Library examples stay unchanged.</p>
@@ -1038,7 +1137,7 @@ export function WritingSection({
                       </div>
                     </div>
                   )}
-                  {dirty && <p className="small-muted">Unsaved edits — they stay on this screen until you save.</p>}
+                  {!embeddedDesk && dirty && <p className="small-muted">Unsaved edits stay on this screen until you save.</p>}
                   {assistError !== "" && (
                     <p className="job-form-error" role="alert">
                       {assistError}
@@ -1051,7 +1150,14 @@ export function WritingSection({
             </div>
 
             {selected && (
-              <aside className="previous-column" aria-label="Previous writing column">
+              <details ref={referencesRef} id="question-references"
+                className={embeddedDesk ? "desk-references" : "desk-references desk-references-inline"} open={!embeddedDesk || undefined}>
+                <summary>Previous writing and evidence</summary>
+                <aside className="previous-column" aria-label="Writing and evidence">
+                {Boolean(selected.applicationDrafts?.length) && (
+                  <ApplicationDraftReferences key={selectedId} drafts={selected.applicationDrafts ?? []}
+                    firstOpen={Boolean(preparationRequest?.showReferences && preparationRequest.questionId === selectedId)} />
+                )}
                 <PreviousWriting
                   jobId={jobId}
                   destination={destination}
@@ -1060,12 +1166,48 @@ export function WritingSection({
                   disabled={!selected.editable || !snapshot.editingAllowed || readOnly}
                   onUseAsDraft={handleUseAsDraft}
                 />
-              </aside>
+                <section className="fielddesk-question-evidence" aria-label="Career evidence for this question">
+                  <div className="fielddesk-context-heading">
+                    <h4>Reviewed Career Evidence</h4>
+                    <button className="text-link" type="button" disabled={evidenceBusy} onClick={() => void browseReviewedEvidence()} aria-expanded={evidenceOpen}>
+                      {evidenceBusy ? "Loading…" : evidenceOpen ? "Hide evidence" : "Browse evidence"}
+                    </button>
+                  </div>
+                  {(selected.evidenceSuggestions ?? []).slice(0, 2).map((item) => (
+                    <article className="fielddesk-evidence-item" key={item.identity}>
+                      <strong>{item.title}</strong>
+                      <small>{item.outcomeState === "recorded" && item.outcome !== "" ? `Recorded outcome: ${item.outcome}` : "Outcome not recorded as a result"}</small>
+                      {item.actionsExcerpt !== "" && <p>{item.actionsExcerpt}</p>}
+                      {item.sourceDocument && <small>Source: {item.sourceDocument}</small>}
+                    </article>
+                  ))}
+                  {(selected.evidenceSuggestions ?? []).length === 0 && <p className="small-muted">No reviewed record was matched. Browse and choose one yourself.</p>}
+                  {evidenceError !== "" && <p className="job-form-error" role="alert">{evidenceError}</p>}
+                  {evidenceOpen && evidenceRecords !== null && (
+                    <div className="fielddesk-evidence-browser" aria-label="Browse reviewed Career Evidence">
+                      <label htmlFor="question-evidence-search">Search reviewed records</label>
+                      <input id="question-evidence-search" type="search" value={evidenceQuery} onChange={(event) => setEvidenceQuery(event.target.value)} placeholder="Title, role, situation, or action" />
+                      {evidenceMatches.length === 0 ? <p className="small-muted">No reviewed records match that search.</p> : evidenceMatches.map((record) => (
+                        <details className="fielddesk-evidence-record" key={`${record.id}-${record.revision}`}>
+                          <summary>{record.title || "Untitled reviewed experience"}<small>{[record.role_context, record.employer_context].filter(Boolean).join(" · ")}</small></summary>
+                          <p><strong>Situation</strong>{record.situation}</p>
+                          <p><strong>Actions</strong>{record.actions}</p>
+                          <p><strong>Outcome</strong>{record.outcome_state === "recorded" && record.outcome !== "" ? record.outcome : record.outcome_state === "unknown" ? "Unknown" : "Not recorded"}</p>
+                          <small>Reviewed by you{record.source_document_name && ` · ${record.source_document_name}`}</small>
+                        </details>
+                      ))}
+                    </div>
+                  )}
+                  <a className="fielddesk-context-link" href="/career-evidence">Browse all career evidence</a>
+                  <p className="fielddesk-relevance-note">Evidence stays separate from your answer. Inspect it, then decide what to write.</p>
+                </section>
+                </aside>
+              </details>
             )}
           </div>
 
           <details className="panel detail-editor">
-            <summary><strong>Use existing experience and grounded generation</strong></summary>
+          <summary><strong>Optional AI writing help</strong></summary>
             <div className="editor-content">
               {selected && selected.helpEligible && snapshot.editingAllowed && !readOnly && (
                 <button className="button button-secondary" type="button" disabled={assistBusy} onClick={() => void openAssistance()}>

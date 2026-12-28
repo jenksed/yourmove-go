@@ -2,8 +2,8 @@
 // (same key and values as static/ui.js) so the React slice honors an
 // explicit light/dark selection and otherwise follows the system theme.
 const THEME_KEY = "yourmove:theme";
-const LIGHT_META = "#f5f4f1";
-const DARK_META = "#191c22";
+const LIGHT_META = "#e9e8df";
+const DARK_META = "#142523";
 
 type ThemeChoice = "light" | "dark" | "system";
 

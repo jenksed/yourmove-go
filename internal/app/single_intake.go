@@ -9,8 +9,11 @@ import (
 )
 
 var (
-	errPostingInput  = errors.New("invalid posting input")
-	errPostingLookup = errors.New("check saved postings")
+	errPostingInput       = errors.New("invalid posting input")
+	errPostingLookup      = errors.New("check saved postings")
+	errPostingNotes       = errors.New("invalid posting notes (max 12000 characters)")
+	errMarketplacePosting = errors.New("open a specific job posting and use its link")
+	errPostingCompany     = errors.New("invalid employer name")
 )
 
 // savePostingURL owns single-URL intake for both HTML and JSON transports.
@@ -23,17 +26,32 @@ func (a *App) savePostingURL(ctx context.Context, rawURL, rawTitle string) (id i
 	return a.savePostingURLWithFocus(ctx, rawURL, rawTitle, false)
 }
 
-func (a *App) savePostingURLWithFocus(ctx context.Context, rawURL, rawTitle string, focus bool) (id int64, duplicate bool, err error) {
+func (a *App) savePostingURLWithFocus(ctx context.Context, rawURL, rawTitle string, focus bool) (int64, bool, error) {
+	return a.savePostingWithIdentity(ctx, rawURL, rawTitle, "", "", focus)
+}
+
+func (a *App) savePostingWithIdentity(ctx context.Context, rawURL, rawTitle, rawCompany, rawDescription string, focus bool) (id int64, duplicate bool, err error) {
 	jobURL, host, err := normalizePostingURL(rawURL)
 	title := strings.TrimSpace(rawTitle)
+	company := strings.TrimSpace(rawCompany)
+	description := strings.TrimSpace(rawDescription)
 	if err != nil || len(title) > 200 {
 		return 0, false, errPostingInput
+	}
+	if len([]rune(description)) > 12000 || strings.ContainsRune(description, 0) {
+		return 0, false, errPostingNotes
+	}
+	if len([]rune(company)) > 200 || strings.ContainsRune(company, 0) {
+		return 0, false, errPostingCompany
+	}
+	if name, recognized := marketplaceContext(jobURL); name != "" && !recognized {
+		return 0, false, errMarketplacePosting
 	}
 	index, err := loadURLIndex(a.db)
 	if err != nil {
 		return 0, false, fmt.Errorf("%w: %w", errPostingLookup, err)
 	}
-	if existing, ok := index[jobURL]; ok {
+	if existing, ok := index[postingURLIdentity(jobURL)]; ok {
 		return existing, true, nil
 	}
 	fetch := a.enrichmentFetch
@@ -41,9 +59,17 @@ func (a *App) savePostingURLWithFocus(ctx context.Context, rawURL, rawTitle stri
 		fetch = fetchPostingDetails
 	}
 	metadata, status, note := fetch(ctx, jobURL)
+	manualDescription := description != ""
+	if !manualDescription {
+		description = metadata.Description
+	}
 	manualTitle := title != ""
 	if title == "" {
 		title = metadata.Title
+	}
+	manualCompany := company != ""
+	if company == "" {
+		company = metadata.Company
 	}
 	salaryOrigin := metadata.SalaryOrigin
 	if metadata.SalaryText != "" && salaryOrigin == "" {
@@ -54,9 +80,9 @@ func (a *App) savePostingURLWithFocus(ctx context.Context, rawURL, rawTitle stri
 		parkedAt = ""
 	}
 	job := Job{
-		URL: jobURL, Host: host, Title: title, Company: metadata.Company,
-		Description: metadata.Description, SalaryText: metadata.SalaryText,
-		SalaryOrigin: salaryOrigin, TitleManual: manualTitle,
+		URL: jobURL, Host: host, Title: title, Company: company,
+		Description: description, DescriptionManual: manualDescription, SalaryText: metadata.SalaryText,
+		SalaryOrigin: salaryOrigin, TitleManual: manualTitle, CompanyManual: manualCompany,
 		SourceStatus: status, SourceNote: note,
 		SourceCheckedAt: time.Now().UTC().Format(time.RFC3339),
 		ParkedAt:        parkedAt,
@@ -66,6 +92,6 @@ func (a *App) savePostingURLWithFocus(ctx context.Context, rawURL, rawTitle stri
 		return id, false, err
 	}
 	checkedAt := time.Now().UTC().Format(time.RFC3339Nano)
-	id, _, err = a.storeJobIfNewWithPostingSource(job, metadata.Source, checkedAt, metadata.Description != "", metadata.SalaryText != "")
+	id, _, err = a.storeJobIfNewWithPostingSource(job, metadata.Source, checkedAt, !manualDescription && metadata.Description != "", metadata.SalaryText != "")
 	return id, false, err
 }

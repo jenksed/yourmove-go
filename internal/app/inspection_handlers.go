@@ -209,6 +209,10 @@ func (a *App) inspectJob(w http.ResponseWriter, r *http.Request) {
 // observes its current visible controls once, and stores only structural
 // evidence. It never registers a managed watcher or authorizes browser writes.
 func (a *App) previewEarlyQuestions(w http.ResponseWriter, r *http.Request) {
+	if a.browsers.embedded != nil {
+		http.Error(w, "Capture questions from the embedded employer page", http.StatusConflict)
+		return
+	}
 	id, err := parseJobID(r)
 	if err != nil {
 		http.NotFound(w, r)

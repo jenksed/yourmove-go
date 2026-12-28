@@ -1,0 +1,510 @@
+.browser-companion {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 100vh;
+  padding: 17px 17px 28px;
+  color: var(--color-text);
+  background: var(--color-surface);
+  font-family: "Avenir Next", Avenir, "Segoe UI", sans-serif;
+  font-size: 13px;
+}
+
+.companion-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 30px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--color-border);
+}
+
+.companion-brand {
+  color: var(--color-text);
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -.025em;
+}
+
+.companion-opportunity { padding: 17px 0 15px; }
+.companion-section-label {
+  margin: 0 0 5px;
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.browser-companion h1 {
+  margin: 0;
+  color: var(--color-text);
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 23px;
+  font-weight: 500;
+  letter-spacing: -.025em;
+  line-height: 1.13;
+  overflow-wrap: anywhere;
+}
+
+.companion-stage { margin: 6px 0 0; color: var(--color-muted); font-size: 12px; }
+.companion-work { border-top: 1px solid var(--color-border-strong); }
+.companion-section-heading {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 13px 0 11px;
+}
+
+.companion-section-heading h2 {
+  margin: 0;
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 17px;
+  font-weight: 500;
+}
+
+.companion-section-heading a {
+  flex: none;
+  color: var(--color-primary);
+  font-size: 11px;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.companion-section-heading a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.companion-material { display: grid; gap: 3px; padding: 9px 0 11px; border-top: 1px solid var(--color-border); }
+.companion-material span { color: var(--color-muted); font-size: 11px; }
+.companion-material strong { font-size: 12px; font-weight: 600; line-height: 1.4; overflow-wrap: anywhere; }
+.companion-question-count { margin: 4px 0 7px; color: var(--color-text); font-size: 12px; font-weight: 650; }
+.companion-question-count span { color: var(--color-attention); font-weight: 600; }
+.companion-question-list { list-style: none; margin: 0; padding: 0; }
+.companion-question-list li {
+  padding: 9px 0;
+  border-top: 1px solid var(--color-border);
+  color: var(--color-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.companion-empty, .companion-manual {
+  margin: 9px 0 0;
+  color: var(--color-muted);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.companion-manual { display: block; max-width: 100%; color: var(--color-attention); white-space: normal; overflow-wrap: anywhere; }
+.companion-actions { display: grid; gap: 7px; margin-top: 15px; }
+.companion-primary, .companion-secondary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 8px 13px;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 650;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.companion-primary {
+  border: 1px solid var(--color-action);
+  color: var(--color-on-action);
+  background: var(--color-action);
+}
+
+.companion-primary:hover { background: var(--color-action-hover); border-color: var(--color-action-hover); }
+.companion-secondary { border: 1px solid var(--color-border-strong); color: var(--color-text); background: transparent; }
+.companion-secondary:hover { background: var(--color-hover); }
+.companion-primary:disabled { opacity: .65; cursor: wait; }
+.companion-note { margin: 13px 0 0; color: var(--color-muted); font-size: 11px; line-height: 1.5; }
+.companion-status { margin: 11px 0 0; color: var(--color-primary); font-size: 11px; line-height: 1.45; }
+.companion-loading { margin: 16px 0; color: var(--color-muted); font-size: 12px; }
+.companion-error { margin: 12px 0; color: var(--color-danger); font-size: 12px; line-height: 1.5; }
+.companion-save { padding-top: 19px; }
+.companion-save > .companion-primary { margin-top: 12px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .browser-companion *, .browser-companion *::before, .browser-companion *::after { scroll-behavior: auto !important; }
+}
+
+/* The workbench reflows inside its own WebContents at every split width. */
+.browser-companion {
+  padding: 18px clamp(14px, 3vw, 32px) 28px;
+  border-inline-end: 1px solid var(--color-border-strong);
+  font: 14px/1.5 system-ui, sans-serif;
+}
+.browser-companion h1 {
+  font: 500 clamp(21px, 3.6vw, 30px)/1.15 Georgia, "Iowan Old Style", serif;
+  letter-spacing: -.025em;
+}
+.application-desk .companion-opportunity { padding: 0 0 12px; }
+.application-desk .companion-section-label { margin: 4px 0 0; font-size: 13px; }
+.application-desk .desk-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px 15px;
+  border-bottom: 1px solid var(--color-border);
+}
+.application-desk .desk-actions button {
+  padding: 7px 2px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  color: var(--color-muted);
+  background: transparent;
+  font: inherit;
+  font-weight: 620;
+}
+.application-desk .desk-actions [aria-pressed="true"] {
+  border-color: var(--color-primary);
+  color: var(--color-primary);
+}
+.application-desk .desk-materials {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-muted);
+}
+.desk-materials summary, .desk-references summary { cursor: pointer; font-weight: 630; }
+.desk-materials p { margin: 4px 0; }
+.desk-link { display: inline-block; padding: 6px 0; }
+.application-desk #writing {
+  border: 0;
+  margin: 0;
+  padding: 14px 0 0;
+  box-shadow: none;
+  background: transparent;
+}
+.application-desk #writing .section-heading {
+  align-items: start;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.application-desk #writing .section-heading h2,
+.application-desk #writing .writing-editor h3 {
+  font-family: system-ui, sans-serif;
+  font-weight: 650;
+}
+.application-desk #writing .section-heading h2 { font-size: 16px; }
+.application-desk #writing .section-subtitle { font-size: 13px; }
+.application-desk #writing .question-navigator {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 6px;
+}
+.application-desk #writing .question-dirty-note { grid-column: 1 / -1; }
+.application-desk #writing .question-selector { width: 100%; min-width: 0; }
+.application-desk #writing .question-select-trigger { width: 100%; min-width: 0; }
+.application-desk #writing .writing-desk { display: block; }
+.application-desk #writing .writing-editor {
+  border: 0;
+  padding: 6px 0 0;
+  overflow-wrap: anywhere;
+}
+.application-desk #writing .writing-editor h3 { font-size: clamp(18px, 3vw, 24px); }
+.application-desk #writing .writing-editor textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 184px;
+  padding: 12px 14px;
+  background: var(--color-surface-elevated);
+  font: 15px/1.6 system-ui, sans-serif;
+  resize: vertical;
+}
+.application-desk #writing .fielddesk-answer-actions { flex-wrap: wrap; gap: 8px; }
+.application-desk #writing .fielddesk-answer-actions .button { white-space: normal; }
+.desk-references-inline > summary { display: none; }
+.application-desk .desk-references {
+  margin: 15px 0 10px;
+  border-block: 1px solid var(--color-border);
+}
+.application-desk .desk-references > summary { padding: 11px 0; color: var(--color-primary); }
+.application-desk .desk-references .previous-column { padding-bottom: 12px; }
+.posting-retain {
+  display: grid;
+  gap: 9px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border);
+}
+.posting-retain h2 { margin: 0; font-size: 16px; }
+.posting-retain label { display: grid; gap: 4px; font-weight: 600; }
+.posting-retain input, .posting-retain textarea { width: 100%; }
+.posting-retain textarea { resize: vertical; }
+.posting-retain button { justify-self: start; }
+
+.posting-review { margin-top: 12px; overflow-wrap: anywhere; }
+.posting-review-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.posting-review h2 { margin: 0 0 6px; font-size: 16px; }
+.posting-review > h2 { margin-top: 14px; }
+.posting-review-section { border-top: 1px solid var(--color-border); padding: 14px 0; }
+.posting-review-section:first-of-type { margin-top: 12px; }
+.posting-review ul { list-style: none; margin: 6px 0; padding: 0; }
+.posting-review li { padding: 7px 0; }
+.posting-review li + li { border-top: 1px solid var(--color-border); }
+.posting-review summary { font-weight: 650; cursor: pointer; padding: 5px 0; }
+.posting-review blockquote { margin: 4px 0; padding-inline-start: 8px; border-inline-start: 2px solid var(--color-border); }
+.posting-review p { margin: 4px 0; }
+.posting-review p a + a { margin-inline-start: 8px; }
+
+.application-desk #writing .fielddesk-evidence-browser label { display: block; margin-bottom: 4px; }
+.application-desk #writing .fielddesk-evidence-browser input { width: 100%; max-width: 420px; }
+.application-desk #writing .fielddesk-evidence-record strong { display: block; }
+.application-desk #writing .fielddesk-context-heading h4,
+.application-desk #writing .previous-column h4 { font: 650 16px/1.35 system-ui, sans-serif; }
+.posting-review-section > h2 { letter-spacing: -.015em; }
+.posting-review blockquote { padding-inline-start: 12px; max-width: 67ch; }
+
+/* Preparation uses the window. The compact companion is reserved for the
+   employer page and transfer review. */
+.browser-companion.dedicated-preparation {
+  max-width: 1150px;
+  margin-inline: auto;
+  border: 0;
+  padding-inline: clamp(22px, 6vw, 68px);
+}
+.dedicated-preparation .companion-opportunity { padding-top: 6px; }
+.preparation-materials {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--color-border);
+}
+.preparation-materials p { margin: 2px 0 0; color: var(--color-muted); }
+.dedicated-preparation #writing .writing-desk { max-width: 760px; }
+.dedicated-preparation #writing .question-navigator { max-width: 760px; }
+.dedicated-preparation #writing .writing-editor textarea { min-height: 230px; }
+.employer-companion { padding-inline: clamp(12px, 4vw, 20px); }
+.employer-companion .desk-actions { gap: 4px 11px; }
+.employer-companion .desk-actions button { font-size: 13px; }
+.execution-summary { padding: 14px 0; }
+.execution-summary h2 { font: 650 16px/1.35 system-ui, sans-serif; margin-bottom: 8px; }
+.execution-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
+.execution-back { background: none; border: 0; color: var(--color-primary); padding: 8px 0; }
+.employer-companion #employer { padding: 12px 0; border: 0; background: transparent; box-shadow: none; overflow-wrap: anywhere; }
+
+/* A reference may share the dedicated window only when the editor keeps a
+   practical reading measure. At smaller effective widths it follows below. */
+@media (min-width: 1080px) {
+  .dedicated-preparation #writing .writing-desk:has(> .desk-references[open]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1.6fr) minmax(280px, 1fr);
+    gap: 24px;
+    max-width: none;
+    align-items: start;
+  }
+  .dedicated-preparation #writing .desk-references[open] { margin-top: 7px; }
+}
+
+/* The selected question prompt stays visible in the trigger (base
+   .question-select-value in workspace.css gives it flex ellipsis). */
+.application-desk #writing .section-heading #writing-title { font: 650 16px/1.3 system-ui, sans-serif; }
+@media (max-width: 950px) {
+  .dedicated-preparation #writing .writing-editor textarea { min-height: 176px; }
+}
+
+.question-provenance { margin-top: 5px; font-size: 13px; color: var(--color-muted); }
+.question-provenance summary { color: var(--color-primary); padding-block: 3px; }
+.question-provenance p { margin: 5px 0 0; max-width: 65ch; }
+.companion-recovery { border-inline-start: 2px solid var(--color-attention); padding: 10px 12px; margin-block: 12px; }
+.companion-recovery a { display: block; margin-top: 8px; }
+#save-opportunity { scroll-margin-top: 12px; }
+#save-opportunity .small-muted { margin: 0; }
+
+.companion-save { padding-top: 3px; }
+.posting-save-link { margin-top: 10px; }
+.posting-review .posting-source { color: var(--color-muted); margin-bottom: 10px; }
+.posting-review .posting-review-role { font-size: 19px; line-height: 1.25; }
+.posting-review .posting-checks {
+  background: var(--color-surface-muted);
+  border: 0;
+  border-inline-start: 2px solid var(--color-attention);
+  padding-inline: 12px;
+  margin-block: 12px;
+}
+.posting-checks li { line-height: 1.4; }
+.application-desk .desk-history { padding: 7px 2px; }
+.dedicated-preparation .preparation-materials { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px 20px; }
+.preparation-status, .preparation-document-link { display: grid; gap: 2px; align-content: start; }
+.preparation-status span, .preparation-document-link span { color: var(--color-muted); font-size: 13px; overflow-wrap: anywhere; }
+.preparation-document-link { justify-self: end; }
+.preparation-document-link strong { text-decoration: underline; text-underline-offset: 3px; }
+.application-desk #writing .writing-reference-link { display: inline-block; min-height: 32px; padding-inline: 0; margin-bottom: 3px; }
+.dedicated-preparation #writing .writing-editor textarea {
+  font-size: 16px;
+  line-height: 1.65;
+  padding: 14px 16px;
+  min-height: clamp(175px, 29vh, 300px);
+}
+.dedicated-preparation #writing .writing-editor { padding-top: 12px; }
+@media (max-width: 620px) {
+  .dedicated-preparation .preparation-materials { grid-template-columns: 1fr; }
+  .preparation-document-link { justify-self: start; }
+}
+
+.application-desk #writing .writing-reference-link {
+  justify-self: start;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  text-align: left;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.preparation-document-link { text-decoration: none; }
+
+.dedicated-preparation #writing .writing-editor { gap: 6px; }
+.dedicated-preparation #writing .fielddesk-answer-actions { padding-block: 2px 6px; }
+
+/* Preparation as the full-window workbench: warm elevated materials strip,
+   forest-green active workspace tab, editorial serif question headings.
+   Tokens and the Georgia stack come from quiet-ink.css / fielddesk.css;
+   selectors here only re-scope the companion overrides above. */
+.browser-companion.dedicated-preparation { background: var(--color-bg); }
+.application-desk .desk-actions {
+  gap: 6px;
+  padding-block: 8px 10px;
+  border-bottom-color: var(--color-border-strong);
+}
+.application-desk .desk-actions button {
+  min-height: 34px;
+  padding: 6px 12px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 13px;
+}
+.application-desk .desk-actions button:not([aria-pressed="true"]):hover {
+  background: var(--color-surface-muted);
+  color: var(--color-text);
+}
+.application-desk .desk-actions [aria-pressed="true"] {
+  border-color: var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-action);
+}
+.application-desk .desk-actions button:disabled { opacity: .55; }
+.application-desk .desk-history {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 6px 10px;
+  font-size: 13px;
+  font-weight: 620;
+}
+.dedicated-preparation .preparation-materials {
+  margin: 0 0 12px;
+  padding: 10px 0;
+}
+.dedicated-preparation .writing-desk:has(> .desk-references[open]) .writing-reference-link {
+  display: none;
+}
+.preparation-status strong { font-size: 14px; line-height: 1.45; }
+.preparation-document-link strong { color: var(--color-primary); }
+.preparation-draft-status { color: var(--color-attention); font-weight: 650; }
+.dedicated-preparation #writing .section-heading #writing-title {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -.02em;
+}
+.dedicated-preparation #writing .writing-editor h3 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-size: clamp(20px, 2vw, 25px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -.015em;
+}
+.dedicated-preparation #writing .question-navigator .button {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.execution-summary h2 {
+  font-family: Georgia, "Iowan Old Style", serif;
+  font-weight: 500;
+}
+
+.preparation-start { display:grid; grid-template-columns:1.3fr 1fr; gap:24px; padding:20px 0; border-bottom:1px solid var(--color-border); }
+.preparation-start h2,.preparation-start h3 { font:500 21px/1.2 Georgia,"Iowan Old Style",serif; margin:0 0 6px; }
+.preparation-start p { color:var(--color-muted); margin:0 0 12px; max-width:55ch; }
+.preparation-start button,.preparation-start a { margin:0 12px 8px 0; }
+@media(max-width:800px) { .preparation-start { grid-template-columns:1fr; gap:12px } }
+
+.dedicated-preparation .preparation-question-list {
+  max-width: 760px;
+  margin: 0 0 14px;
+}
+.preparation-question-list ul {
+  list-style: none;
+  padding: 0;
+  margin: 6px 0 0;
+  max-height: 9rem;
+  overflow: auto;
+}
+.preparation-question-list button {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+  text-align: left;
+  padding: 6px 10px;
+  border: 0;
+  color: var(--color-text);
+  background: transparent;
+}
+.preparation-question-list button[aria-current],
+.preparation-question-list button:hover {
+  background: var(--color-surface);
+}
+.preparation-question-list small {
+  flex-shrink: 0;
+  color: var(--color-muted);
+}
+
+.execution-summary > h2 { margin: 0 0 10px; font-size: 19px; }
+.companion-question { margin-bottom: 14px; }
+.companion-question > label { display: block; margin-bottom: 4px; }
+.companion-question select {
+  width: 100%;
+  min-height: 34px;
+  padding: 5px 8px;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 4px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+}
+.companion-question-context { margin: 12px 0 0; }
+.companion-question-context h3 {
+  margin: 0 0 3px;
+  font: 500 17px/1.28 Georgia, "Iowan Old Style", serif;
+  overflow-wrap: anywhere;
+}
+.companion-question-context > .small-muted { margin: 0 0 8px; }
+.companion-question-context > button { margin-top: 8px; }
+.companion-workable > .small-muted { margin: 5px 0 8px; }
+.companion-workable .text-link {
+  min-height: 28px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+.companion-documents {
+  margin-top: 14px;
+  padding: 10px 0 0;
+  border-top: 1px solid var(--color-border);
+}
+.companion-documents a { overflow-wrap: anywhere; }
+.companion-documents span { display: block; color: var(--color-muted); }

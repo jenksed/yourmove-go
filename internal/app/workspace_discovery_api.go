@@ -56,6 +56,10 @@ func (a *App) writingDiscoverAPI(w http.ResponseWriter, r *http.Request) {
 		writeResumeError(w, http.StatusInternalServerError, "Unable to read saved questions")
 		return
 	}
+	if source == "preview" && a.browsers.embedded != nil {
+		writeResumeJSON(w, http.StatusOK, map[string]string{"status": "unsupported"})
+		return
+	}
 	if source == "preview" {
 		fetch := a.previewApplication
 		if fetch == nil {

@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>YourMove</title>
+    <link rel="stylesheet" href="toolbar.css" />
+  </head>
+  <body>
+    <header>
+      <nav class="bar" aria-label="Primary YourMove navigation">
+        <span class="brand">YourMove</span>
+        <button id="fielddesk" data-section="fielddesk">Fielddesk</button>
+        <button id="browse" type="button" aria-expanded="false" aria-controls="browser-controls">Browse</button>
+        <button id="evidence" data-section="evidence">Career Evidence</button>
+        <button data-section="writing">Previous writing</button>
+        <button data-section="documents">Documents</button>
+        <button data-section="submissions">Submissions</button>
+        <select id="tools" aria-label="Preferences and tools">
+          <option value="">Tools</option>
+          <option value="profile">Candidate profile</option>
+          <option value="connections">AI connections</option>
+          <option value="utilities">Utilities</option>
+        </select>
+      </nav>
+      <div id="browser-controls" class="browser-controls" hidden>
+        <div class="navigation" aria-label="Browser navigation" hidden>
+          <button id="back" aria-label="Back" title="Back">←</button>
+          <button id="forward" aria-label="Forward" title="Forward">→</button>
+          <button id="reload" aria-label="Reload" title="Reload">↻</button>
+        </div>
+        <form id="address-form" class="address-form">
+          <input id="address" type="text" inputmode="url" aria-label="Current destination" placeholder="Enter a website address" autocomplete="url" spellcheck="false" />
+          <button type="submit">Go</button>
+        </form>
+        <span id="discovery-sites" hidden>
+          <button id="indeed" type="button">Indeed</button>
+          <button id="linkedin" type="button">LinkedIn</button>
+        </span>
+        <span id="opportunity" hidden></span>
+        <button id="companion" type="button" hidden>Workspace</button>
+      </div>
+    </header>
+    <div id="status" class="status" role="status" aria-live="polite" hidden>
+      <span id="status-message"></span>
+      <button id="workspace-retry" type="button" hidden>Retry</button>
+    </div>
+    <script src="toolbar.js"></script>
+  </body>
+</html>

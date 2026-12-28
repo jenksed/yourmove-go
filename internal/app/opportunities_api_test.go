@@ -218,3 +218,43 @@ func TestOpportunityOpenAPIRequiresDesktop(t *testing.T) {
 		t.Fatalf("browser-mode open should 404: %d", rec.Code)
 	}
 }
+
+func TestMarketplaceNotesUseSavedPostingAcrossAliases(t *testing.T) {
+	a, _ := testWorkspace(t)
+	mux := newMux(a)
+	post := func(body string) *httptest.ResponseRecorder {
+		request := httptest.NewRequest(http.MethodPost, "http://localhost/api/opportunities", strings.NewReader(body))
+		request.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, request)
+		return rec
+	}
+	saved := post(`{"url":"https://www.indeed.com/viewjob?jk=syntheticrole01&from=share","title":"Support Engineer","company":"Fixture Labs","description":"Requirements: Linux and incident response."}`)
+	if saved.Code >= 300 {
+		t.Fatalf("save = %d %s", saved.Code, saved.Body)
+	}
+	alias := post(`{"url":"https://ca.indeed.com/viewjob?jk=syntheticrole01","title":"Must not overwrite"}`)
+	if alias.Code >= 300 {
+		t.Fatalf("alias = %d %s", alias.Code, alias.Body)
+	}
+	jobs, err := a.allJobs()
+	if err != nil || len(jobs) != 1 {
+		t.Fatalf("jobs = %+v, %v", jobs, err)
+	}
+	job := jobs[0]
+	if job.Title != "Support Engineer" || job.Company != "Fixture Labs" || job.Description != "Requirements: Linux and incident response." || !job.DescriptionManual {
+		t.Fatalf("wrong persisted posting values: %+v", job)
+	}
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://localhost/api/opportunities/posting-context?url=https%3A%2F%2Fca.indeed.com%2Fviewjob%3Fjk%3Dsyntheticrole01", nil))
+	var result struct {
+		SavedID    int64
+		Recognized bool
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil || result.SavedID != job.ID || !result.Recognized {
+		t.Fatalf("lookup = %d %s (%v)", rec.Code, rec.Body, err)
+	}
+	if rec := post(`{"url":"https://www.indeed.com/jobs?q=support"}`); rec.Code != http.StatusBadRequest {
+		t.Fatalf("search was accepted: %d %s", rec.Code, rec.Body)
+	}
+}

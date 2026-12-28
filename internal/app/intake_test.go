@@ -79,6 +79,32 @@ func TestBatchIntakeKeepsExistingDataAndDoesNotFetch(t *testing.T) {
 	}
 }
 
+func TestIndeedIntakeDeduplicatesEquivalentLinksAndLegacyAliases(t *testing.T) {
+	a, _ := testWorkspace(t)
+	legacy := "https://www.indeed.com/viewjob?jk=1234abcd&from=old-share"
+	if err := a.saveJob(Job{URL: legacy, Host: "www.indeed.com", Title: "Preserved title"}); err != nil {
+		t.Fatal(err)
+	}
+	result, err := a.importJobBatch(strings.Join([]string{
+		"https://uk.indeed.com/viewjob?from=search&jk=1234abcd",
+		"https://indeed.com/viewjob?jk=1234abcd&from=shareddesktop",
+		"https://www.indeed.com/jobs?q=engineer&jk=1234abcd",
+	}, "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Added != 0 || result.Duplicates != 2 || result.Invalid != 1 {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+	if result.Items[0].Status != "duplicate" || result.Items[0].JobID != 1 || result.Items[1].Status != "duplicate" || result.Items[1].JobID != 1 {
+		t.Fatalf("equivalent Indeed links did not resolve to legacy row: %+v", result.Items)
+	}
+	jobs, err := a.allJobs()
+	if err != nil || len(jobs) != 1 || jobs[0].URL != legacy || jobs[0].Title != "Preserved title" {
+		t.Fatalf("legacy posting was rewritten: %+v, %v", jobs, err)
+	}
+}
+
 func TestBatchRejectsOverLimitWithoutAnyWrites(t *testing.T) {
 	a, _ := testWorkspace(t)
 	var lines []string
@@ -248,5 +274,28 @@ func TestConcurrentIntakeDoesNotDuplicate(t *testing.T) {
 	saved, err := a.allJobs()
 	if err != nil || len(saved) != 1 {
 		t.Fatalf("duplicate after concurrent intake: %+v, %v", saved, err)
+	}
+}
+
+func TestDisplayTitleDoesNotPresentPostingIDsAsRoles(t *testing.T) {
+	for _, raw := range []string{
+		"https://jobs.ashbyhq.com/example/43dc2099-3169-447b-995f-7b5c6439730e",
+		"https://jobs.lever.co/example/5ed6a6c4-b1a3-41f9-838e-33b64ac67a66",
+		"https://job-boards.greenhouse.io/example/jobs/8933245002",
+		"https://apply.workable.com/example/j/A5A034D991",
+		"https://www.indeed.com/viewjob?jk=1234abcd",
+	} {
+		job := Job{URL: raw}
+		if got := job.DisplayTitle(); got != "Title unavailable" {
+			t.Errorf("%s displayed as %q", raw, got)
+		}
+		job.Title = "Employer title"
+		if got := job.DisplayTitle(); got != job.Title {
+			t.Errorf("%s displayed as %q with an employer title", raw, got)
+		}
+	}
+	job := Job{URL: "https://example.wd1.myworkdayjobs.com/en-US/jobs/job/Ohio/Manager-Digital-Experience-Web-Operations_20189040"}
+	if got := job.DisplayTitle(); got != "Manager Digital Experience Web Operations" {
+		t.Errorf("Workday title = %q", got)
 	}
 }

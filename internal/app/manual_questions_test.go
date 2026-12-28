@@ -397,3 +397,97 @@ func TestManualQuestionDeletionRemovesOnlyManualRows(t *testing.T) {
 		t.Fatalf("deleted manual question still readable: %v", err)
 	}
 }
+
+func TestRetainSavedManualAnswerIndependently(t *testing.T) {
+	a, _ := testWorkspace(t)
+	if err := a.saveJob(Job{URL: unsupportedPostingURL, Host: "careers.example.test", Title: "Operations Lead"}); err != nil {
+		t.Fatal(err)
+	}
+	job, err := a.jobByID(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	question, err := a.createManualQuestion(job, "Describe how you coordinated incident response")
+	if err != nil {
+		t.Fatal(err)
+	}
+	answerPath := "/api/jobs/1/manual-questions/" + question.Key
+	save := postManualJSON(t, a, http.MethodPost, answerPath, `{"answer":"I briefed the incident response team.","revision":1}`)
+	if save.Code != http.StatusOK {
+		t.Fatalf("save status=%d body=%s", save.Code, save.Body)
+	}
+	retain := func(revision int) *httptest.ResponseRecorder {
+		return postManualJSON(t, a, http.MethodPost, answerPath+"/library", `{"revision":`+strconv.Itoa(revision)+`}`)
+	}
+	if stale := retain(1); stale.Code != http.StatusConflict {
+		t.Fatalf("stale retention status=%d body=%s", stale.Code, stale.Body)
+	}
+	for range 2 {
+		if result := retain(2); result.Code != http.StatusOK {
+			t.Fatalf("retain status=%d body=%s", result.Code, result.Body)
+		}
+	}
+	entries, err := a.answerLibraryEntries()
+	if err != nil || len(entries) != 1 {
+		t.Fatalf("expected one retained copy: %+v %v", entries, err)
+	}
+	copy := entries[0]
+	if copy.SourceRevision != 2 || copy.SourceJobID != job.ID || copy.SourceQuestionKey != question.Key || copy.SourceKind != "manual" {
+		t.Fatalf("incorrect retained origin: %+v", copy)
+	}
+	if err := a.updateAnswerLibrary(copy.ID, copy.Revision, "I coordinated briefing the incident response team."); err != nil {
+		t.Fatal(err)
+	}
+	saved, err := a.manualQuestionByKey(job, question.Key)
+	if err != nil || saved.Revision != 2 || saved.Answer != "I briefed the incident response team." {
+		t.Fatalf("retention or editing changed the application answer: %+v %v", saved, err)
+	}
+}
+
+func TestApplicationDraftReferencesLeaveCurrentAnswerAndLibraryUntouched(t *testing.T) {
+	a, _ := testWorkspace(t)
+	for _, job := range []Job{
+		{URL: unsupportedPostingURL, Host: "careers.example.test", Company: "Source Systems", Title: "Source role"},
+		{URL: unsupportedPostingURL + "-2", Host: "careers.example.test", Company: "Target Systems"},
+	} {
+		if err := a.saveJob(job); err != nil {
+			t.Fatal(err)
+		}
+	}
+	create := func(id int64, label string) manualApplicationQuestion {
+		t.Helper()
+		job, err := a.jobByID(id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		row, err := a.createManualQuestion(job, label)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return row
+	}
+	source := create(1, "Cover letter (Optional)")
+	target := create(2, "Cover letter")
+	other := create(2, "Describe a project you led.")
+	save := postManualJSON(t, a, http.MethodPost, "/api/jobs/1/manual-questions/"+source.Key,
+		`{"answer":"Synthetic outline for Source Systems.","revision":1}`)
+	if save.Code != http.StatusOK {
+		t.Fatalf("save source status=%d body=%s", save.Code, save.Body)
+	}
+	rows := manualRowsByLabel(manualPayload(t, a, 2))
+	cover := rows[target.Question][0]
+	references, _ := cover["applicationDrafts"].([]any)
+	if len(references) != 1 || cover["value"] != "" || cover["libraryAutoPrepared"] != false {
+		t.Fatalf("reference must be visible beside an empty draft: %v", cover)
+	}
+	ref := references[0].(map[string]any)
+	if ref["employer"] != "Source Systems" || ref["jobTitle"] != "Source role" || ref["body"] != "Synthetic outline for Source Systems." {
+		t.Fatalf("reference lost its source: %v", ref)
+	}
+	if rows[other.Question][0]["applicationDrafts"] != nil || manualRowsByLabel(manualPayload(t, a, 1))[source.Question][0]["applicationDrafts"] != nil {
+		t.Fatal("unrelated question or source application received a reference")
+	}
+	if entries, err := a.answerLibraryEntries(); len(entries) != 0 || err != nil {
+		t.Fatalf("reading a local draft created reusable writing: %v %v", entries, err)
+	}
+}

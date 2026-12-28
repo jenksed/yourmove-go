@@ -88,6 +88,45 @@
   margin-top: 2px;
 }
 
+.application-follow-ups { margin: 18px 0 0; border: 0; border-top: 1px solid var(--color-border); border-radius: 0; background: transparent; box-shadow: none; padding: 0; }
+.application-follow-ups > .section-heading { padding: 16px 0 10px; }
+.application-follow-ups > .section-heading h2 { font-size: 17px; }
+.application-follow-ups > .section-heading p { margin: 4px 0 0; }
+.application-follow-ups-body { padding: 0 0 18px; }
+.application-record-choice { max-width: 640px; margin-bottom: 20px; }
+.application-follow-up-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.follow-up-form { display: grid; align-content: start; gap: 12px; min-width: 0; }
+.follow-up-form + .follow-up-form { border-left: 1px solid var(--color-border); padding-left: 22px; }
+.follow-up-form h3,.follow-up-records h3 { font-size: 14px; margin: 0; }
+.follow-up-form .field-hint { font-size: 11px; color: var(--color-muted); line-height: 1.4; }
+.follow-up-form input.follow-up-date-empty::-webkit-datetime-edit { color: transparent; }
+.field-optional { color: var(--color-muted); font-size: 11px; font-weight: 400; }
+.follow-up-form-actions,.follow-up-record-actions { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+.follow-up-form-actions { margin-top: 2px; }
+.follow-up-records { border-top: 1px solid var(--color-border); margin-top: 20px; padding-top: 16px; }
+.follow-up-records h3 { margin: 16px 0 2px; }
+.follow-up-records h3:first-child { margin-top: 0; }
+.follow-up-list { list-style: none; padding: 0; margin: 0; }
+.follow-up-list li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--color-border); }
+.follow-up-record-content { display: grid; gap: 2px; min-width: 0; }
+.follow-up-record-content strong { font-size: 13px; overflow-wrap: anywhere; }
+.follow-up-record-content span,.follow-up-record-content small { font-size: 11px; color: var(--color-muted); line-height: 1.45; }
+.follow-up-record-content small { max-width: 62ch; }
+.follow-up-list .is-complete strong { color: var(--color-muted); text-decoration: line-through; }
+.follow-up-record-actions { flex: 0 0 auto; }
+.follow-up-record-actions button { font-size: 12px; }
+.application-follow-ups-empty,.follow-up-message { padding: 0 0 18px; margin: 0; color: var(--color-muted); }
+.follow-up-message { padding: 12px 0; border-top: 1px solid var(--color-border); }
+.submission-history-row { display: grid; gap: 4px; padding: 5px 0; }
+.submission-resume-unavailable { color: var(--color-muted); line-height: 1.45; }
+
+@media (max-width: 760px) {
+  .application-follow-up-grid { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+  .follow-up-form + .follow-up-form { border-left: 0; border-top: 1px solid var(--color-border); padding: 16px 0 0; }
+  .follow-up-list li { align-items: flex-start; flex-direction: column; }
+  .follow-up-record-actions { width: 100%; }
+}
+
 .workspace-source-actions {
   display: flex;
   flex-wrap: wrap;
@@ -162,6 +201,10 @@
 .resume-chooser::backdrop {
   background: rgba(0, 0, 0, 0.45);
 }
+
+.reusable-writing-dialog { padding: 16px; }
+.reusable-writing-dialog textarea { display: block; width: 100%; resize: vertical; }
+.reusable-writing-dialog .form-actions { margin-top: 12px; }
 
 .resume-chooser-head {
   display: flex;
@@ -1056,3 +1099,19 @@
 .workspace-activity-questions .workspace-materials-grid dd { font-size: 13px; }
 .workspace-activity-questions .workspace-attention { font-size: 13px; }
 .workspace-activity-questions .breadcrumbs { margin-bottom: 8px; }
+
+.apply-browser-setup { margin-block: 0 1rem; }
+.apply-browser-setup progress { display: block; width: 100%; margin: .75rem 0; accent-color: var(--accent); }
+
+.prior-application-drafts h4 { font-size: 13px; margin: 12px 0 2px; }
+.prior-application-drafts > .small-muted { margin: 0 0 6px; }
+.question-source { border-top: 1px solid var(--color-border); }
+.question-source > summary { cursor: pointer; padding: 8px 0; overflow-wrap: anywhere; }
+.question-source > summary span {
+  display: block;
+  color: var(--color-muted);
+  font-size: 12px;
+  margin: 2px 0 0 14px;
+}
+.question-source p { margin: 0 0 8px; }
+.question-source-body { white-space: pre-wrap; overflow-wrap: anywhere; }

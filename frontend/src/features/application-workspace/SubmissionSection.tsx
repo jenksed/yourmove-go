@@ -140,7 +140,18 @@ export function SubmissionSection({ jobId, onRecorded, onCorrected }: { jobId: n
             <summary>Submission history</summary>
             <ol>
               {history.submissions.map((item) => (
-                <li key={item.id}>{item.submittedAt} · Résumé: {item.resumeName}{item.notes && ` · ${item.notes}`}</li>
+                    <li key={item.id} className="submission-history-row">
+                      <span>{item.submittedAt} · Résumé: {item.resumeName}{item.notes && ` · ${item.notes}`}</span>
+                      {item.resumeReady ? (
+                        <a className="text-link" href={`/resumes/${item.resumeId}/download`}>
+                          Download exact résumé
+                        </a>
+                      ) : item.resumeId > 0 ? (
+                        <small className="submission-resume-unavailable">
+                          Exact résumé unavailable. Restore the complete workspace backup; another version is not substituted.
+                        </small>
+                      ) : null}
+                    </li>
               ))}
             </ol>
           </details>

@@ -28,6 +28,17 @@ func TestParseAshbyURL(t *testing.T) {
 			id:    "a3f88090-5e37-43a7-b392-04b02056db6d",
 		},
 		{
+			name:  "encoded space in board name",
+			url:   "https://jobs.ashbyhq.com/example%20agency/" + ashbyTestPostingID,
+			board: "example agency",
+			id:    ashbyTestPostingID,
+		},
+		{
+			name:    "encoded slash is not a board name",
+			url:     "https://jobs.ashbyhq.com/example%2Fagency/" + ashbyTestPostingID,
+			wantErr: true,
+		},
+		{
 			name:    "unsupported host",
 			url:     "https://example.com/render/123",
 			wantErr: true,

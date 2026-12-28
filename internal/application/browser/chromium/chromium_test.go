@@ -41,10 +41,10 @@ func TestLaunchArgumentsUseApplicationNotDescription(t *testing.T) {
 	apply := posting + "/application"
 	args := launchArguments("/tmp/isolated-profile", apply)
 	for _, arg := range args {
-		if arg == "--app="+posting {
+		if arg == posting {
 			t.Fatal("launched at job description instead of application")
 		}
-		if arg == "--app="+apply {
+		if arg == apply {
 			return
 		}
 	}
@@ -56,7 +56,7 @@ func TestPreviewLaunchArgumentsUseAnIsolatedHeadlessProfile(t *testing.T) {
 	args := previewLaunchArguments("/tmp/isolated-preview-profile", posting+"/application")
 	want := map[string]bool{
 		"--user-data-dir=/tmp/isolated-preview-profile": true,
-		"--app=" + posting + "/application":             true,
+		posting + "/application":                        true,
 		"--headless=new":                                true,
 	}
 	for _, arg := range args {

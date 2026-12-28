@@ -1,8 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#f7f7f4"><title>Answer Library · YourMove</title><link rel="stylesheet" href="/static/styles.css"><script defer src="/static/ui.js"></script></head><body>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#e9e8df"><title>Previous writing · YourMove</title><link rel="stylesheet" href="/static/styles.css"><script defer src="/static/ui.js"></script></head><body>
 {{template "shell-open" "answer-library"}}
-<nav class="breadcrumbs" aria-label="Breadcrumb"><a href="/jobs">Opportunities</a><span aria-hidden="true">/</span><span>Answer Library</span></nav>
-<div class="page-heading"><div><p class="eyebrow">PREVIOUS WRITING</p><h1>Answer Library</h1><p class="page-description">Examples you chose to keep. Select an entry to review the full reusable answer; editing the library copy never changes application history or transfers anything to an employer.</p></div></div>
+<div class="page-heading"><div><h1>Previous writing</h1><p class="page-description">Writing you kept for future applications. Edit a reusable copy here or adapt it while preparing an answer. Editing a reusable copy never changes application history.</p></div></div>
 {{if .Notice}}<p class="local-save-confirmation" role="status">{{.Notice}}</p>{{end}}
 <form method="GET" action="/answer-library" class="answer-library-search" role="search" data-library-search>
   <div class="field"><label for="answer-library-query">Search saved questions and writing</label><input id="answer-library-query" name="q" type="search" maxlength="1000" value="{{.SearchQuery}}" placeholder="Try Linux incident, customer escalation, or performance"></div>
@@ -41,15 +40,28 @@
     <p class="library-detail-context">{{if .SourceJobTitle}}{{.SourceJobTitle}}{{else}}Untitled job{{end}} · {{if .SourceEmployer}}{{.SourceEmployer}}{{else}}{{.SourceHost}}{{end}}</p>
     <h3>Reusable answer</h3>
     <pre class="evidence-text library-detail-answer">{{.Answer}}</pre>
-    <form method="POST" action="/answer-library/{{.ID}}/edit" class="answer-library-edit" data-library-edit>
-      <input type="hidden" name="revision" value="{{.Revision}}">
-      <div class="field"><label for="library-answer-{{.ID}}">Saved answer</label><textarea id="library-answer-{{.ID}}" name="answer" rows="8" maxlength="12000" required>{{.Answer}}</textarea><small>Up to 12,000 bytes. Editing this copy does not change any application answer.</small></div>
-      <div class="field"><label for="alternatives-{{.ID}}">Alternative question phrasings</label><textarea id="alternatives-{{.ID}}" name="alternatives" rows="4">{{range .Alternatives}}{{.}}
+    {{if .Alternatives}}
+    <details class="library-alternatives">
+      <summary>{{len .Alternatives}} alternative question phrasings</summary>
+      <ul>{{range .Alternatives}}<li>{{.}}</li>{{end}}</ul>
+    </details>
+    {{end}}
+    <details class="library-edit-disclosure" data-library-edit-disclosure>
+      <summary>Edit reusable answer</summary>
+      <p class="small-muted">Changes here update this reusable copy only. Application answers remain as recorded.</p>
+      <form method="POST" action="/answer-library/{{.ID}}/edit" class="answer-library-edit" data-library-edit>
+        <input type="hidden" name="revision" value="{{.Revision}}">
+        <div class="field"><label for="library-answer-{{.ID}}">Reusable answer</label><textarea id="library-answer-{{.ID}}" name="answer" rows="8" maxlength="12000" required>{{.Answer}}</textarea><small>Up to 12,000 bytes.</small></div>
+        <div class="field"><label for="alternatives-{{.ID}}">Alternative question phrasings</label><textarea id="alternatives-{{.ID}}" name="alternatives" rows="4">{{range .Alternatives}}{{.}}
 {{end}}</textarea><small>One equivalent question per line. Add, edit, or remove lines to manage explicit equivalences.</small></div>
-      <button type="submit" class="button button-secondary">Update reusable answer and alternatives</button>
-    </form>
+        <div class="answer-library-edit-actions">
+          <button type="submit" class="button button-primary">Save reusable answer</button>
+          <button type="button" class="button button-secondary" data-library-edit-cancel>Cancel editing</button>
+        </div>
+      </form>
+    </details>
     <details class="library-provenance"><summary>Source context</summary>
-      <p class="small-muted">Previous writing from {{if .SourceEmployer}}{{.SourceEmployer}}{{else}}{{.SourceHost}}{{end}} · saved {{.CreatedAt}}{{if ne .UpdatedAt .CreatedAt}} · library copy edited {{.UpdatedAt}}{{end}}</p>
+      <p class="small-muted">Previous writing from {{if .SourceEmployer}}{{.SourceEmployer}}{{else}}{{.SourceHost}}{{end}} · saved {{$.SelectedCreatedAtDisplay}}{{if ne .UpdatedAt .CreatedAt}} · library copy edited {{$.SelectedUpdatedAtDisplay}}{{end}}</p>
     </details>
     <form method="POST" action="/answer-library/{{.ID}}/career-evidence" class="answer-library-evidence-source">
       <button type="submit" class="button button-secondary">Create career evidence from this writing</button>
@@ -72,9 +84,16 @@
   var form = document.querySelector('[data-library-edit]');
   if (!form) return;
   var initial = new URLSearchParams(new FormData(form)).toString();
+  var disclosure = document.querySelector('[data-library-edit-disclosure]');
   var dirty = function() { return new URLSearchParams(new FormData(form)).toString() !== initial; };
   form.addEventListener('input', function() {
     form.dataset.dirty = dirty() ? 'true' : 'false';
+  });
+  var cancel = form.querySelector('[data-library-edit-cancel]');
+  if (cancel) cancel.addEventListener('click', function() {
+    form.reset();
+    form.dataset.dirty = 'false';
+    if (disclosure) disclosure.open = false;
   });
   document.addEventListener('click', function(event) {
     var link = event.target.closest && event.target.closest('a[data-library-link]');
@@ -96,7 +115,7 @@
 {{if .SearchPerformed}}
 <section class="inline-empty answer-library-empty"><h2>No matching examples</h2><p>No saved writing surfaced for this search. Try a more specific phrase from the original question, an alternative phrasing, or answer wording.</p><a class="button button-secondary" data-library-link href="/answer-library">Browse all saved examples</a></section>
 {{else}}
-<section class="inline-empty answer-library-empty"><h2>No saved examples yet</h2><p>After saving an eligible narrative answer in Prepare, choose <strong>Save to Answer Library</strong> to keep a separate copy for future writing.</p><a class="button button-secondary" href="/jobs">Open opportunities</a></section>
+<section class="inline-empty answer-library-empty"><h2>No saved examples yet</h2><p>After saving an eligible narrative answer in Prepare, choose <strong>Keep for future applications</strong> to keep a separate copy for future writing.</p><a class="button button-secondary" href="/jobs">Open opportunities</a></section>
 {{end}}
 {{end}}
 {{template "shell-close" .}}</body></html>

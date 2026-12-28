@@ -66,6 +66,7 @@ type writingEvidenceSuggestionJSON struct {
 	OutcomeState   string `json:"outcomeState"`
 	Outcome        string `json:"outcome"`
 	ActionsExcerpt string `json:"actionsExcerpt"`
+	SourceDocument string `json:"sourceDocument,omitempty"`
 }
 
 type writingQuestionJSON struct {
@@ -107,6 +108,7 @@ type writingQuestionJSON struct {
 	LibraryAutoPrepared bool                            `json:"libraryAutoPrepared"`
 	LibrarySuggestions  []writingLibrarySuggestionJSON  `json:"librarySuggestions"`
 	EvidenceSuggestion  []writingEvidenceSuggestionJSON `json:"evidenceSuggestions"`
+	ApplicationDrafts   []applicationDraftReference     `json:"applicationDrafts,omitempty"`
 	// Reconciliation is early-only presentation data; acceptance stays server-owned.
 	ReconciliationStatus string `json:"reconciliationStatus"`
 	ReconciliationDetail string `json:"reconciliationDetail"`
@@ -144,7 +146,7 @@ func toWritingEvidenceSuggestions(in []careerEvidenceSuggestion) []writingEviden
 			Identity:     fmt.Sprintf("%d:%d:%s", e.ID, e.Revision, e.CreatedAt),
 			Title:        e.Title,
 			OutcomeState: e.OutcomeState, Outcome: e.Outcome,
-			ActionsExcerpt: s.ActionsExcerpt,
+			ActionsExcerpt: s.ActionsExcerpt, SourceDocument: e.SourceDocumentName,
 		})
 	}
 	return out
@@ -683,6 +685,29 @@ func (a *App) buildWritingQuestions(jobID int64) (map[string]any, error) {
 		return nil, err
 	}
 	unified = append(unified, manual...)
+	if err := a.addApplicationDraftReferences(job, unified); err != nil {
+		return nil, err
+	}
+
+	// Count the same applicant-facing inventory on every preparation surface.
+	// Library suggestions are drafts until an application answer is saved.
+	progress := struct {
+		Saved  int `json:"saved"`
+		Open   int `json:"open"`
+		Manual int `json:"manual"`
+	}{}
+	for _, question := range unified {
+		switch question.TriageCategory {
+		case "answer":
+			if strings.TrimSpace(question.Value) == "" || question.LibraryAutoPrepared {
+				progress.Open++
+			} else {
+				progress.Saved++
+			}
+		case "employer", "review":
+			progress.Manual++
+		}
+	}
 
 	previous := make([]writingPreviousJSON, 0, len(live.Previous)+len(early.Previous))
 	for _, p := range live.Previous {
@@ -725,6 +750,7 @@ func (a *App) buildWritingQuestions(jobID int64) (map[string]any, error) {
 		"live":                 liveJSON,
 		"early":                earlyJSON,
 		"questions":            unified,
+		"progress":             progress,
 		"unidentifiedCount":    unidentified,
 		"previous":             previous,
 		"profileCount":         len(live.ProfileQuestions()) + len(early.ProfileQuestions()),

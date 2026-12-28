@@ -51,7 +51,19 @@ export interface OpportunitiesResponse {
   queueTotal: number;
   recordedPercent: number;
   next: NextOpportunity | null;
+  upcomingInterviews: OpportunityFollowUp[];
+  outstandingActions: OpportunityFollowUp[];
   desktop: boolean;
+}
+
+export interface OpportunityFollowUp {
+  id: number;
+  jobId: number;
+  title: string;
+  company: string;
+  detail: string;
+  when: string;
+  href: string;
 }
 
 export interface BatchItem {
@@ -118,11 +130,13 @@ export async function addOpportunity(
   url: string,
   title: string,
   focus = false,
+  company = "",
+  description = "",
 ): Promise<{ id: number; added: boolean; duplicate: boolean }> {
   const response = await fetch("/api/opportunities", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
-    body: JSON.stringify({ url, title, focus }),
+    body: JSON.stringify({ url, title, focus, company, description }),
   });
   if (!response.ok) throw new Error(await readError(response));
   return (await response.json()) as {
