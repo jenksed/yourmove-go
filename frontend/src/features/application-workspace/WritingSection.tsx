@@ -28,7 +28,7 @@ import { browserAction } from "./continuationApi";
 import { ReusableWritingDialog } from "./ReusableWritingDialog";
 import { PreviousWriting, type PendingSource } from "./PreviousWriting";
 import { setUnsaved } from "../../shared/unsaved";
-import { fetchStudioEvidence, type StudioEvidenceRecord } from "../career/studioApi";
+import { fetchStudioEvidence, fetchStudioEvidenceRecord, type StudioEvidenceRecord } from "../career/studioApi";
 
 export function questionId(q: WritingQuestion): string {
   return `${q.isEarly ? "early" : "live"}:${q.key}`;
@@ -37,6 +37,21 @@ export function questionId(q: WritingQuestion): string {
 export function triageOf(q: WritingQuestion): string {
   if (q.triageCategory !== "") return q.triageCategory;
   return q.editable ? "answer" : "review";
+}
+
+function EvidenceSource({ record }: { record: StudioEvidenceRecord }) {
+  const origin = [record.source_employer || record.source_host, record.source_job_title].filter(Boolean).join(" · ");
+  if (!record.source_document_name && !record.source_question && !record.source_writing && !record.source_notes) return null;
+  return (
+    <details>
+      <summary>Inspect source</summary>
+      {record.source_document_name && <p>{record.source_document_name}</p>}
+      {record.source_library_entry_id > 0 && <p>Saved writing{origin && ` · ${origin}`}</p>}
+      {record.source_question && <p>{record.source_question}</p>}
+      {record.source_writing && <p className="writing-answer-preview">{record.source_writing}</p>}
+      {record.source_notes && <p className="writing-answer-preview">{record.source_notes}</p>}
+    </details>
+  );
 }
 
 // Observed choices are read-only reference for manual completion on the
@@ -142,6 +157,7 @@ export function WritingSection({
   const [baselineRevision, setBaselineRevision] = useState<number>(0);
   const [pendingOrigin, setPendingOrigin] = useState<PendingSource | null>(null);
   const [pendingSourceLabel, setPendingSourceLabel] = useState<string>("");
+  const [pendingEvidenceLabel, setPendingEvidenceLabel] = useState("");
   const [replaceCandidate, setReplaceCandidate] = useState<{ answer: string; origin: PendingSource | null; label: string } | null>(null);
   const requestRef = useRef(0);
   const dirtyRef = useRef(false);
@@ -168,6 +184,10 @@ export function WritingSection({
   const [evidenceBusy, setEvidenceBusy] = useState(false);
   const [evidenceError, setEvidenceError] = useState("");
   const [evidenceQuery, setEvidenceQuery] = useState("");
+  const [evidencePreview, setEvidencePreview] = useState<StudioEvidenceRecord | null>(null);
+  const [evidencePreviewBusy, setEvidencePreviewBusy] = useState(false);
+  const [evidencePreviewError, setEvidencePreviewError] = useState("");
+  const [evidenceUseBusyID, setEvidenceUseBusyID] = useState(0);
   const [assistBusy, setAssistBusy] = useState<boolean>(false);
   const [assistError, setAssistError] = useState<string>("");
   const [assistOpen, setAssistOpen] = useState<boolean>(false);
@@ -265,6 +285,9 @@ export function WritingSection({
       setBaselineRevision(selected.revision);
       setPendingOrigin(null);
       setPendingSourceLabel("");
+      setPendingEvidenceLabel("");
+      setEvidencePreview(null);
+      setEvidencePreviewError("");
       setReplaceCandidate(null);
       setSaveError("");
       setSaveNotice("");
@@ -330,6 +353,8 @@ export function WritingSection({
     setSaveError("");
     setNavNotice("");
     setPendingOrigin(null);
+    setPendingSourceLabel("");
+    setPendingEvidenceLabel("");
     setReplaceCandidate(null);
     setQuestionDraft(selected.label);
     setEditingQuestionText(false);
@@ -372,7 +397,7 @@ export function WritingSection({
   const handleUseAsDraft = useCallback(
     (answer: string, origin: PendingSource | null, label: string) => {
       if (!selected) return;
-      if (dirty && draft !== answer) {
+      if (draft !== answer && (dirty || draft.trim() !== "")) {
         setReplaceCandidate({ answer, origin, label });
         return;
       }
@@ -381,6 +406,7 @@ export function WritingSection({
       setDirty(dirtyRef.current);
       setPendingOrigin(origin);
       setPendingSourceLabel(label);
+      setPendingEvidenceLabel("");
       setSaveNotice("");
       setSaveError("");
     },
@@ -394,13 +420,14 @@ export function WritingSection({
     setDirty(dirtyRef.current);
     setPendingOrigin(replaceCandidate.origin);
     setPendingSourceLabel(replaceCandidate.label);
+    setPendingEvidenceLabel("");
     setSaveNotice("");
     setSaveError("");
     setReplaceCandidate(null);
   }, [selected, replaceCandidate]);
 
   const handleSave = useCallback(async () => {
-    if (!selected || !snapshot?.editingAllowed || readOnly) return;
+    if (!selected || !snapshot?.editingAllowed || readOnly || evidenceUseBusyID !== 0) return;
     setSaveError("");
     setSaveNotice("");
     setSaving(true);
@@ -423,6 +450,8 @@ export function WritingSection({
         setNavNotice("");
         dirtyRef.current = false;
         setPendingOrigin(null);
+        setPendingSourceLabel("");
+        setPendingEvidenceLabel("");
         setReplaceCandidate(null);
         setEditingQuestionText(false);
         setBaselineRevision(result.question.revision);
@@ -448,6 +477,8 @@ export function WritingSection({
       setDirty(false);
       setNavNotice("");
       setPendingOrigin(null);
+      setPendingSourceLabel("");
+      setPendingEvidenceLabel("");
       setReplaceCandidate(null);
       setBaselineRevision(result.revision);
       setSaveNotice("Saved for this application only.");
@@ -459,7 +490,7 @@ export function WritingSection({
     } finally {
       setSaving(false);
     }
-  }, [selected, snapshot, jobId, destination, draft, reusable, baselineRevision, pendingOrigin, reload, onMaterialSaved, readOnly, editingQuestionText, questionDraft]);
+  }, [selected, snapshot, jobId, destination, draft, reusable, baselineRevision, pendingOrigin, reload, onMaterialSaved, readOnly, editingQuestionText, questionDraft, evidenceUseBusyID]);
 
   async function retainSavedAnswer() {
     if (!selected || dirtyRef.current || saving || retaining) return;
@@ -587,6 +618,56 @@ export function WritingSection({
       setEvidenceBusy(false);
     }
   }, [evidenceOpen, evidenceRecords]);
+
+  const inspectEvidence = useCallback(async (evidenceId: number) => {
+    const selection = selectedIdRef.current;
+    setEvidencePreview(null);
+    setEvidencePreviewError("");
+    setEvidencePreviewBusy(true);
+    try {
+      const record = await fetchStudioEvidenceRecord(evidenceId);
+      if (selection !== selectedIdRef.current) return;
+      if (record.status !== "reviewed") throw new Error("This record is no longer reviewed. Refresh the evidence list before using it.");
+      setEvidencePreview(record);
+    } catch (error) {
+      if (selection === selectedIdRef.current) {
+        setEvidencePreviewError(error instanceof Error ? error.message : "Unable to inspect this evidence record.");
+      }
+    } finally {
+      setEvidencePreviewBusy(false);
+    }
+  }, []);
+
+  const canAppendEvidence = Boolean(selected?.editable && selected.libraryEligible && snapshot?.editingAllowed && !readOnly && !saving);
+  const appendEvidence = useCallback(async (record: StudioEvidenceRecord, matchedExcerpt?: string) => {
+    if (!canAppendEvidence || record.status !== "reviewed" || record.actions.trim() === "") return;
+    const selection = selectedIdRef.current;
+    setEvidenceUseBusyID(record.id);
+    setEvidencePreviewError("");
+    try {
+      const currentRecord = await fetchStudioEvidenceRecord(record.id);
+      if (currentRecord.status !== "reviewed" || currentRecord.revision !== record.revision || currentRecord.created_at !== record.created_at) {
+        throw new Error("This reviewed record changed. Reopen it before adding an excerpt.");
+      }
+      if (selection !== selectedIdRef.current) return;
+      const excerpt = Array.from(currentRecord.actions.trim().replace(/\s+/g, " "));
+      const actionExcerpt = matchedExcerpt ?? (excerpt.length > 260 ? `${excerpt.slice(0, 260).join("").trimEnd()}…` : excerpt.join(""));
+      if (actionExcerpt === "") return;
+      setDraft((current) => current.trim() === "" ? actionExcerpt : `${current}\n\n${actionExcerpt}`);
+      dirtyRef.current = true;
+      setDirty(true);
+      setUnsaved("answers", true);
+      setPendingEvidenceLabel(currentRecord.title || "Untitled reviewed experience");
+      setSaveNotice("");
+      setSaveError("");
+    } catch (error) {
+      if (selection === selectedIdRef.current) {
+        setEvidencePreviewError(error instanceof Error ? error.message : "Unable to use this evidence record.");
+      }
+    } finally {
+      setEvidenceUseBusyID(0);
+    }
+  }, [canAppendEvidence]);
 
   const handleReview = useCallback(async () => {
     if (!selected) return;
@@ -995,11 +1076,12 @@ export function WritingSection({
                       {selected.originEmployer !== "" ? ` (${selected.originEmployer})` : ""}. Edits since then are yours.
                     </p>
                   )}
-                  {pendingOrigin && (
+                  {pendingSourceLabel !== "" && (
                     <p className="small-muted" role="status">
-                      Starting from {pendingSourceLabel}. Review employer-specific wording, then save.
+                      Starting from {pendingSourceLabel}. Review and adapt before saving.
                     </p>
                   )}
+                  {pendingEvidenceLabel !== "" && <p className="small-muted" role="status">Added an excerpt from {pendingEvidenceLabel}. Review and adapt before saving.</p>}
                   {selected.libraryAutoPrepared && !pendingOrigin && (
                     <p className="small-muted" role="status">
                       Suggested from the Answer Library{selected.libraryAutoQuestion !== "" && selected.libraryAutoQuestion !== selected.label ? ` (“${selected.libraryAutoQuestion}”)` : ""}. Review, then save. Saving keeps this application independent.
@@ -1057,7 +1139,7 @@ export function WritingSection({
                     <button
                       className="button button-primary"
                       type="button"
-                      disabled={saving || !canSave}
+                      disabled={saving || !canSave || evidenceUseBusyID !== 0}
                       onClick={() => void handleSave()}
                     >
                       {saving ? "Saving…" : "Save for this application only"}
@@ -1130,7 +1212,7 @@ export function WritingSection({
                   )}
                   {replaceCandidate && (
                     <div className="writing-replace" role="alert">
-                      <p><strong>Replace your unsaved edits?</strong> “{replaceCandidate.label}” would replace the current editor text. This stays unsaved until you save.</p>
+                      <p><strong>Replace the text in the editor?</strong> “{replaceCandidate.label}” will replace the editor text. Your saved answer stays as it is until you save.</p>
                       <div className="form-actions">
                         <button className="button button-primary" type="button" onClick={confirmReplace}>Replace editor text</button>
                         <button className="button button-secondary" type="button" onClick={() => setReplaceCandidate(null)}>Keep my draft</button>
@@ -1178,10 +1260,39 @@ export function WritingSection({
                       <strong>{item.title}</strong>
                       <small>{item.outcomeState === "recorded" && item.outcome !== "" ? `Recorded outcome: ${item.outcome}` : "Outcome not recorded as a result"}</small>
                       {item.actionsExcerpt !== "" && <p>{item.actionsExcerpt}</p>}
+                      {(item.matchedPhrases.length > 0 || item.matchedTerms.length > 0) && <small>
+                        Matched {[
+                          ...item.matchedPhrases.map((phrase) => `“${phrase}”`),
+                          ...item.matchedTerms.map((term) => `“${term}”`),
+                        ].slice(0, 3).join(" · ")}
+                      </small>}
                       {item.sourceDocument && <small>Source: {item.sourceDocument}</small>}
+                      <button className="text-link" type="button" disabled={evidencePreviewBusy} onClick={() => void inspectEvidence(item.evidenceId)}>
+                        Inspect evidence
+                      </button>
                     </article>
                   ))}
-                  {(selected.evidenceSuggestions ?? []).length === 0 && <p className="small-muted">No reviewed record was matched. Browse and choose one yourself.</p>}
+                  {(selected.evidenceSuggestions ?? []).length === 0 && <p className="small-muted">No reviewed evidence matched this question. Browse evidence to choose a record yourself.</p>}
+                  {evidencePreviewBusy && <p role="status">Loading the full reviewed record…</p>}
+                  {evidencePreviewError !== "" && <p className="job-form-error" role="alert">{evidencePreviewError}</p>}
+                  {evidencePreview && (() => {
+                    const matched = (selected.evidenceSuggestions ?? []).find((item) => item.evidenceId === evidencePreview.id);
+                    const currentRevision = matched?.identity === `${evidencePreview.id}:${evidencePreview.revision}:${evidencePreview.created_at}`;
+                    return <div className="fielddesk-evidence-record" aria-label="Full reviewed Career Evidence preview">
+                      <strong>{evidencePreview.title || "Untitled reviewed experience"}</strong>
+                      <small>Career Evidence #{evidencePreview.id} · revision {evidencePreview.revision} · reviewed by you</small>
+                      <p><strong>Situation</strong>{evidencePreview.situation}</p>
+                      <p><strong>Actions</strong>{evidencePreview.actions}</p>
+                      <p><strong>Outcome</strong>{evidencePreview.outcome_state === "recorded" && evidencePreview.outcome !== "" ? evidencePreview.outcome : evidencePreview.outcome_state === "unknown" ? "Unknown" : "Not recorded"}</p>
+                      <EvidenceSource record={evidencePreview} />
+                      {!currentRevision && <p className="small-muted">This record changed since it was matched. Refresh the question before using it.</p>}
+                      <div className="form-actions">
+                        <button className="button button-secondary" type="button" disabled={!currentRevision || !canAppendEvidence || evidenceUseBusyID !== 0 || !matched?.actionsExcerpt} onClick={() => void appendEvidence(evidencePreview, matched?.actionsExcerpt)}>
+                          {evidenceUseBusyID === evidencePreview.id ? "Checking revision…" : "Add action excerpt to draft"}
+                        </button>
+                      </div>
+                    </div>;
+                  })()}
                   {evidenceError !== "" && <p className="job-form-error" role="alert">{evidenceError}</p>}
                   {evidenceOpen && evidenceRecords !== null && (
                     <div className="fielddesk-evidence-browser" aria-label="Browse reviewed Career Evidence">
@@ -1193,13 +1304,16 @@ export function WritingSection({
                           <p><strong>Situation</strong>{record.situation}</p>
                           <p><strong>Actions</strong>{record.actions}</p>
                           <p><strong>Outcome</strong>{record.outcome_state === "recorded" && record.outcome !== "" ? record.outcome : record.outcome_state === "unknown" ? "Unknown" : "Not recorded"}</p>
-                          <small>Reviewed by you{record.source_document_name && ` · ${record.source_document_name}`}</small>
+                          <small>Reviewed by you</small>
+                          <EvidenceSource record={record} />
+                          <button className="text-link" type="button" disabled={!canAppendEvidence || evidenceUseBusyID !== 0 || record.actions.trim() === ""} onClick={() => void appendEvidence(record)}>
+                            {evidenceUseBusyID === record.id ? "Checking revision…" : "Add action excerpt to draft"}
+                          </button>
                         </details>
                       ))}
                     </div>
                   )}
                   <a className="fielddesk-context-link" href="/career-evidence">Browse all career evidence</a>
-                  <p className="fielddesk-relevance-note">Evidence stays separate from your answer. Inspect it, then decide what to write.</p>
                 </section>
                 </aside>
               </details>

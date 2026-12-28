@@ -46,6 +46,7 @@ func (a *App) answerLibrarySuggestionsForQuestions(questions []preparedQuestion)
 	}
 	type scoredForQuestion struct {
 		key   string
+		terms []string
 		items []rankedAnswerLibraryDocument
 	}
 	var perQuestion []scoredForQuestion
@@ -56,7 +57,7 @@ func (a *App) answerLibrarySuggestionsForQuestions(questions []preparedQuestion)
 		if len(ranked) == 0 {
 			continue
 		}
-		perQuestion = append(perQuestion, scoredForQuestion{key: question.Key, items: ranked})
+		perQuestion = append(perQuestion, scoredForQuestion{key: question.Key, terms: informativeAnswerLibraryTerms(question.Field.Label, 32), items: ranked})
 		for _, item := range ranked {
 			if !allIDs[item.Document.EntryID] {
 				allIDs[item.Document.EntryID] = true
@@ -75,7 +76,21 @@ func (a *App) answerLibrarySuggestionsForQuestions(questions []preparedQuestion)
 	result := make(map[string][]answerLibrarySuggestion, len(perQuestion))
 	for _, group := range perQuestion {
 		for _, item := range group.items {
-			result[group.key] = append(result[group.key], byID[item.Document.EntryID])
+			doc := item.Document
+			suggestion := byID[doc.EntryID]
+			for _, term := range group.terms {
+				_, inQuestion := doc.QuestionTerms[term]
+				_, inAlternative := doc.AltTerms[term]
+				_, inAnswer := doc.AnswerTerms[term]
+				_, inSource := doc.SourceTerms[term]
+				if inQuestion || inAlternative || inAnswer || inSource {
+					suggestion.MatchedTerms = append(suggestion.MatchedTerms, term)
+					if len(suggestion.MatchedTerms) == 3 {
+						break
+					}
+				}
+			}
+			result[group.key] = append(result[group.key], suggestion)
 		}
 	}
 	for _, q := range eligible {

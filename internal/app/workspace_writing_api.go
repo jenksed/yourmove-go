@@ -47,26 +47,29 @@ import (
 )
 
 type writingLibrarySuggestionJSON struct {
-	MatchKind string `json:"matchKind"`
-	EntryID   int64  `json:"entryId"`
-	Revision  int64  `json:"revision"`
-	Identity  string `json:"identity"`
-	Question  string `json:"question"`
-	Employer  string `json:"employer"`
-	JobTitle  string `json:"jobTitle"`
-	Host      string `json:"host"`
-	Excerpt   string `json:"excerpt"`
+	MatchKind    string   `json:"matchKind"`
+	EntryID      int64    `json:"entryId"`
+	Revision     int64    `json:"revision"`
+	Identity     string   `json:"identity"`
+	Question     string   `json:"question"`
+	Employer     string   `json:"employer"`
+	JobTitle     string   `json:"jobTitle"`
+	Host         string   `json:"host"`
+	Excerpt      string   `json:"excerpt"`
+	MatchedTerms []string `json:"matchedTerms,omitempty"`
 }
 
 type writingEvidenceSuggestionJSON struct {
-	EvidenceID     int64  `json:"evidenceId"`
-	Revision       int64  `json:"revision"`
-	Identity       string `json:"identity"`
-	Title          string `json:"title"`
-	OutcomeState   string `json:"outcomeState"`
-	Outcome        string `json:"outcome"`
-	ActionsExcerpt string `json:"actionsExcerpt"`
-	SourceDocument string `json:"sourceDocument,omitempty"`
+	EvidenceID     int64    `json:"evidenceId"`
+	Revision       int64    `json:"revision"`
+	Identity       string   `json:"identity"`
+	Title          string   `json:"title"`
+	OutcomeState   string   `json:"outcomeState"`
+	Outcome        string   `json:"outcome"`
+	ActionsExcerpt string   `json:"actionsExcerpt"`
+	SourceDocument string   `json:"sourceDocument,omitempty"`
+	MatchedTerms   []string `json:"matchedTerms"`
+	MatchedPhrases []string `json:"matchedPhrases"`
 }
 
 type writingQuestionJSON struct {
@@ -132,6 +135,7 @@ func toWritingLibrarySuggestions(in []answerLibrarySuggestion) []writingLibraryS
 			Identity: fmt.Sprintf("%d:%d", s.EntryID, s.Revision),
 			Question: s.OriginalQuestion, Employer: s.SourceEmployer,
 			JobTitle: s.SourceJobTitle, Host: s.SourceHost, Excerpt: s.Excerpt,
+			MatchedTerms: s.MatchedTerms,
 		})
 	}
 	return out
@@ -147,6 +151,7 @@ func toWritingEvidenceSuggestions(in []careerEvidenceSuggestion) []writingEviden
 			Title:        e.Title,
 			OutcomeState: e.OutcomeState, Outcome: e.Outcome,
 			ActionsExcerpt: s.ActionsExcerpt, SourceDocument: e.SourceDocumentName,
+			MatchedTerms: s.MatchedTerms, MatchedPhrases: s.MatchedPhrases,
 		})
 	}
 	return out

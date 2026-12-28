@@ -3,7 +3,8 @@
 // and provider rules. React owns presentation and disposable drafts.
 
 export interface WritingLibrarySuggestion {
- matchKind: string;
+  matchKind: string;
+  matchedTerms?: string[];
   entryId: number;
   revision: number;
   identity: string;
@@ -23,6 +24,8 @@ export interface WritingEvidenceSuggestion {
   outcome: string;
   actionsExcerpt: string;
   sourceDocument?: string;
+  matchedTerms: string[];
+  matchedPhrases: string[];
 }
 
 export interface ApplicationDraftReference {

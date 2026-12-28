@@ -15,6 +15,8 @@ const (
 type careerEvidenceSuggestion struct {
 	Evidence       CareerEvidence
 	ActionsExcerpt string
+	MatchedTerms   []string
+	MatchedPhrases []string
 }
 
 type careerEvidenceSearchDocument struct {
@@ -32,6 +34,40 @@ type rankedCareerEvidenceDocument struct {
 	score         int
 	titleWeight   int
 	phraseMatches int
+}
+
+func careerEvidenceMatchReasons(query string, doc careerEvidenceSearchDocument) ([]string, []string) {
+	terms := make([]string, 0)
+	for _, term := range informativeAnswerLibraryTerms(query, 32) {
+		if _, ok := doc.allTerms[term]; ok {
+			terms = append(terms, term)
+		}
+	}
+	queryWords := answerLibraryWords(query)
+	pairs := make(map[string]struct{})
+	for _, fieldPairs := range doc.phraseSets {
+		for pair := range fieldPairs {
+			pairs[pair] = struct{}{}
+		}
+	}
+	phrases := make([]string, 0, 4)
+	for i := 0; i+1 < len(queryWords) && len(phrases) < 4; i++ {
+		pair := queryWords[i] + "\x00" + queryWords[i+1]
+		if _, ok := pairs[pair]; ok {
+			phrase := queryWords[i] + " " + queryWords[i+1]
+			duplicate := false
+			for _, existing := range phrases {
+				if existing == phrase {
+					duplicate = true
+					break
+				}
+			}
+			if !duplicate {
+				phrases = append(phrases, phrase)
+			}
+		}
+	}
+	return terms, phrases
 }
 
 func careerEvidenceTerms(values ...string) map[string]struct{} {
@@ -231,6 +267,7 @@ func (a *App) careerEvidenceSuggestionsForQuestions(questions []preparedQuestion
 	frequency := careerEvidenceDocumentFrequency(docs)
 	type scoredQuestion struct {
 		key   string
+		label string
 		items []rankedCareerEvidenceDocument
 	}
 	var perQuestion []scoredQuestion
@@ -241,7 +278,7 @@ func (a *App) careerEvidenceSuggestionsForQuestions(questions []preparedQuestion
 		if len(ranked) == 0 {
 			continue
 		}
-		perQuestion = append(perQuestion, scoredQuestion{key: question.Key, items: ranked})
+		perQuestion = append(perQuestion, scoredQuestion{key: question.Key, label: question.Field.Label, items: ranked})
 		for _, item := range ranked {
 			id := item.document.evidenceID
 			if !seen[id] {
@@ -264,8 +301,10 @@ func (a *App) careerEvidenceSuggestionsForQuestions(questions []preparedQuestion
 			if !exists {
 				continue
 			}
+			terms, phrases := careerEvidenceMatchReasons(question.label, item.document)
 			suggestions[question.key] = append(suggestions[question.key], careerEvidenceSuggestion{
 				Evidence: evidence, ActionsExcerpt: careerEvidenceActionExcerpt(evidence.Actions),
+				MatchedTerms: terms, MatchedPhrases: phrases,
 			})
 		}
 	}

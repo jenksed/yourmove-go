@@ -78,6 +78,16 @@ func TestCareerEvidenceSuggestionsRequireReviewAndStaySeparateFromPreviousWritin
 		suggestions[key][0].Evidence.OutcomeState != "unknown" {
 		t.Fatalf("reviewed relevant experience missing or outcome changed: %+v %v", suggestions, err)
 	}
+	match := suggestions[key][0]
+	if strings.Join(match.MatchedTerms, ",") != "production,incident,customer" ||
+		len(match.MatchedPhrases) == 0 || match.MatchedPhrases[0] != "production incident" {
+		t.Fatalf("suggestion did not explain the actual matched terms and phrase: terms=%v phrases=%v", match.MatchedTerms, match.MatchedPhrases)
+	}
+	projected := toWritingEvidenceSuggestions([]careerEvidenceSuggestion{match})
+	if len(projected) != 1 || projected[0].EvidenceID != approved.ID || projected[0].Revision != approved.Revision ||
+		len(projected[0].MatchedTerms) == 0 || len(projected[0].MatchedPhrases) == 0 {
+		t.Fatalf("writing projection lost evidence identity or relevance reasons: %+v", projected)
+	}
 	unrelated := preparedQuestion{Key: strings.Repeat("c", 64), Editable: true, Field: schema.Field{
 		ID: "browser:team-launch", Label: "Describe a team mentorship program with marketing partners", Kind: "textarea",
 	}}
