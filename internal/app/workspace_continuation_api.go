@@ -388,6 +388,7 @@ func (a *App) continuationBrowserAPI(w http.ResponseWriter, r *http.Request) {
 	fail := func(message string) {
 		writeResumeJSON(w, http.StatusOK, map[string]any{"ok": false, "message": message, "browser": a.browsers.state(jobID)})
 	}
+	var captureResult map[string]any
 	switch input.Action {
 	case "start":
 		err = a.browsers.start(r.Context(), jobID, job.URL)
@@ -418,10 +419,20 @@ func (a *App) continuationBrowserAPI(w http.ResponseWriter, r *http.Request) {
 			if e != nil {
 				err = e
 			} else {
-				var savedID int64
-				savedID, err = a.saveInspection(jobID, res)
-				if err == nil {
-					a.browsers.setState(jobID, "detected", "Form captured manually.", savedID, false)
+				if len(res.Fields) == 0 {
+					message := "No application fields are visible on this page yet. It may still be loading or may not expose supported controls. Wait and capture again, or continue with manual preparation."
+					if samePostingPage(job.URL, obs.URL) {
+						message = "No application fields are visible on the saved posting. Open the employer's visible Apply control, then capture again."
+					}
+					a.browsers.setState(jobID, "watching", message, 0, false)
+					captureResult = map[string]any{"outcome": "no_fields", "fieldCount": 0, "pageUrl": obs.URL, "onSavedPosting": samePostingPage(job.URL, obs.URL), "message": message}
+				} else {
+					var savedID int64
+					savedID, err = a.saveInspection(jobID, res)
+					if err == nil {
+						a.browsers.setState(jobID, "detected", "Application fields captured. Review them in Preparation.", savedID, false)
+						captureResult = map[string]any{"outcome": "captured", "fieldCount": len(res.Fields), "inspectionId": savedID}
+					}
 				}
 			}
 		}
@@ -466,7 +477,17 @@ func (a *App) continuationBrowserAPI(w http.ResponseWriter, r *http.Request) {
 		writeResumeError(w, http.StatusNotFound, "Unknown browser action")
 		return
 	}
-	writeResumeJSON(w, http.StatusOK, map[string]any{"ok": true, "browser": a.browsers.state(jobID)})
+	response := map[string]any{"ok": true, "browser": a.browsers.state(jobID)}
+	if captureResult != nil {
+		response["capture"] = captureResult
+	}
+	writeResumeJSON(w, http.StatusOK, response)
+}
+
+func samePostingPage(saved, observed string) bool {
+	s, savedErr := url.Parse(saved)
+	o, observedErr := url.Parse(observed)
+	return savedErr == nil && observedErr == nil && s.Scheme == o.Scheme && s.Host == o.Host && strings.TrimRight(s.Path, "/") == strings.TrimRight(o.Path, "/")
 }
 
 type continueInput struct {

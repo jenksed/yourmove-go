@@ -290,6 +290,9 @@
 .employer-companion .desk-actions { gap: 4px 11px; }
 .employer-companion .desk-actions button { font-size: 13px; }
 .execution-summary { padding: 14px 0; }
+.posting-capture { display: grid; justify-items: start; gap: 8px; padding: 14px 0; border-top: 1px solid var(--color-border); }
+.posting-capture h2 { margin: 0; font: 650 16px/1.35 system-ui, sans-serif; }
+.posting-capture p { max-width: 58ch; margin: 0; color: var(--color-muted); font-size: 12px; line-height: 1.5; }
 .execution-summary h2 { font: 650 16px/1.35 system-ui, sans-serif; margin-bottom: 8px; }
 .execution-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
 .capture-prepare-action { margin-top: 8px; }

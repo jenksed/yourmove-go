@@ -589,7 +589,17 @@ func (h *sessionHost) watch(jobID int64, jobURL string, save func(browser.Observ
 						}
 						if pendingCount >= 2 {
 							id, saveErr := save(observation)
-							if saveErr != nil {
+							if errors.Is(saveErr, errBrowserInspectionHasNoFields) {
+								// The observer can remain on a posting or an intermediate
+								// application step. Do not persist an empty inventory or
+								// downgrade prior captured requirements.
+								previous = fp
+								message := "No application fields are visible on this page yet. It may still be loading or may not expose supported controls. New fields will be captured after they settle."
+								if samePostingPage(jobURL, observation.URL) {
+									message = "No application fields are visible on the saved posting. Open the employer's visible Apply control; new fields will be captured after they settle."
+								}
+								h.setState(jobID, "watching", message, 0, false)
+							} else if saveErr != nil {
 								h.setState(jobID, "attention", "This browser view could not be saved. Use Capture now for details.", 0, false)
 							} else {
 								previous = fp

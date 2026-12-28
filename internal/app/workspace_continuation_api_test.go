@@ -395,6 +395,8 @@ func TestContinuationBrowserActions(t *testing.T) {
 	}
 	if out := call("observe"); out["ok"] != true {
 		t.Fatalf("observe: %v", out)
+	} else if capture, ok := out["capture"].(map[string]any); !ok || capture["outcome"] != "captured" || capture["fieldCount"] != float64(2) {
+		t.Fatalf("capture result did not reflect the observed controls: %v", out)
 	}
 	scope := continuationScope(t, a, 1)
 	if scope["questionsAvailable"] != true {

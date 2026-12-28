@@ -167,14 +167,14 @@ export async function browserAction(
   jobId: number,
   action: BrowserAction,
   confirmRestart = false,
-): Promise<{ ok: boolean; message?: string; browser: ContinuationBrowser }> {
+): Promise<{ ok: boolean; message?: string; browser: ContinuationBrowser; capture?: { outcome: "captured" | "no_fields"; fieldCount: number; inspectionId?: number; pageUrl?: string; onSavedPosting?: boolean; message?: string } }> {
   const response = await fetch(`/api/jobs/${jobId}/browser`, {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ action, confirm_restart: confirmRestart ? "yes" : "" }),
   });
   if (!response.ok) throw new Error(await readError(response));
-  return (await response.json()) as { ok: boolean; message?: string; browser: ContinuationBrowser };
+  return (await response.json()) as { ok: boolean; message?: string; browser: ContinuationBrowser; capture?: { outcome: "captured" | "no_fields"; fieldCount: number; inspectionId?: number; pageUrl?: string; onSavedPosting?: boolean; message?: string } };
 }
 
 export interface ContinueInput {

@@ -107,6 +107,16 @@ func (a *App) browserOperation(w http.ResponseWriter, r *http.Request) {
 				savedID, err = a.saveInspection(id, res)
 				if err == nil {
 					a.browsers.setState(id, "detected", "Form captured manually.", savedID, false)
+				} else if errors.Is(err, errBrowserInspectionHasNoFields) {
+					// A posting page can expose Apply actions without rendering form
+					// controls. Preserve any earlier question inventory and give the
+					// applicant a useful next step instead of treating this as failure.
+					message := "No application fields are visible on this page yet. It may still be loading or may not expose supported controls. Wait and capture again, or continue with manual preparation."
+					if samePostingPage(job.URL, obs.URL) {
+						message = "No application fields are visible on the saved posting. Open the employer's visible Apply control, then capture again."
+					}
+					err = nil
+					a.browsers.setState(id, "watching", message, 0, false)
 				}
 			}
 		}

@@ -66,7 +66,7 @@ export function BrowserCompanionPage(): React.JSX.Element {
   }, [current, associatedID, postingContext, marketplace]);
   const [activity, setActivity] = useState<"posting" | "preparation" | "employer" | "transfer">(() => {
     const initial = new URLSearchParams(window.location.search).get("view");
-    return initial === "posting" || initial === "employer" ? initial : "preparation";
+    return initial === "employer" || initial === "preparation" ? initial : "posting";
   });
   const [reviewOpened, setReviewOpened] = useState(false);
   const [browserReady, setBrowserReady] = useState(false);
@@ -367,6 +367,10 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
       if (!latest.browser.active) {
         const started = await browserAction(id, "start");
         if (!started.ok) throw new Error(started.message || "Open the saved application page first.");
+        if (!reviewTransfer) {
+          setCaptureNotice("The employer posting is open. Review it, use its visible Apply control to open the application form, then choose Capture Questions here.");
+          return;
+        }
       }
       const result = await browserAction(id, "observe");
       if (!result.ok) throw new Error(result.message || "YourMove could not inspect the application page.");
@@ -375,20 +379,41 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
         onReviewTransfer();
         return;
       }
+      if (result.capture?.outcome === "no_fields") {
+        setCaptureNotice(result.capture.onSavedPosting
+          ? "No application fields are visible on the saved posting. Use the employer's visible Apply control to open the form, then capture again."
+          : "No application fields are visible on this page yet. It may still be loading or may not expose supported controls. Wait and capture again, or continue with manual preparation.");
+        setCaptureCanPrepare(true);
+        return;
+      }
+      if (result.capture?.outcome !== "captured") {
+        throw new Error("YourMove did not receive a capture result. The employer page may still be loading; try again after it settles.");
+      }
       const latestQuestions = await fetchQuestions(id).catch(() => null);
       if (!latestQuestions) {
-        setCaptureNotice("The page was captured. Open Preparation to refresh the question list.");
+        setCaptureNotice(`${result.capture.fieldCount} application fields were observed. Open Preparation to refresh the question list.`);
         setCaptureCanPrepare(true);
         return;
       }
       setQuestions(latestQuestions);
       setQuestionsError("");
-      const { saved, open } = latestQuestions.progress;
-      const available = saved + open;
-      const summary = available > 0
-        ? ` ${available} ${available === 1 ? "question is" : "questions are"} available in Preparation. ${saved} saved, ${open} without a saved draft. Other steps may have more questions.`
-        : " No questions are available in Preparation yet. You can add one there manually.";
-      setCaptureNotice(`Questions refreshed from the open application.${summary}`);
+      const sameCapture = latestQuestions.inspection.liveId === result.capture.inspectionId;
+      const capturedQuestions = sameCapture
+        ? latestQuestions.live.filter((question) => triageOf(question) === "answer").length
+        : 0;
+      const savedCapturedQuestions = sameCapture
+        ? latestQuestions.live.filter((question) => triageOf(question) === "answer" && Boolean(question.value) && !question.libraryAutoPrepared).length
+        : 0;
+      const openCapturedQuestions = sameCapture ? capturedQuestions - savedCapturedQuestions : 0;
+      const manualQuestions = sameCapture
+        ? latestQuestions.live.filter((question) => triageOf(question) === "employer" || triageOf(question) === "review").length
+        : 0;
+      const status = sameCapture
+        ? capturedQuestions > 0
+          ? ` ${capturedQuestions} can be prepared in YourMove (${savedCapturedQuestions} saved, ${openCapturedQuestions} need an answer); ${manualQuestions} need review or manual completion on the employer site.`
+          : " No supported writing questions were identified yet. You can add the exact question manually in Preparation."
+        : " The captured fields were saved; refresh Preparation to review the current question list.";
+      setCaptureNotice(`${result.capture.fieldCount} application fields observed.${status}`);
       setCaptureCanPrepare(true);
     } catch (reason) {
       // Transfer review can still show saved materials on an unobservable page,
@@ -440,6 +465,18 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
           onMaterialSaved={() => setMaterialRevision((revision) => revision + 1)}
           onDraftChange={onDraftChange} preparationRequest={preparationRequest} embeddedDesk />
       </div>
+      {activity === "posting" && continuation.editingAllowed && continuation.ownsPosting && (
+        <section className="posting-capture" aria-label="Capture application questions">
+          <h2>Prepare for the employer application</h2>
+          <p>Capture reads the current page only. If this is the posting, open the employer&apos;s visible Apply control in the managed browser, then capture the form. YourMove never clicks Apply or submits the employer application.</p>
+          <button type="button" className="button button-primary" disabled={capturing || !browserReady} onClick={() => void inspectEmployer()}>
+            {capturing ? "Reading application…" : "Capture Questions"}
+          </button>
+          {captureNotice && <p className="companion-status" role="status">{captureNotice}</p>}
+          {captureCanPrepare && <button type="button" className="button button-secondary" onClick={onPrepare}>Prepare Answers</button>}
+          {captureError && <p className="companion-error" role="alert">{captureError}</p>}
+        </section>
+      )}
       {activity === "employer" && (
         <section className="execution-summary" aria-label="Employer application">
           <h2>Application questions</h2>
@@ -450,12 +487,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
               onPrepare={() => prepareQuestion(activeQuestion)} />
           )}
           {continuation.editingAllowed && continuation.ownsPosting ? (
-            <>
-              {!activeQuestion && !captureNotice && <p className="small-muted">Open the form page with the questions you want to prepare, then capture the visible questions.</p>}
-              <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void inspectEmployer()}>
-                {capturing ? "Reading application…" : "Capture questions"}
-              </button>
-            </>
+            <p className="small-muted">Review the employer posting and use its visible Apply control to open the form. Return to Review posting and capture the visible questions there.</p>
           ) : isWorkable && continuation.editingAllowed && yourmoveDesktop ? (
             <div className="companion-workable">
               <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void readWorkable()}>
