@@ -128,6 +128,7 @@ export function WritingSection({
   onDraftChange,
   embeddedDesk = false,
   preparationRequest,
+  capturedSnapshot,
 }: {
   jobId: number;
   destination: string;
@@ -139,6 +140,7 @@ export function WritingSection({
   onDraftChange?: (dirty: boolean) => void;
   embeddedDesk?: boolean;
   preparationRequest?: PreparationRequest | null;
+  capturedSnapshot?: QuestionsSnapshot | null;
 }): React.JSX.Element {
   const [snapshot, setSnapshot] = useState<QuestionsSnapshot | null>(null);
   const [captureBusy, setCaptureBusy] = useState(false);
@@ -237,6 +239,14 @@ export function WritingSection({
   useEffect(() => {
     void reload();
   }, [reload]);
+
+  useEffect(() => {
+    if (!capturedSnapshot) return;
+    ++requestRef.current;
+    setSnapshot(capturedSnapshot);
+    setLoadError("");
+    setLoading(false);
+  }, [capturedSnapshot]);
 
   useEffect(() => {
     if (!active) return;

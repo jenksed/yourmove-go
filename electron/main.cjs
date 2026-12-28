@@ -477,6 +477,7 @@ async function openOpportunityFromAppURL(rawURL) {
   currentSection = Object.keys(shellRoutes).find((key) =>
     url.pathname === shellRoutes[key] || url.pathname.startsWith(shellRoutes[key] + "/")) || "";
   const match = url.pathname.match(/^\/jobs\/(\d+)\/?$/);
+  const initialView = url.searchParams.has("posting") ? "posting" : url.searchParams.has("preparation") ? "preparation" : "";
   const request = ++opportunityRequest;
   setBrowserVisible(false);
   // A local section suspends the visible browser target. The same opportunity
@@ -493,7 +494,7 @@ async function openOpportunityFromAppURL(rawURL) {
   if (!url.searchParams.has("posting") && activeOpportunity?.id === next.id &&
       activeOpportunity.savedURL === next.savedURL) {
     activeOpportunity.title = next.title;
-    if (!url.hash || url.searchParams.has("preparation")) openCompanion();
+    if (!url.hash || initialView === "preparation") openCompanion(initialView);
     return;
   }
   await releaseOpportunity();
@@ -514,10 +515,10 @@ async function openOpportunityFromAppURL(rawURL) {
   activeOpportunity = next;
   recordApplicationVisit(next, next.destination);
   sendToolbarState({ error: "" });
-  if (!url.hash || url.searchParams.has("preparation")) openCompanion(url.searchParams.has("posting") ? "posting" : "preparation");
+  if (!url.hash || initialView === "preparation") openCompanion(initialView);
 }
 
-function openCompanion(initialView = "preparation") {
+function openCompanion(initialView = "") {
   const current = activeOpportunity?.url || safeWebURL(employerView.webContents.getURL());
   if (!current) return;
   const visibleDesk = new URL(appView.webContents.getURL() || backendURL);
@@ -528,7 +529,7 @@ function openCompanion(initialView = "preparation") {
     if (visibleDesk.pathname === "/workspace-companion" &&
         visibleDesk.searchParams.get("job") === String(activeOpportunity.id)) return;
     params.set("job", String(activeOpportunity.id));
-    if (initialView !== "preparation") params.set("view", initialView);
+    if (initialView) params.set("view", initialView);
   }
   if (keepDraft()) return;
   void loadTrustedWorkspace(`${backendURL}/workspace-companion?${params}`);
