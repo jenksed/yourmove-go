@@ -22,7 +22,7 @@ npm run package:mac
 
 The result is under `electron/release/mac-arm64/YourMove Electron.app`. It is a local candidate, not signed, notarized, or ready for distribution. Launch it with Finder or the executable inside `Contents/MacOS`.
 
-For an isolated ordinary packaged launch, run `sh scripts/launch-packaged.sh /absolute/path/to/synthetic-workspace` from the Electron directory. An alternate bundle path can be supplied as the second argument. Both launch helpers clear `ELECTRON_RUN_AS_NODE`, which can otherwise make a direct executable launch run as Node and exit without opening a window.
+For an isolated ordinary packaged launch, run `sh scripts/launch-packaged.sh /absolute/path/to/synthetic-workspace` from the Electron directory. An alternate bundle path can be supplied as the second argument. Both launch helpers clear `ELECTRON_RUN_AS_NODE`, which can otherwise make a direct executable launch run as Node and exit without opening a window. Both select an isolated Electron `userData` directory (`electron-userdata`) under the synthetic workspace; `launch.mjs` honors an explicit `--user-data-dir` override, while `launch-packaged.sh` always uses the workspace path. Launching a packaged app directly (Finder or the executable, without the helper) does not pass `--user-data-dir` and shares the default Electron userData directory.
 
 ## Browser behavior
 
