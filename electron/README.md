@@ -12,7 +12,7 @@ pnpm --dir ../frontend install --frozen-lockfile
 npm start
 ```
 
-`npm start` builds the existing Vite frontend and Go backend, then opens the Electron app. In development, the app uses `electron/.data/synthetic/`. Packaged builds default to the separate `YourMove Electron` application-support directory. Choose an isolated synthetic workspace with `--data-dir=/absolute/path` or `YOURMOVE_DATA_DIR=/absolute/path`.
+`npm start` builds the existing Vite frontend and Go backend, then opens the Electron app. In development, the app uses `electron/.data/synthetic/`. The packaged default is `workspace` inside the `YourMove Electron` application-support directory. Choose an isolated synthetic workspace with `--data-dir=/absolute/path` or `YOURMOVE_DATA_DIR=/absolute/path`. The development launcher resolves relative workspace paths from `electron/`.
 
 To prepare an unsigned local macOS `.app` folder:
 
@@ -22,7 +22,7 @@ npm run package:mac
 
 The result is under `electron/release/mac-arm64/YourMove Electron.app`. It is a local candidate, not signed, notarized, or ready for distribution. Launch it with Finder or the executable inside `Contents/MacOS`.
 
-For an isolated ordinary packaged launch, run `sh scripts/launch-packaged.sh /absolute/path/to/synthetic-workspace` from the Electron directory. An alternate bundle path can be supplied as the second argument. Both launch helpers clear `ELECTRON_RUN_AS_NODE`, which can otherwise make a direct executable launch run as Node and exit without opening a window.
+For an isolated ordinary packaged launch, run `sh scripts/launch-packaged.sh /absolute/path/to/synthetic-workspace` from the Electron directory. An alternate bundle path can be supplied as the second argument. Both launch helpers clear `ELECTRON_RUN_AS_NODE`, which can otherwise make a direct executable launch run as Node and exit without opening a window. The launchers and direct packaged launches use `electron-userdata` under the selected workspace. Development and direct packaged launches honor an explicit `--user-data-dir`. The packaged helper always selects the workspace path.
 
 ## Browser behavior
 

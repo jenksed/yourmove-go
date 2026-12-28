@@ -270,8 +270,40 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await trusted.debugger.sendCommand("Fetch.disable");
     await trusted.debugger.sendCommand("Network.setCacheDisabled", { cacheDisabled: false });
   }
+
+  let rootlessDocumentRequest;
+  const onRootlessDocument = (_event, method, params) => {
+    if (method === "Fetch.requestPaused" && params.request.url === `${backendURL}/resumes`) {
+      rootlessDocumentRequest = params.requestId;
+    }
+  };
+  trusted.debugger.on("message", onRootlessDocument);
+  try {
+    await trusted.debugger.sendCommand("Fetch.enable", {
+      patterns: [{ urlPattern: `${backendURL}/resumes`, resourceType: "Document" }],
+    });
+    await clickToolbar('[data-section="documents"]');
+    await waitFor(() => rootlessDocumentRequest, "intercepted rootless Documents response");
+    await trusted.debugger.sendCommand("Fetch.fulfillRequest", {
+      requestId: rootlessDocumentRequest,
+      responseCode: 200,
+      responseHeaders: [{ name: "Content-Type", value: "text/html; charset=utf-8" }],
+      body: Buffer.from("<!doctype html><html><body><p>synthetic rootless document</p></body></html>").toString("base64"),
+    });
+    await waitFor(() => toolbar(
+      "!document.querySelector('#workspace-retry').hidden && document.querySelector('#status-message').textContent.includes('could not display')",
+    ), "recovery action for a trusted document without a React root or legacy heading");
+    assert.equal(await desk("document.getElementById('root')"), null, "the controlled response has no React root");
+    await trusted.debugger.sendCommand("Fetch.disable");
+  } finally {
+    trusted.debugger.removeListener("message", onRootlessDocument);
+    await trusted.debugger.sendCommand("Fetch.disable").catch(() => {});
+  }
+  await clickToolbar("#workspace-retry");
+  await waitForSection("/resumes", "Documents retry after rootless trusted document");
+
   assert.equal(await employer.executeJavaScript("performance.timeOrigin"), liveDocument, "React startup recovery keeps the employer document");
   await pauseForNativeCapture("final");
 
-  console.log("PASS: Documents, Career Evidence and Fielddesk navigation; unsaved draft refusal; injected trusted load rejection and retry; renderer termination after a committed preparation page; renderer termination during a paused Documents request retries the current request; a failed React entry offers retry and restores rendered Documents; empty Fielddesk and slow healthy loads stay usable; stale readiness cannot clear a newer failure; same employer document and synthetic form text remain available after recovery");
+  console.log("PASS: Documents, Career Evidence and Fielddesk navigation; unsaved draft refusal; injected trusted load rejection and retry; renderer termination after a committed preparation page; renderer termination during a paused Documents request retries the current request; a failed React entry and a trusted document without a root or legacy heading offer retry; empty Fielddesk and slow healthy loads stay usable; stale readiness cannot clear a newer failure; same employer document and synthetic form text remain available after recovery");
 };
