@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { addOpportunity, fetchOpportunities, type OpportunityJob } from "../opportunities/api";
 import { fetchWorkspace, type WorkspaceSnapshot } from "./api";
 import { browserAction, fetchContinuation, type ContinuationSnapshot } from "./continuationApi";
@@ -7,7 +7,7 @@ import { yourmoveDesktop, type ObservedWritingPrompt } from "../../shared/yourmo
 import { OpportunityReview } from "./OpportunityReview";
 import { questionId, triageOf, WritingSection, type PreparationRequest } from "./WritingSection";
 import { CompanionQuestion, hasQuestionReferences } from "./CompanionQuestion";
-import { createManualQuestion, fetchQuestions, type QuestionsSnapshot, type WritingQuestion } from "./writingApi";
+import { createManualQuestion, discoverQuestions, fetchQuestions, type QuestionsSnapshot, type WritingQuestion } from "./writingApi";
 import "./browserCompanion.css";
 
 function workablePromptLabel(label: string): string {
@@ -272,7 +272,18 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
   onReviewPosting: () => void;
   onBackToEmployer: () => void;
 }) {
-  const { id, url } = workspace.job;
+  const { id, url, provider } = workspace.job;
+  const [discoveryStatus, setDiscoveryStatus] = useState("");
+  const loadPublishedQuestions = useCallback(() => {
+    setDiscoveryStatus("checking");
+    void discoverQuestions(id).then(setDiscoveryStatus).catch(() => setDiscoveryStatus("failed"));
+  }, [id]);
+
+  useEffect(() => {
+    if (activity === "preparation" && provider === "greenhouse" && workspace.answerEditingAllowed && discoveryStatus === "") {
+      loadPublishedQuestions();
+    }
+  }, [activity, provider, workspace.answerEditingAllowed, discoveryStatus, loadPublishedQuestions]);
   const [workablePrompts, setWorkablePrompts] = useState<ObservedWritingPrompt[]>([]);
   const isWorkable = new URL(url).origin === "https://apply.workable.com";
   const [captureNotice, setCaptureNotice] = useState("");
@@ -302,7 +313,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
       if (active) setQuestionsError(reason instanceof Error ? reason.message : "Could not load saved questions.");
     });
     return () => { active = false; };
-  }, [id, activity, materialRevision]);
+  }, [id, activity, materialRevision, discoveryStatus]);
 
   async function readWorkable(): Promise<void> {
     onCaptureChange(true);
@@ -463,7 +474,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
         )}
         <WritingSection jobId={id} destination={url} active={activity === "preparation"}
           readOnly={!workspace.answerEditingAllowed}
-          capturedSnapshot={capturedSnapshot}
+          capturedSnapshot={capturedSnapshot} discoveryStatus={discoveryStatus} onRetryDiscovery={loadPublishedQuestions}
           onMaterialSaved={() => setMaterialRevision((revision) => revision + 1)}
           onDraftChange={onDraftChange} preparationRequest={preparationRequest} embeddedDesk />
       </div>

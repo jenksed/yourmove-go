@@ -79,7 +79,7 @@ function QuestionEditor({
   if ((kind === "select" || kind === "radio" || kind === "multi_value_single_select") && question.options && question.options.length > 0) {
     return (
       <div className="field">
-        <label htmlFor="writing-answer">Your answer — choose an observed option</label>
+        <label htmlFor="writing-answer">Your answer — choose an employer option</label>
         <select id="writing-answer" disabled={disabled} value={value} onChange={(event) => onChange(event.target.value)}>
           <option value="">No answer yet</option>
           {question.options.map((option) => (
@@ -1096,7 +1096,7 @@ export function WritingSection({
                   <h3>{selected.label}</h3>
                   <p className="small-muted answer-save-state" aria-live="polite">
                     {embeddedDesk
-                      ? [dirty ? "Unsaved edits" : selected.libraryAutoPrepared ? "Suggested answer · Review before saving" : selected.value !== "" ? selected.isManual ? "Draft saved locally" : "Saved locally · Review before transfer" : "Needs answer",
+                      ? [dirty ? "Unsaved edits" : selected.libraryAutoPrepared ? "Suggested answer · Review before saving" : selected.value !== "" ? selected.isManual || selected.manualReason ? "Draft saved locally" : "Saved locally · Review before transfer" : "Needs answer",
                         selected.required ? "Required by employer" : "", selected.isManual ? "Manual entry on employer site" : ""].filter(Boolean).join(" · ")
                       : `${selected.isManual && !selected.libraryAutoPrepared
                         ? selected.value !== "" ? "Answer saved" : "Needs answer"
@@ -1134,9 +1134,9 @@ export function WritingSection({
                       {selected.reconciliationDetail !== "" ? ` — ${selected.reconciliationDetail}` : ""}
                     </p>
                   )}
-                  {!selected.editable && (
+                  {(!selected.editable || selected.manualReason !== "") && (
                     <p className="writing-notice" role="note">
-                      {selected.manualReason !== "" ? selected.manualReason : "This question requires manual completion in Chromium."}
+                      {selected.manualReason || "This question requires manual completion in Chromium."}
                     </p>
                   )}
                   {selected.isManual && snapshot.ownsPosting && (

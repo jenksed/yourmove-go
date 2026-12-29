@@ -89,6 +89,11 @@ suffix is what matters).
      Ashby read-only rendered preview (`previewEarlyQuestions`). Early drafts save
      locally with discovery identity + revision and are reconciled against the live
      form before any transfer. Lever and other providers have no early discovery.
+     Greenhouse Preparation checks the public schema even after live capture.
+     When a numbered published field and the observed control agree on identity
+     and question semantics, the published definition can supply a local editor
+     and choices. The saved draft retains its published identity and the existing
+     live reconciliation and Fill checks still apply.
    - *Managed capture from Questions*: the applicant opens the managed browser and
      navigates the employer form; the read-only observer records control
      definitions (not values). Capture status and failures are reported in the UI;

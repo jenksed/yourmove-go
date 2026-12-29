@@ -162,7 +162,7 @@ func (a *App) buildContinuation(jobID int64) (map[string]any, error) {
 	}
 	candidates := make([]continuationEarlyAnswerCandidate, 0)
 	for _, q := range early.Questions {
-		if q.Editable && q.EarlyAnswerID > 0 && q.Revision > 0 && strings.TrimSpace(q.Value) != "" {
+		if q.pendingTransferCandidate() {
 			candidates = append(candidates, continuationEarlyAnswerCandidate{ID: q.EarlyAnswerID, Destination: q.Destination, DiscoverySource: q.DiscoverySource, DiscoveryFingerprint: q.DiscoveryFingerprint, SourceQuestionID: q.SourceQuestionID, Field: q.Field, Revision: q.Revision, Value: q.Value})
 		}
 	}
@@ -189,7 +189,7 @@ func (a *App) buildContinuation(jobID int64) (map[string]any, error) {
 	completed := job.Stage == StageApplied || job.Stage == StageClosed || job.SubmissionCount > 0
 	if !completed {
 		for _, q := range early.Questions {
-			if !q.Editable || q.EarlyAnswerID == 0 || q.Revision == 0 || strings.TrimSpace(q.Value) == "" {
+			if !q.pendingTransferCandidate() {
 				continue
 			}
 			if q.Reconciliation.LiveQuestionKey != "" {
