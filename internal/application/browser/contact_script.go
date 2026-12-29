@@ -21,7 +21,7 @@ const ContactResolver = `(function(origin, base) {
    if (!signals.length || new Set(signals).size !== 1) return '';
    const key = signals[0];
    const rawLabels = [group?.querySelector('.ashby-application-form-question-title')?.textContent, ...[...(el.labels || [])].map(x=>x.textContent), el.getAttribute('aria-label')].filter(x=>x?.trim());
-   const clean = s => s.toLowerCase().replace(/\((required|optional)\)/g,'').replace(/[*✱]/g,'').replace(/\s+/g,' ').trim();
+   const clean = s => s.toLowerCase().replace(/\((required|optional)\)/g,'').replace(/[*✱]/g,'').replace(/\s+/g,' ').trim().replace(/:$/,'').trim();
    if (!rawLabels.length || rawLabels.some(x=>!labels[key].includes(clean(x)))) return '';
    if ((key === 'email' && !['text','email'].includes(el.type)) || (key === 'phone' && !['text','tel'].includes(el.type))) return '';
    return key;

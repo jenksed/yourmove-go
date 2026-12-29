@@ -152,6 +152,7 @@ export function WritingSection({
   const [selectedId, setSelectedId] = useState<string>("");
   const selectedIdRef = useRef("");
   const referencesRef = useRef<HTMLDetailsElement>(null);
+  const [referencesOpen, setReferencesOpen] = useState(true);
   const handledPreparation = useRef<PreparationRequest | null>(null);
   selectedIdRef.current = selectedId;
   const [draft, setDraft] = useState<string>("");
@@ -792,6 +793,10 @@ export function WritingSection({
   const answerTasks = allQuestions.filter((q) => triageOf(q) === "answer");
   const employerItems = allQuestions.filter((q) => triageOf(q) === "employer");
   const reviewItems = allQuestions.filter((q) => triageOf(q) === "review");
+  const profileGroups = [
+    { label: "Observed on the form", items: snapshot.live.filter((q) => q.triageCategory === "profile") },
+    { label: "Preview — check the employer form", items: snapshot.early.filter((q) => q.triageCategory === "profile") },
+  ].filter((group) => group.items.length > 0);
 
   const selectedIndex = selected ? answerTasks.findIndex((q) => questionId(q) === selectedId) : -1;
   const staleBaseline = selected !== null && selected.revision !== baselineRevision && dirty;
@@ -952,11 +957,28 @@ export function WritingSection({
         </div>
       )}
 
+      {embeddedDesk && profileGroups.length > 0 && (
+        <section className="preparation-profile" aria-label="Reusable profile information">
+          <div>
+            <h3>Reusable profile information</h3>
+            <p>Review these details in your profile. Transfer requires your authorization.</p>
+          </div>
+          {profileGroups.map((group) => (
+            <div key={group.label}>
+              <small>{group.label}</small>
+              <ul>{group.items.map((q) => <li key={questionId(q)}>{q.label}</li>)}</ul>
+            </div>
+          ))}
+          <a href="/candidate">Open profile</a>
+        </section>
+      )}
+
       {answerTasks.length > 0 && (
         <>
+          <div className={embeddedDesk ? "preparation-workbench" : undefined}>
           {embeddedDesk && answerTasks.length > 1 && (
             <details className="preparation-question-list" open>
-              <summary>All preparation items</summary>
+              <summary>Questions to prepare</summary>
               <ul>
                 {answerTasks.map((question) => (
                   <li key={questionId(question)}>
@@ -970,6 +992,7 @@ export function WritingSection({
               </ul>
             </details>
           )}
+          <div className={embeddedDesk ? "preparation-workbench-main" : undefined}>
           <div className="question-navigator" aria-label="Question navigation">
             <button
               className="button button-secondary"
@@ -1094,7 +1117,7 @@ export function WritingSection({
                   {pendingEvidenceLabel !== "" && <p className="small-muted" role="status">Added an excerpt from {pendingEvidenceLabel}. Review and adapt before saving.</p>}
                   {selected.libraryAutoPrepared && !pendingOrigin && (
                     <p className="small-muted" role="status">
-                      Suggested from the Answer Library{selected.libraryAutoQuestion !== "" && selected.libraryAutoQuestion !== selected.label ? ` (“${selected.libraryAutoQuestion}”)` : ""}. Review, then save. Saving keeps this application independent.
+                      Suggested from previous writing{selected.libraryAutoQuestion !== "" && selected.libraryAutoQuestion !== selected.label ? ` (“${selected.libraryAutoQuestion}”)` : ""}. Review and save for this application.
                     </p>
                   )}
                   {staleBaseline && (
@@ -1102,7 +1125,7 @@ export function WritingSection({
                       The saved answer changed in another window (now revision {selected.revision}). Your edits are kept; saving uses your original revision {baselineRevision} and will ask you to review first.
                     </p>
                   )}
-                  {selected.source !== "" && !selected.isEarly && !selected.isManual && (
+                  {selected.source !== "" && !selected.isEarly && !selected.isManual && !selected.libraryAutoPrepared && (
                     <p className="small-muted">Source: {selected.source}</p>
                   )}
                   {selected.isEarly && selected.reconciliationStatus !== "" && (
@@ -1145,6 +1168,18 @@ export function WritingSection({
                       references.querySelector("summary")?.focus();
                     }}>Find writing and evidence</button>
                   )}
+                  <QuestionEditor
+                    question={selected}
+                    value={draft}
+                    disabled={!selected.editable || !snapshot.editingAllowed || readOnly}
+                    onChange={(next) => {
+                      // Report the keystroke to the host immediately: the
+                      // reconciling effect below can lag an instant quit.
+                      setUnsaved("answers", true);
+                      setDraft(next);
+                      markAnswerDirty(next, questionDraft);
+                    }}
+                  />
                   <div className="fielddesk-answer-actions">
                     <button
                       className="button button-primary"
@@ -1174,18 +1209,6 @@ export function WritingSection({
                       </div>
                     </details>
                   </div>
-                  <QuestionEditor
-                    question={selected}
-                    value={draft}
-                    disabled={!selected.editable || !snapshot.editingAllowed || readOnly}
-                    onChange={(next) => {
-                      // Report the keystroke to the host immediately: the
-                      // reconciling effect below can lag an instant quit.
-                      setUnsaved("answers", true);
-                      setDraft(next);
-                      markAnswerDirty(next, questionDraft);
-                    }}
-                  />
                   {selected.reusableAvailable && (
                     <div className="exact-reuse" aria-label="Exact reusable answer">
                       <h4>Exact answer available</h4>
@@ -1243,7 +1266,8 @@ export function WritingSection({
 
             {selected && (
               <details ref={referencesRef} id="question-references"
-                className={embeddedDesk ? "desk-references" : "desk-references desk-references-inline"} open={!embeddedDesk || undefined}>
+                className={embeddedDesk ? "desk-references" : "desk-references desk-references-inline"}
+                open={referencesOpen} onToggle={(event) => setReferencesOpen(event.currentTarget.open)}>
                 <summary>Previous writing and evidence</summary>
                 <aside className="previous-column" aria-label="Writing and evidence">
                 {Boolean(selected.applicationDrafts?.length) && (
@@ -1328,6 +1352,8 @@ export function WritingSection({
                 </aside>
               </details>
             )}
+          </div>
+          </div>
           </div>
 
           <details className="panel detail-editor">
@@ -1452,7 +1478,7 @@ export function WritingSection({
 
       {(snapshot.profileCount > 0 || employerItems.length > 0 || reviewItems.length > 0) && (
         <div className="writing-previous" aria-label="Fields outside the writing tasks">
-          {snapshot.profileCount > 0 && <p className="small-muted">Candidate Profile fields are handled automatically when authorized.</p>}
+          {!embeddedDesk && snapshot.profileCount > 0 && <p className="small-muted">Review reusable details in Candidate Profile before authorizing transfer.</p>}
           {employerItems.length > 0 && (
             <div>
               <h3>Complete on the employer site</h3>

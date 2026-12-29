@@ -1,5 +1,7 @@
 const captureWindow = require("./window-capture.cjs");
 const assert = require("node:assert/strict");
+const { writeFile } = require("node:fs/promises");
+const path = require("node:path");
 const { setTimeout: delay } = require("node:timers/promises");
 
 async function waitFor(check, label = "synthetic workflow") {
@@ -33,6 +35,11 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     return result.evidence;
   };
   const evalDesk = (script) => trusted.executeJavaScript(script, true);
+  const captureRenderer = async (name) => {
+    if (!process.env.YOURMOVE_RENDERER_EVIDENCE_DIR) return;
+    const image = await trusted.capturePage();
+    await writeFile(path.join(process.env.YOURMOVE_RENDERER_EVIDENCE_DIR, `${name}.png`), image.toPNG());
+  };
   const fielddesk = async () => {
     await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
     await waitFor(() => trusted.getURL() === `${backendURL}/jobs` && !trusted.isLoadingMainFrame(), "Fielddesk");
@@ -177,7 +184,10 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   });
   const stopped = await request(job + "/browser", { action: "stop" });
   assert.equal(stopped.browser.active, false, "form capture starts without a Go browser session");
-  await captureFromReview(/application fields observed.*3 can be prepared/i, "captured question count");
+  await click("Employer application");
+  await click("Capture questions");
+  await waitFor(() => evalDesk("/application fields observed.*3 can be prepared/i.test(document.querySelector('.execution-summary [role=status]')?.textContent ?? '')"), "capture directly beside the employer form");
+  await click("Review posting");
   await captureFromReview(/already captured.*3 can be prepared/i, "unchanged form capture guidance");
   assert.equal(await evalDesk("document.querySelector('#writing-answer')?.checkVisibility() ?? false"), false);
   await captureWindow("00-capture-and-readiness");
@@ -229,18 +239,26 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => evalDesk("document.body.innerText.includes('synthetic-electron.pdf')"), "selected résumé");
   await waitFor(() => evalDesk("Boolean(document.querySelector('#question-select-value'))"), "question picker");
   await captureWindow("13-preparation-overview");
-  // Select the employer prompt in the actual question picker.
-  await evalDesk("document.querySelector('.question-select-trigger').click()");
-  const option = `[...document.querySelectorAll('[role=option]')].find(e => e.textContent.includes(${JSON.stringify(prompt)}))`;
-  await waitFor(() => evalDesk(`Boolean(${option})`), "project question option");
-  await evalDesk(`${option}.click()`);
+  await captureRenderer("preparation-overview");
+  // Select the employer prompt from whichever navigator is visible.
+  const item = `[...document.querySelectorAll('.preparation-question-list button')].find(e => e.textContent.includes(${JSON.stringify(prompt)}) && e.checkVisibility())`;
+  if (await evalDesk(`Boolean(${item})`)) {
+    await evalDesk(`${item}.click()`);
+  } else {
+    await evalDesk("document.querySelector('.question-select-trigger').click()");
+    const option = `[...document.querySelectorAll('[role=option]')].find(e => e.textContent.includes(${JSON.stringify(prompt)}))`;
+    await waitFor(() => evalDesk(`Boolean(${option})`), "project question option");
+    await evalDesk(`${option}.click()`);
+  }
   assert.equal(await evalDesk("document.querySelector('#question-select-value').textContent.trim()"), prompt);
-  await click("Find writing and evidence");
+  await captureRenderer("selected-question");
+  if (!await evalDesk("document.querySelector('.desk-references')?.open")) await click("Find writing and evidence");
   assert.ok(await evalDesk("document.querySelector('.desk-references').open"));
   await click("Browse all");
   await waitFor(() => evalDesk(`document.querySelector('.library-browse')?.innerText.includes(${JSON.stringify(previousPrompt)})`), "manual writing browse");
   await click("Hide browsing");
   await waitFor(() => evalDesk("Boolean(document.querySelector('.writing-suggestions li'))"), "question-local previous writing match");
+  await captureRenderer("question-references");
   const writingMatch = await evalDesk("document.querySelector('.writing-suggestions li').innerText");
   assert.match(writingMatch, /Matched|Equivalent question/i);
   await evalDesk("document.querySelector('.writing-suggestions li button').click()");
@@ -407,14 +425,24 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await evalDesk("document.querySelector('.fielddesk-answer-more summary').click()");
   await click("Discard edits");
   await fielddesk();
+  const secondDestination = new URL("/earlier-opportunity", destination).href;
+  const wasVisibleWhenSwitchStarted = new Promise((resolve) => {
+    const observe = (_event, url, _inPlace, isMainFrame) => {
+      if (!isMainFrame || url !== secondDestination) return;
+      employer.removeListener("did-start-navigation", observe);
+      resolve(mainWindow.contentView.children.includes(employerView));
+    };
+    employer.on("did-start-navigation", observe);
+  });
   await evalDesk(`location.href = '/jobs/${prior.id}'`);
   await waitFor(() => trusted.getURL().includes("/workspace-companion?") && !trusted.isLoadingMainFrame(), "second preparation");
-  const wasVisibleWhenSwitchStarted = new Promise((resolve) => {
-    employer.once("did-start-navigation", () => resolve(mainWindow.contentView.children.includes(employerView)));
-  });
   await click("Employer application");
-  assert.equal(await wasVisibleWhenSwitchStarted, false, "previous employer stays detached when the second employer starts loading");
-  await waitFor(() => employer.getURL() === new URL("/earlier-opportunity", destination).href && !employer.isLoadingMainFrame(), "second opportunity");
+  const detachedAtSwitch = await Promise.race([
+    wasVisibleWhenSwitchStarted,
+    delay(5000).then(() => { throw new Error("Timed out waiting for second employer navigation"); }),
+  ]);
+  assert.equal(detachedAtSwitch, false, "previous employer stays detached when the second employer starts loading");
+  await waitFor(() => employer.getURL() === secondDestination && !employer.isLoadingMainFrame(), "second opportunity");
   await waitFor(() => trusted.getURL().includes("/workspace-companion?") && !trusted.isLoadingMainFrame(), "second desk");
   // Navigate within YourMove as well as through the toolbar.
   await evalDesk("location.href = '/resumes'");

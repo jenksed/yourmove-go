@@ -81,6 +81,15 @@ func additionalProfileAttribute(f schema.Field) string {
 	if f.Sensitive || id == "" || positionalQuestionID.MatchString(id) || strings.HasPrefix(id, "unidentified-") {
 		return ""
 	}
+	// Lever's standard link controls use a nested name rather than the
+	// shorter identities used by other forms. Retain the exact label and
+	// control-kind checks below; an arbitrary link is not a profile fact.
+	switch strings.ToLower(id) {
+	case "urls[github]":
+		id = "github"
+	case "urls[portfolio]":
+		id = "portfolio"
+	}
 	// Ordinary profile fields may have employer-generated opaque identities.
 	label := candidateProfileLabel(f.Label)
 	linkedin := label == "linkedin" || label == "linkedin url" || label == "linkedin profile" || label == "linkedin profile url" || label == "linkedin profile link" || label == "linkedin link" || label == "your linkedin profile" || label == "your linkedin url"
@@ -160,6 +169,7 @@ func profileContactKey(f schema.Field) string {
 	label := strings.ToLower(f.Label)
 	label = strings.NewReplacer("(required)", "", "(optional)", "", "*", "", "✱", "").Replace(label)
 	label = strings.Join(strings.Fields(label), " ")
+	label = strings.TrimSpace(strings.TrimSuffix(label, ":"))
 	key := ""
 	switch id {
 	case "name", "fullname", "systemfieldname":

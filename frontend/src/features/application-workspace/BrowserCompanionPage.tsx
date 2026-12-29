@@ -435,7 +435,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
       <div hidden={activity !== "preparation"}>
         <div className="preparation-materials">
           <div className="preparation-status">
-            <strong>{questionsError || (questionProgress ? saved || open ? `${saved} local drafts, ${open} without a saved draft` : "No questions saved yet" : "Checking questions…")}</strong>
+            <strong>{questionsError || (questionProgress ? saved || open ? `${saved} local drafts, ${open} without a saved draft` : questions?.available ? "No writing questions to prepare" : "No questions captured yet" : "Checking questions…")}</strong>
             {manual > 0 && <span>{manual} to check on the employer site</span>}
             {draftDirty && <span className="preparation-draft-status">Unsaved answer edits</span>}
             {saved + open > 0 && !draftDirty && <button type="button" className="text-link" onClick={onBackToEmployer}>Open employer application</button>}
@@ -445,7 +445,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
             <span>{selectedResume?.name || "No résumé selected"}{continuation.letter?.hasBody && " · Cover letter saved"}</span>
           </a>
         </div>
-        {questionProgress && saved === 0 && open === 0 && (
+        {questionProgress && saved === 0 && open === 0 && manual === 0 && !questions?.available && (
           <section className="preparation-start" aria-label="Start preparation">
             <div>
               <h2>Start with the opportunity</h2>
@@ -495,8 +495,9 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
               onPrepare={() => prepareQuestion(activeQuestion)} />
           )}
           {continuation.editingAllowed && continuation.ownsPosting ? (
-            questionProgress && saved + open + manual === 0 &&
-              <button type="button" className="text-link" onClick={onReviewPosting}>Capture questions in Review posting</button>
+            <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void inspectEmployer()}>
+              {capturing ? "Reading application…" : "Capture questions"}
+            </button>
           ) : isWorkable && continuation.editingAllowed && yourmoveDesktop ? (
             <div className="companion-workable">
               <button type="button" className="button button-secondary" disabled={capturing || !browserReady} onClick={() => void readWorkable()}>
@@ -517,8 +518,8 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
               )}
             </div>
           ) : <p className="small-muted">Automatic Capture and Fill are unavailable for this posting. You can add questions and prepare answers in YourMove.</p>}
-          {isWorkable && captureNotice && <p className="companion-status" role="status">{captureNotice}</p>}
-          {isWorkable && captureCanPrepare && (
+          {captureNotice && <p className="companion-status" role="status">{captureNotice}</p>}
+          {captureCanPrepare && (
             <button type="button" className="button button-secondary capture-prepare-action" onClick={onPrepare}>
               Open Preparation
             </button>
