@@ -4,7 +4,7 @@ const { setTimeout: delay } = require("node:timers/promises");
 
 module.exports = async ({ backendFetch, backendURL, appView, employerView, toolbarView }) => {
   const employerOrigin = "http://127.0.0.1:47417";
-  const sourceURL = employerOrigin + "/kan17-synthetic-application";
+  const sourceURL = employerOrigin + "/Scale%20Army%20Careers/fd35fc9f-8658-4394-94b0-beac551ec9ec";
   const targetURL = employerOrigin + "/opportunity-platform";
   const original = "At the synthetic employer, I coordinated incident response and service recovery during an outage.";
   const reusable = "I coordinated incident response and service recovery by triaging the outage and briefing the on-call team.";

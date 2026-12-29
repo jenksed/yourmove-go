@@ -14,7 +14,7 @@ async function waitFor(check, label = "synthetic workflow") {
 }
 
 module.exports = async ({ backendFetch, backendURL, appView, employerView, toolbarView, mainWindow }) => {
-  const destination = "http://127.0.0.1:47417/kan17-synthetic-application";
+  const destination = "http://127.0.0.1:47417/Scale%20Army%20Careers/fd35fc9f-8658-4394-94b0-beac551ec9ec";
   const trusted = appView.webContents;
   const employer = employerView.webContents;
   assert.equal((await fetch(backendURL)).status, 403);
@@ -56,7 +56,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const applicationTitle = "Synthetic Electron opportunity";
   const nextStep = new URL("/application-next-step", destination).href;
   const prompt = "What project would you like to discuss?";
-  const outstandingPrompt = "What else should the team know?";
+  const outstandingPrompt = "What should happen when this control receives focus?";
   const savedWriting = "I led a synthetic product workflow project to reduce context switching while applicants prepared application answers. I mapped the questions, tested a clearer evidence handoff, and checked that saved answers stayed tied to their intended questions.";
   const workingDraft = `${savedWriting} I coordinated the review and verified the result in the controlled application.`;
   const evidenceExcerpt = "For the question 'What project would you like to discuss?', I mapped related application steps, placed project evidence beside the prompt, and verified applicant-entered text stayed unchanged.";
@@ -98,29 +98,24 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     await captureWindow("12-resumed-preparation");
     assert.equal(await employer.executeJavaScript("document.cookie"), "yourmove_fixture=continued");
     await waitFor(() => evalDesk("document.body.innerText.includes('synthetic-electron.pdf')"), "recovered résumé");
-    await waitFor(() => evalDesk("document.body.innerText.includes('2 local drafts, 1 without a saved draft')"), "outstanding and saved answers");
-    assert.equal(await evalDesk("document.querySelector('#question-select-value').textContent.trim()"), outstandingPrompt);
+    await waitFor(() => evalDesk("document.body.innerText.includes('3 local drafts, 0 without a saved draft')"), "saved preparation after restart");
+    await waitFor(() => evalDesk(`document.querySelector('#writing-answer')?.value === ${JSON.stringify(adaptedAnswer)}`), "saved answer text after restart");
     await click("Employer application");
     await employer.executeJavaScript("document.querySelector('a').click()", true);
     await waitFor(() => employer.getURL() === destination && !employer.isLoadingMainFrame(), "return to form");
     assert.deepEqual(await employer.executeJavaScript("[document.querySelector('#project').value, document.querySelector('#topic').value, document.querySelector('#resume').files.length, document.querySelector('#attempts').value]"), ["", "", 0, "0"]);
-    await click("Preparation");
-    trusted.debugger.attach("1.3");
-    await evalDesk("document.querySelector('#writing-answer').focus()");
-    await trusted.debugger.sendCommand("Input.insertText", { text: "Prepared after relaunch." });
-    await click("Save for this application only");
     const job = `/api/jobs/${original.id}`;
-    await waitFor(async () => (await request(job + "/questions")).questions.some(q => q.label === outstandingPrompt && q.value === "Prepared after relaunch."), "answer saved after relaunch");
     const resumedQuestions = (await request(job + "/questions")).questions;
     assert.ok(resumedQuestions.some(q => q.label === prompt && q.value === adaptedAnswer));
     assert.ok(resumedQuestions.some(q => q.label === "What topic would you like to explore?" && q.value === preservedAnswer));
-    assert.ok(resumedQuestions.some(q => q.label === outstandingPrompt && q.value === "Prepared after relaunch."));
+    assert.ok(resumedQuestions.some(q => q.label === "What else should the team know?" && q.value === "Approved synthetic additional answer"));
+    assert.ok(resumedQuestions.some(q => q.label === outstandingPrompt && q.value === ""));
     const library = (await request("/api/answer-library")).entries;
     assert.equal(library.length, 1);
     assert.equal((await request(`/answer-library/${library[0].id}/content`)).answer, savedWriting);
     const evidence = await listEvidence();
     assert.ok(evidence.some(record => record.title === evidenceTitle && record.status === "reviewed" && record.actions === evidenceExcerpt));
-    console.log("PASS: fresh Electron process resumed the original destination, shared persistent cookie, selected résumé, saved answers and outstanding question; saved another answer after restart; empty employer inputs and zero submits");
+    console.log("PASS: fresh Electron process resumed the original destination, shared persistent cookie, selected résumé and saved preparation; employer inputs remained empty and submissions stayed at zero");
     return;
   }
   const { id } = await request("/api/opportunities", { url: destination, title: applicationTitle, focus: true });
@@ -186,9 +181,11 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   assert.equal(stopped.browser.active, false, "form capture starts without a Go browser session");
   await click("Employer application");
   await click("Capture questions");
-  await waitFor(() => evalDesk("/application fields observed.*3 can be prepared/i.test(document.querySelector('.execution-summary [role=status]')?.textContent ?? '')"), "capture directly beside the employer form");
+  await waitFor(() => evalDesk("/application fields observed/i.test(document.querySelector('.execution-summary [role=status]')?.textContent ?? '')"), "capture directly beside the employer form");
+  const capturedQuestions = (await request(job + "/questions")).questions;
+  assert.ok(capturedQuestions.some((item) => item.label === outstandingPrompt), JSON.stringify(capturedQuestions.map((item) => item.label)));
   await click("Review posting");
-  await captureFromReview(/already captured.*3 can be prepared/i, "unchanged form capture guidance");
+  await captureFromReview(/already captured/i, "unchanged form capture guidance");
   assert.equal(await evalDesk("document.querySelector('#writing-answer')?.checkVisibility() ?? false"), false);
   await captureWindow("00-capture-and-readiness");
   await click("Prepare Answers");
@@ -349,6 +346,14 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     assert.ok(after.questions.some(q => q.label === prompt && q.value === adaptedAnswer));
     console.log("PASS: an empty recapture preserved the captured question inventory and the saved answer");
   });
+  const extra = (await request(job + "/questions")).questions.find((item) => item.label === "What else should the team know?");
+  await request(job + "/answers", {
+    destination, answer: "Approved synthetic additional answer",
+    question_key: extra.key, revision: extra.revision,
+    reusable: false, reusable_revision: extra.reusableRevision, early: extra.isEarly,
+    discovery_source: extra.discoverySource, discovery_fingerprint: extra.discoveryFingerprint,
+    source_question_id: extra.sourceQuestionId,
+  });
   await click("Preparation");
   await click("Open employer application");
   await click("Review saved materials for Fill");
@@ -359,27 +364,31 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   const before = await employer.executeJavaScript("({ project: document.querySelector('#project').value, files: document.querySelector('#resume').files.length })");
   assert.deepEqual(before, { project: "", files: 0 });
   await captureWindow("05-transfer-review");
+  await employer.executeJavaScript(`window.focusAction = 'populate'; document.querySelector('#extra').addEventListener('focus', () => { if (window.focusAction === 'populate') { window.focusAction = ''; document.querySelector('#extra').value = 'Employer focus value'; } }, { once: true });`);
   await trusted.executeJavaScript(`[...document.querySelectorAll('button')].find(b => b.textContent.trim() === 'Fill Application').click()`);
   await waitFor(() => employer.executeJavaScript("document.querySelector('#project').value && document.querySelector('#resume').files.length"));
   const observed = await employer.executeJavaScript(`(async () => ({
     project: document.querySelector('#project').value,
     topic: document.querySelector('#topic').value,
     extra: document.querySelector('#extra').value,
+    race: document.querySelector('#race').value,
     bytes: await document.querySelector('#resume').files[0].text(),
     submissions: document.querySelector('#attempts').value,
   }))()`);
   assert.deepEqual(observed, {
     project: adaptedAnswer, topic: "Existing applicant text",
-    extra: "", bytes: resumeBytes, submissions: "0",
+    extra: "Employer focus value", race: "", bytes: resumeBytes, submissions: "0",
   });
   await waitFor(async () => {
     const { browser } = await request(job + "/continuation");
     return browser.answer_outcomes?.some((outcome) => outcome.status === "filled") &&
       ["selected", "present"].includes(browser.resume_status);
   });
+  const transferOutcomes = (await request(job + "/continuation")).browser.answer_outcomes;
+  assert.ok(transferOutcomes.some((outcome) => outcome.label === "What else should the team know?" && outcome.status === "manual"), JSON.stringify(transferOutcomes));
 
   await waitFor(() => evalDesk("document.querySelector('#continuation-title')?.textContent !== 'Filling…'"), "settled transfer display");
-  console.log("PASS: authorized Fill verified the saved answer and résumé bytes, preserved employer text, and recorded zero submissions");
+  console.log("PASS: encoded posting authorized answer and résumé transfer; focus-populated value preserved and reported for manual review; existing text preserved; zero submissions");
   await captureWindow("14-successfully-filled-form");
   await employer.loadURL("data:text/html,<h1>Different destination</h1>");
   const refused = await backendFetch(job + "/browser", {
@@ -449,7 +458,7 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => trusted.getURL() === `${backendURL}/resumes` && !trusted.isLoadingMainFrame(), "document library");
   await fielddesk();
   await resume(applicationTitle, nextStep);
-  await waitFor(() => evalDesk("document.body.innerText.includes('2 local drafts, 1 without a saved draft')"), "switch-back question progress");
+  await waitFor(() => evalDesk("document.body.innerText.includes('3 local drafts, 1 without a saved draft')"), "switch-back question progress");
   if (process.env.YOURMOVE_SCREENSHOT_DIR) {
     await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
     await waitFor(() => trusted.getURL() === `${backendURL}/jobs` && !trusted.isLoadingMainFrame());

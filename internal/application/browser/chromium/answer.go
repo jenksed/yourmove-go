@@ -44,7 +44,7 @@ func (s *Session) FillAnswer(ctx context.Context, answer browser.AnswerValue) (b
 	if err != nil {
 		return out, err
 	}
-	args, _ := json.Marshal([]any{saved.Scheme + "://" + saved.Host, strings.TrimRight(saved.Path, "/"), answer})
+	args, _ := json.Marshal([]any{saved.Scheme + "://" + saved.Host, strings.TrimRight(saved.EscapedPath(), "/"), answer})
 	const operation = browser.AnswerOperation
 	script := strings.Replace(operation, "OBSERVATION", browser.ReadOnlyScript, 1)
 	var response struct {

@@ -52,6 +52,8 @@ const ContactResolver = `(function(origin, base) {
      if (el.maxLength >= 0 && value.length > el.maxLength) return {status:'manual',detail:'Approved value exceeds this control’s limit.'};
      if (!el.isConnected || !owns()) throw Error('application changed');
      el.focus();
+     const focused = resolve(key);
+     if (!owns() || !el.isConnected || document.activeElement !== el || !focused.el || focused.el !== el || el.value !== '') return {status:'manual',detail:'The control changed or received employer-side text on focus. Existing information was preserved.'};
      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype,'value').set.call(el,value);
      el.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:null}));
      if (el.isConnected && owns()) el.dispatchEvent(new Event('change',{bubbles:true}));

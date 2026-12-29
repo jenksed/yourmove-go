@@ -14,7 +14,7 @@ async function waitFor(check, label) {
 module.exports = async ({ backendFetch, backendURL, appView, employerView, toolbarView }) => {
   const trusted = appView.webContents;
   const employer = employerView.webContents;
-  const destination = "http://127.0.0.1:47417/kan17-synthetic-application";
+  const destination = "http://127.0.0.1:47417/Scale%20Army%20Careers/fd35fc9f-8658-4394-94b0-beac551ec9ec";
   const answer = "A saved synthetic answer remains available after workspace recovery.";
   const jsonRequest = async (path, body) => {
     const response = await backendFetch(path, {
