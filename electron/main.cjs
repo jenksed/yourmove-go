@@ -398,15 +398,29 @@ async function startBackend() {
 async function replyToBackend(request) {
   const { id, jobID, posting, token, method, params } = request;
   let reply;
+  let failureCode = "cdp_command_failed";
+  let trace = {
+    attached: false, routeMatch: false, viewLive: false, pageLoading: false,
+    opportunityMatch: false, postingMatch: false, tokenMatch: "na", epochUnchanged: "na",
+  };
   try {
     const view = employerView?.webContents;
     const desk = appView?.webContents;
     const route = desk && !desk.isDestroyed() && !desk.isLoadingMainFrame() &&
       new URL(desk.getURL() || backendURL);
-    if (!employerViewAttached || !route || route.pathname !== "/workspace-companion" ||
-        route.searchParams.get("job") !== String(jobID) ||
-        !view || view.isDestroyed() || view.isLoadingMainFrame() ||
-        jobID !== activeOpportunity?.id || posting !== activeOpportunity.savedURL) {
+    trace = {
+      attached: Boolean(employerViewAttached),
+      routeMatch: Boolean(route && route.pathname === "/workspace-companion" && route.searchParams.get("job") === String(jobID)),
+      viewLive: Boolean(view && !view.isDestroyed()),
+      pageLoading: Boolean(view && !view.isDestroyed() && view.isLoadingMainFrame()),
+      opportunityMatch: jobID === activeOpportunity?.id,
+      postingMatch: posting === activeOpportunity?.savedURL,
+      tokenMatch: "na",
+      epochUnchanged: "na",
+    };
+    if (!trace.attached || !trace.routeMatch || !trace.viewLive || trace.pageLoading ||
+        !trace.opportunityMatch || !trace.postingMatch) {
+      failureCode = "embedded_context_unavailable";
       throw new Error("Open the associated employer page before using browser actions.");
     }
     const url = view.getURL();
@@ -414,17 +428,26 @@ async function replyToBackend(request) {
     if (method === "target") {
       reply = { id, result: { url, token: currentToken } };
     } else {
-      if (token !== currentToken || !allowedCDP.has(method)) {
+      trace.tokenMatch = token === currentToken;
+      if (!trace.tokenMatch) {
+        failureCode = "stale_browser_token";
+        throw new Error("The employer page changed or the browser command is unavailable.");
+      }
+      if (!allowedCDP.has(method)) {
+        failureCode = "cdp_method_disallowed";
         throw new Error("The employer page changed or the browser command is unavailable.");
       }
       if (!view.debugger.isAttached()) view.debugger.attach("1.3");
       const result = await view.debugger.sendCommand(method, params ?? {});
-      if (currentToken !== `${view.id}:${navigationEpoch}` || view.getURL() !== url) {
+      trace.epochUnchanged = currentToken === `${view.id}:${navigationEpoch}` && view.getURL() === url;
+      if (!trace.epochUnchanged) {
+        failureCode = "navigation_during_command";
         throw new Error("The employer page changed during the browser command.");
       }
       reply = { id, result };
     }
   } catch (error) {
+    console.error(`[yourmove] embedded CDP failure: method=${method} reason=${failureCode} attached=${trace.attached} route_match=${trace.routeMatch} view_live=${trace.viewLive} page_loading=${trace.pageLoading} opportunity_match=${trace.opportunityMatch} posting_match=${trace.postingMatch} token_match=${trace.tokenMatch} epoch_unchanged=${trace.epochUnchanged}`);
     reply = { id, error: error.message };
   }
   const encoded = JSON.stringify(reply);
