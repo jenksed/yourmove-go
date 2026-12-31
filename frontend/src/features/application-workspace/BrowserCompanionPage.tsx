@@ -466,12 +466,6 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
               <button type="button" className="button button-secondary" onClick={onReviewPosting}>Review posting</button>
               <button type="button" className="button button-primary" onClick={onBackToEmployer}>Open employer application</button>
             </div>
-            <div>
-              <h3>Bring your experience</h3>
-              <p>Look through your career evidence and previous writing as you prepare.</p>
-              <a href="/career-evidence">Career Evidence</a>
-              <a href="/answer-library">Previous writing</a>
-            </div>
           </section>
         )}
         {activity === "preparation" && <PreparationAlignment key={id} id={id} onAdopt={(name) => { setAdoptedResumeName(name); setMaterialRevision((revision) => revision + 1); }} />}

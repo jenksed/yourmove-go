@@ -43,3 +43,4 @@
 .alignment-kept p { margin: 4px 0; }
 .alignment-kept button, .alignment-brief button { margin-inline-start: 6px; font-size: 12px; }
 .alignment-claim-body button { justify-self: start; }
+.alignment-review-details > summary { cursor: pointer; font-size: 13px; font-weight: 650; padding-block: 8px 2px; color: var(--color-primary); }

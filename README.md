@@ -84,11 +84,15 @@ A guided pass through one application:
 - This build is ad-hoc signed and unnotarized. It includes an in-app update checker, but v0.3.0 itself is distributed by manual installation. Future updater releases require a signed update package and user approval. Career Discovery and Career Studio are outside this desktop alpha; Career Evidence supports cover-letter work.
 - The project is GPL-3.0-only, including the pinned Career Discovery module source published with the release.
 
+## Build from main
+
+The current source includes the Electron desktop shell, Discovery and Career Navigator, and the connected Fielddesk and Preparation workflow. These changes are available as a local Apple Silicon package built from source. The downloadable v0.3.0 alpha above is the earlier Wails application. See the [mainline build and workspace guide](docs/TRY_IT.md#build-and-run-the-macos-electron-app) for exact commands, workspace selection, backups, and recovery.
+
 ## Under the hood
 
 ```mermaid
 flowchart LR
-    UI["React + TypeScript<br/>(Wails 3 WebView)"] <--> GO["Go: validation,<br/>decisions, sessions"]
+    UI["React + TypeScript<br/>(Electron desktop or local browser)"] <--> GO["Go: validation,<br/>decisions, sessions"]
     GO <--> DB[("SQLite +<br/>résumé files")]
     GO --> B["Employer browser<br/>(explicit scope only)"]
     GO -.-> AI["AI providers<br/>(optional, consented)"]
@@ -96,7 +100,7 @@ flowchart LR
     style GO fill:#f5f4f1,stroke:#242933
 ```
 
-Go owns validation, saved state, document identity, consent, browser effects, and completion records. React owns presentation and disposable drafts — no parallel rules, no second data store. One SQLite writer; employer sessions never survive restart.
+Electron hosts the trusted local UI and a separate Chromium employer view. Go owns validation, saved state, document identity, consent, browser effects, and completion records. React owns presentation and disposable drafts — no parallel rules, no second data store. One SQLite writer; employer sessions never survive restart.
 
 | Inspect | What it does |
 | --- | --- |

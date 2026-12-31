@@ -434,11 +434,11 @@ export function DiscoveryPage(): React.JSX.Element {
     });
   };
 
-  const handleAddSuggestion = (board: DiscoveryBoard) => {
+  const changeBoardWatch = (board: DiscoveryBoard, enabled: boolean) => {
     void runMutation(async () => {
       setAddingSuggestionId(board.id);
       try {
-        await addDiscoveryBoard({ url: board.url, name: board.name, enabled: true });
+        await addDiscoveryBoard({ url: board.url, name: boards.some((current) => current.id === board.id) ? undefined : board.name, enabled });
       } finally {
         setAddingSuggestionId("");
       }
@@ -1011,6 +1011,12 @@ export function DiscoveryPage(): React.JSX.Element {
                               error={board.error}
                             />
                           </div>
+                          <button className="button button-secondary" type="button"
+                            aria-label={`${board.enabled ? "Pause" : "Resume"} ${board.name}`}
+                            disabled={refreshing || addingSuggestionId !== ""}
+                            onClick={() => changeBoardWatch(board, !board.enabled)}>
+                            {addingSuggestionId === board.id ? "Updating…" : board.enabled ? "Pause" : "Resume"}
+                          </button>
                         </li>
                       ))}
                     </ul>
@@ -1081,8 +1087,8 @@ export function DiscoveryPage(): React.JSX.Element {
                           <button
                             className="button button-secondary"
                             type="button"
-                            disabled={addingSuggestionId === board.id}
-                            onClick={() => handleAddSuggestion(board)}
+                            disabled={refreshing || addingSuggestionId !== ""}
+                            onClick={() => changeBoardWatch(board, true)}
                           >
                             {addingSuggestionId === board.id ? "Adding…" : "Add board"}
                           </button>

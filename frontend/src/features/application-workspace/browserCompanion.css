@@ -452,11 +452,10 @@
   font-weight: 500;
 }
 
-.preparation-start { display:grid; grid-template-columns:1.3fr 1fr; gap:24px; padding:20px 0; border-bottom:1px solid var(--color-border); }
-.preparation-start h2,.preparation-start h3 { font:500 21px/1.2 Georgia,"Iowan Old Style",serif; margin:0 0 6px; }
+.preparation-start { padding:14px 0; border-bottom:1px solid var(--color-border); }
+.preparation-start h2 { font:500 21px/1.2 Georgia,"Iowan Old Style",serif; margin:0 0 6px; }
 .preparation-start p { color:var(--color-muted); margin:0 0 12px; max-width:55ch; }
 .preparation-start button,.preparation-start a { margin:0 12px 8px 0; }
-@media(max-width:800px) { .preparation-start { grid-template-columns:1fr; gap:12px } }
 
 .dedicated-preparation .preparation-question-list {
   max-width: 760px;

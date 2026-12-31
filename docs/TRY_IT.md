@@ -19,6 +19,53 @@ This is the authoritative source-run quickstart for contributors and people eval
 
 Passing a build or opening the local UI does not qualify browser-based employer automation or native file dialogs.
 
+## Build and run the macOS Electron app
+
+Use an Apple Silicon Mac with Git, Go **1.27.3**, Node **26.3.0** (see `.nvmrc`), and pnpm **10.14.0**. The pinned Career Discovery Go module requires repository read access or its verified source snapshot. Use your normal Git credentials and set `GOPRIVATE=github.com/jenksed/*`. A separate Chrome install is unnecessary for the embedded Electron view.
+
+```sh
+git clone https://github.com/jenksed/yourmove-go.git
+cd yourmove-go
+export GOPRIVATE=github.com/jenksed/*
+pnpm --dir frontend install --frozen-lockfile
+npm --prefix electron ci
+npm --prefix electron run package:mac
+```
+
+The bundle is `electron/release/mac-arm64/YourMove Electron.app`. The package is for local use. Signing, notarization, and distribution are separate release steps. To try the build with fresh data, run from the repository root:
+
+```sh
+workspace="$(mktemp -d)"
+sh electron/scripts/launch-packaged.sh "$workspace"
+```
+
+### Workspace selection, backup, and restore
+
+A direct packaged launch defaults to `~/Library/Application Support/YourMove Electron/workspace`. The published Wails app normally uses `~/Library/Application Support/YourMove`. To open an existing workspace, quit every YourMove instance using it, back it up, then pass its absolute path to the launcher. Keep a copy from before an upgrade.
+
+```sh
+workspace="$HOME/Library/Application Support/YourMove Electron/workspace"
+backup="$HOME/YourMove-backup-$(date +%Y%m%d-%H%M%S)"
+ditto "$workspace" "$backup"
+```
+
+The whole directory matters. It contains the SQLite database, managed résumé files, and Electron session and runtime state. To recover, quit the app, copy the backup to a **new** directory with `ditto`, launch against that copy, and compare your opportunities, documents, and preparation before using it. Leave the original in place. A managed employer form session can require reopening or navigating to the form after restart.
+
+If the app opens on an unexpectedly empty list, verify the workspace path first. If the backend exits at startup, launch with the helper in Terminal and check the reported error. If a source fails, open Discovery's Source coverage. A live refresh checks enabled boards; paused boards retain their previously observed data. For a transfer problem, confirm the saved posting and current employer destination, recapture as needed, and inspect the Fill preview before authorizing. Save diagnostics without applicant content or tokens.
+
+### Regression checks
+
+Run after building the frontend (`pnpm --dir frontend build`):
+
+```sh
+go test ./...
+go test -tags desktop ./...
+pnpm --dir frontend test
+sh electron/scripts/qualify.sh
+```
+
+The `desktop` tag covers the Wails build. The Electron qualification script uses synthetic workspaces and separate controlled forms; it is not a live provider or distribution check. See the [source map](CODEBASE_GUIDE.md) and [Electron host guide](../electron/README.md).
+
 ## Run the local browser interface
 
 ### macOS (tested)
@@ -99,7 +146,7 @@ go run -tags desktop .
 
 This opens the same Go application and routes in a Wails window. The `desktop` entry point is built only for Darwin. This command is a development run; it does not create a signed or notarized app. The local candidate recipe and its current limits are in [release/macos/README.md](../release/macos/README.md).
 
-## Run the macOS Electron shell (experimental)
+## Run the Electron development host
 
 The Electron shell is a separate, unpublished macOS candidate around the same Go application and React frontend. It is not the published Wails v0.3.0 release. From `electron/` (see [electron/README.md](../electron/README.md) for requirements and boundaries):
 

@@ -151,6 +151,38 @@ export function AlignmentPanel({ kind, id, resumeId, onAdopt }: {
 
   const extraEvidence = ordered.find((row) => row.evidence && (!row.document || row.evidenceAdds?.length))?.evidence;
   const eligibility = ordered.find((row) => row.criterion.kind === "eligibility")?.criterion.text;
+  const requirements = ordered.length > 0 && <>
+    <div className="alignment-review-heading">
+      <h4>What to prepare</h4>
+      <p>Shared wording helps find examples. Confirm experience, duration, qualifications, and eligibility yourself.</p>
+    </div>
+    <ol className="alignment-criteria">
+      {ordered.map((row, index) => <li key={`${selected}/${index}`}>
+        <details open={!isPreparation && row.criterion.kind !== "eligibility" && index < 2 ? true : undefined}>
+          <summary>
+            <span className="alignment-claim-state" data-kind={row.criterion.kind} data-evidence={Boolean(row.document || row.evidence)}>
+              {rowLabel(row)}{row.criterion.kind === "preferred" && " · Preferred"}
+            </span>
+            <span className="alignment-employer-text">{row.criterion.text}</span>
+          </summary>
+          <div className="alignment-claim-body">
+            {row.document && <Citation reference={row.document} />}
+            {row.evidence && <Citation reference={row.evidence} evidence />}
+            {isPreparation && comparison.editable && row.evidence?.revision &&
+              !comparison.pinned?.some((ref) => ref.id === row.evidence!.id && ref.current) &&
+              <button type="button" className="text-link" disabled={actionBusy}
+                onClick={() => void keepEvidence(row.evidence!.id, row.evidence!.revision!)}>Keep example in Preparation</button>}
+            {row.evidenceAdds?.length ? <p>Also in reviewed evidence: {row.evidenceAdds.join(", ")}.</p> : null}
+            {row.criterion.kind === "eligibility" ?
+              <p>Check the posting or ask the employer about this condition before pursuing.</p> :
+              row.criterion.verify ? <p>Verify the stated threshold separately. Related excerpts do not establish it.</p> :
+              !row.document && !row.evidence ? <p>Check your experience and the full posting for an example. Your retained documents may be incomplete.</p> :
+              !row.document && row.evidence ? <p>Consider whether this reviewed example belongs in your preparation or a future résumé revision.</p> : null}
+          </div>
+        </details>
+      </li>)}
+    </ol>
+  </>;
   return <section className="alignment-workbench" aria-label="Career alignment">
     <div className="alignment-decision">
       <div>
@@ -212,36 +244,12 @@ export function AlignmentPanel({ kind, id, resumeId, onAdopt }: {
         {eligibility ?? (comparison.location || comparison.arrangement)}
       </dd></div>}
     </dl>}
-    <div className="alignment-review-heading">
-      <h4>What to prepare</h4>
-      <p>Shared wording helps find examples. Confirm experience, duration, qualifications, and eligibility yourself.</p>
-    </div>
-    <ol className="alignment-criteria">
-      {ordered.map((row, index) => <li key={`${selected}/${index}`}>
-        <details open={!isPreparation && row.criterion.kind !== "eligibility" && index < 2 ? true : undefined}>
-          <summary>
-            <span className="alignment-claim-state" data-kind={row.criterion.kind} data-evidence={Boolean(row.document || row.evidence)}>
-              {rowLabel(row)}{row.criterion.kind === "preferred" && " · Preferred"}
-            </span>
-            <span className="alignment-employer-text">{row.criterion.text}</span>
-          </summary>
-          <div className="alignment-claim-body">
-            {row.document && <Citation reference={row.document} />}
-            {row.evidence && <Citation reference={row.evidence} evidence />}
-            {isPreparation && comparison.editable && row.evidence?.revision &&
-              !comparison.pinned?.some((ref) => ref.id === row.evidence!.id && ref.current) &&
-              <button type="button" className="text-link" disabled={actionBusy}
-                onClick={() => void keepEvidence(row.evidence!.id, row.evidence!.revision!)}>Keep example in Preparation</button>}
-            {row.evidenceAdds?.length ? <p>Also in reviewed evidence: {row.evidenceAdds.join(", ")}.</p> : null}
-            {row.criterion.kind === "eligibility" ?
-              <p>Check the posting or ask the employer about this condition before pursuing.</p> :
-              row.criterion.verify ? <p>Verify the stated threshold separately. Related excerpts do not establish it.</p> :
-              !row.document && !row.evidence ? <p>Check your experience and the full posting for an example. Your retained documents may be incomplete.</p> :
-              !row.document && row.evidence ? <p>Consider whether this reviewed example belongs in your preparation or a future résumé revision.</p> : null}
-          </div>
-        </details>
-      </li>)}
-    </ol>
+    {isPreparation ? (
+      requirements && <details className="alignment-review-details">
+        <summary>Review requirements and supporting excerpts ({ordered.length})</summary>
+        {requirements}
+      </details>
+    ) : requirements}
   </section>;
 }
 

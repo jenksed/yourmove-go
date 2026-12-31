@@ -1,6 +1,6 @@
 # YourMove Go — Codebase Field Guide and Repository Cleanup Plan
 
-**Source basis:** application relocation from `7aac82d38d68039ffb57391508eccd7efdd58a5b` on October 21, 2026. Paths and inventory below reflect the resulting `internal/app` layout. This is not a claim of universal employer-site compatibility or release qualification; dated reports in `docs/implementation/` remain historical.
+The source map covers the Electron mainline candidate and the retained local browser and Wails entry points. Dated reports in `docs/implementation/` describe particular qualification artifacts.
 
 ## What this guide is for
 
@@ -9,9 +9,9 @@ Find the smallest correct set of files for a change; understand how a user actio
 ## The mental model
 
 ```text
-Browser main.go ────────┐
-                       ├── app.New(Config) → internal/app.App
-macOS Wails desktop.go ─┘           │
+Electron → protected Go backend ┐
+Browser main.go ──────────────────┼── app.New(Config) → internal/app.App
+macOS Wails desktop.go ────────────┘           │
                          HTTP handlers + HTML templates
                                     │
                        feature/domain operations
@@ -23,15 +23,24 @@ macOS Wails desktop.go ─┘           │
                                      Employer form
 ```
 
+- `electron/main.cjs` owns the trusted React host and separate employer Chromium view. It starts the bundled Go backend. `electron_host.go` connects the protected Go transport and the scope-checked Electron browser bridge.
 - `main.go` (`!desktop`) runs a local HTTP server on `127.0.0.1:3000`.
 - `desktop.go` (`desktop && darwin`) embeds that same HTTP application in Wails and supplies native file dialogs and browser launching.
 - `internal/app/app_http.go` defines `App`, routes, and local request-host/origin checks.
 - `internal/app` owns application implementation and its tests. Root Go files only bootstrap browser/Wails execution and embed resources; the established internal packages remain dependencies of the application.
-- Both entry points call `app.New(app.Config{…})`, then `Handler()` for browser mode or `DesktopHandler()` for Wails. `Close()` terminates managed browser sessions; the entry point closes its database afterward. Only Wails receives the native file-dialog/browser callbacks.
+- The browser and Wails entry paths call `app.New(app.Config{…})`, then `Handler()` for browser mode or `DesktopHandler()` for Wails. `Close()` terminates managed browser sessions; the entry point closes its database afterward. Only Wails receives the native file-dialog/browser callbacks.
 - Root `assets.go` embeds `templates/`, `static/`, and the single editable `prompts/cover_letter.md`. Entry points pass those filesystems and instructions to `app.New`; construction parses each page with its shared partials once and returns an error for invalid templates. Production needs no repository working directory. Tests initialize the same resources explicitly from repository fixtures in `internal/app/resources_test.go`.
 - `templates/*.html` are **server-rendered**; `static/ui.js` and `static/inspection.js` add enhancement and polling. Go POST handlers remain the mutation authority.
 - SQLite and document bytes are durable; an open employer `sessionHost`/Chromium state is not durable across process exit.
 - `internal/platforms` fetches *job-posting metadata*. `internal/application/providers` retrieves *public application requirements* (Greenhouse question definitions; Ashby's documented posting API exposes no application questions — early Ashby questions come only from the read-only rendered preview). `internal/application/browser` observes the *live employer page*. `internal/application/browser/chromium` launches Chromium and performs CDP reads/writes. These are four different purposes. Discovery never happens automatically: public/early discovery and managed capture each require an explicit applicant action, and neither grants transfer authority.
+
+| Mainline workflow | Start here |
+| --- | --- |
+| Discovery and Career Navigator | `internal/app/discovery_*.go`, `internal/app/career_alignment.go`, `frontend/src/features/discovery/` |
+| Public employer board/feed intake | `internal/platforms/discovery*.go` and the relevant per-provider adapter |
+| Fielddesk and canonical posting intake | `internal/app/opportunities_api.go`, `internal/app/single_intake.go`, `frontend/src/features/opportunities/` |
+| Résumé files and reviewed evidence | `internal/app/resumes.go`, `internal/app/career_evidence.go` |
+| Preparation and retained references | `frontend/src/features/application-workspace/`, `internal/app/workspace_writing_api.go`, `internal/app/preparation_references.go` |
 
 ## One request, end to end
 
