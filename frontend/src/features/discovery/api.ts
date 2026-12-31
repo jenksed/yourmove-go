@@ -146,13 +146,13 @@ export async function fetchDiscovery(): Promise<DiscoveryResponse> {
   };
 }
 
-export async function saveDiscoverySearch(input: DiscoverySearchInput): Promise<unknown> {
+export async function saveDiscoverySearch(input: DiscoverySearchInput): Promise<{ id: number }> {
   const response = await fetch("/api/discovery/search", {
     method: "POST",
     headers: jsonHeaders(),
     body: JSON.stringify(input),
   });
-  return readJson<unknown>(response);
+  return readJson<{ id: number }>(response);
 }
 
 export async function addDiscoveryBoard(input: {

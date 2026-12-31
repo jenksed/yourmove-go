@@ -15,7 +15,8 @@ import (
 )
 
 var errNoDiscoverySearch = errors.New("Choose an enabled saved search to refresh")
-var errNoDiscoverySource = errors.New("Enable a watched employer or select a feed to refresh")
+var errDiscoveryRemoteFeedOnly = errors.New("Jobicy only lists remote roles. Choose Remote or Any, or add an employer board to this search.")
+var errNoDiscoverySource = errors.New("No enabled sources cover this search. Change its sources or add a watched employer.")
 
 const discoveryTimeFormat = "2006-01-02T15:04:05.000000000Z"
 
@@ -56,18 +57,27 @@ func (a *App) refreshDiscovery(ctx context.Context, only int64, now time.Time) (
 		return report, err
 	}
 	var checks []discoveryCheck
+	remoteFeedExcluded := false
 	for _, source := range sources {
 		if !source.Enabled {
 			continue
 		}
 		for _, search := range active {
-			if search.accepts(source.Provider) && !(source.ID == jobicySource && (search.Remote == "onsite" || search.Remote == "hybrid")) {
-				checks = append(checks, discoveryCheck{source: source})
-				break
+			if !search.accepts(source.Provider) {
+				continue
 			}
+			if source.ID == jobicySource && (search.Remote == "onsite" || search.Remote == "hybrid") {
+				remoteFeedExcluded = true
+				continue
+			}
+			checks = append(checks, discoveryCheck{source: source})
+			break
 		}
 	}
 	if len(checks) == 0 {
+		if remoteFeedExcluded {
+			return report, errDiscoveryRemoteFeedOnly
+		}
 		return report, errNoDiscoverySource
 	}
 

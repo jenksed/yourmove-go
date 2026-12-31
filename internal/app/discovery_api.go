@@ -316,7 +316,7 @@ func (a *App) discoveryRefreshAPI(w http.ResponseWriter, r *http.Request) {
 	}
 	defer a.discoveryMu.Unlock()
 	report, err := a.refreshDiscovery(r.Context(), input.SearchID, time.Now())
-	if errors.Is(err, errNoDiscoverySearch) || errors.Is(err, errNoDiscoverySource) {
+	if errors.Is(err, errNoDiscoverySearch) || errors.Is(err, errNoDiscoverySource) || errors.Is(err, errDiscoveryRemoteFeedOnly) {
 		writeOpportunityError(w, http.StatusBadRequest, err.Error())
 		return
 	}

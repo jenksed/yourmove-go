@@ -65,3 +65,30 @@ func TestTeamtailorReadsPublishedTimeWithRSSOffset(t *testing.T) {
 		t.Fatalf("publication = %s", got)
 	}
 }
+
+func TestJobicyPayUsesReportedPeriod(t *testing.T) {
+	client := &http.Client{Transport: workableRoundTripper(func(r *http.Request) (*http.Response, error) {
+		body := `{"jobs":[
+			{"id":1,"url":"https://jobicy.com/jobs/1-engineer","jobTitle":"Software Engineer","salaryMin":120000,"salaryMax":160000,"salaryCurrency":"USD","salaryPeriod":"yearly"},
+			{"id":2,"url":"https://jobicy.com/jobs/2-engineer","jobTitle":"Software Engineer","salaryMin":50,"salaryMax":80,"salaryCurrency":"USD","salaryPeriod":"hourly"},
+			{"id":3,"url":"https://jobicy.com/jobs/3-engineer","jobTitle":"Software Engineer","annualSalaryMin":90000,"annualSalaryMax":110000,"salaryCurrency":"USD"}
+		]}`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+	result, err := fetchJobicyFeed(context.Background(), client)
+	if err != nil || len(result.Postings) != 3 {
+		t.Fatalf("unexpected feed: %+v, %v", result, err)
+	}
+	for i, want := range []struct {
+		text string
+		max  float64
+	}{
+		{"USD 120000–160000 / year", 160000},
+		{"USD 50–80 / hourly", 0},
+		{"USD 90000–110000 / year", 110000},
+	} {
+		if p := result.Postings[i]; p.Metadata.SalaryText != want.text || p.AnnualUSDMax != want.max {
+			t.Errorf("row %d: got %q and %v, want %q and %v", i, p.Metadata.SalaryText, p.AnnualUSDMax, want.text, want.max)
+		}
+	}
+}

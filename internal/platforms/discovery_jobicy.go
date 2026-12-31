@@ -20,8 +20,11 @@ type jobicyPosting struct {
 	Location    string  `json:"jobGeo"`
 	Publication string  `json:"pubDate"`
 	Expiry      string  `json:"expiryDate"`
-	SalaryMin   float64 `json:"annualSalaryMin"`
-	SalaryMax   float64 `json:"annualSalaryMax"`
+	SalaryMin   float64 `json:"salaryMin"`
+	AnnualMin   float64 `json:"annualSalaryMin"`
+	SalaryMax   float64 `json:"salaryMax"`
+	AnnualMax   float64 `json:"annualSalaryMax"`
+	Period      string  `json:"salaryPeriod"`
 	Currency    string  `json:"salaryCurrency"`
 }
 
@@ -70,10 +73,17 @@ func fetchJobicyFeed(ctx context.Context, client *http.Client) (DiscoveryBatch, 
 				continue
 			}
 			var annualUSDMax float64
-			rangeInfo := &leverSalaryRange{Currency: item.Currency, Interval: "year", Min: item.SalaryMin, Max: item.SalaryMax}
+			period, minPay, maxPay := item.Period, item.SalaryMin, item.SalaryMax
+			if minPay == 0 && maxPay == 0 && item.AnnualMax > 0 {
+				period, minPay, maxPay = "year", item.AnnualMin, item.AnnualMax
+			}
+			if period == "yearly" {
+				period = "year"
+			}
+			rangeInfo := &leverSalaryRange{Currency: item.Currency, Interval: period, Min: minPay, Max: maxPay}
 			salary := rangeInfo.display()
-			if salary != "" && item.Currency == "USD" {
-				annualUSDMax = item.SalaryMax
+			if salary != "" && item.Currency == "USD" && period == "year" {
+				annualUSDMax = maxPay
 			}
 			metadata := completeMetadata(Metadata{
 				Title: workablePublicText(item.Title), Company: workablePublicText(item.Company),
