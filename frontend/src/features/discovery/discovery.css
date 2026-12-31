@@ -78,8 +78,13 @@
 .discovery-field-full { grid-column: 1 / -1; }
 .discovery-provider-picker {
   border: 1px solid var(--color-border); border-radius: 7px;
-  margin: 0; padding: 10px 12px; display: flex; flex-wrap: wrap; gap: 8px 16px;
+  margin: 0; padding: 10px 12px; display: grid; gap: 10px;
 }
+.discovery-provider-all { display: flex; align-items: center; gap: 9px; font-weight: 700; }
+.discovery-provider-all input { width: 18px; height: 18px; accent-color: var(--color-action); }
+.discovery-provider-search { width: 100%; min-height: 40px; border: 1px solid var(--color-border-strong); border-radius: 7px; background: var(--color-surface); color: var(--color-text); padding: 8px 10px; }
+.discovery-provider-options { max-height: 156px; overflow: auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 8px 12px; padding: 3px; }
+.discovery-filter-note { color: var(--color-danger) !important; }
 .discovery-check { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--color-text); cursor: pointer; }
 .discovery-check input { width: 17px; height: 17px; margin: 0; flex: 0 0 17px; accent-color: var(--color-action); }
 .discovery-form-actions { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
@@ -142,6 +147,8 @@
 .discovery-searches .discovery-form-grid { grid-template-columns: 1fr; }
 .discovery-results-panel .discovery-toolbar { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .discovery-results-panel .discovery-toolbar .discovery-field { min-width: 0; max-width: none; }
+.discovery-results-panel .discovery-toolbar { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.discovery-live-search { grid-column: span 2; }
 .discovery-results-panel .button-primary { font-size: 13px; }
 .discovery-page :is(button, a, summary, select, input):focus-visible { outline: 2px solid var(--color-primary); outline-offset: 3px; }
 @media (max-width: 960px) {
@@ -151,4 +158,5 @@
 @media (max-width: 640px) {
   .discovery-searches .discovery-form-grid { grid-template-columns: 1fr; }
   .discovery-results-panel .discovery-toolbar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .discovery-live-search { grid-column: 1 / -1; }
 }

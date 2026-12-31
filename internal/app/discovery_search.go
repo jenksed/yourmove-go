@@ -107,8 +107,8 @@ func discoveryWords(value string) string {
 	return " " + strings.Join(words, " ") + " "
 }
 
-// Plain inclusions look in both fields. Exclusions default to the title
-// because a description may mention many adjacent roles and technologies.
+// Included role terms default to title-only. Searching a full description is
+// opt-in with keyword:, since descriptions commonly mention adjacent roles.
 func discoveryTerm(raw string, include bool) (string, string) {
 	term := strings.TrimSpace(raw)
 	for _, prefix := range []string{"title:", "keyword:"} {
@@ -116,9 +116,8 @@ func discoveryTerm(raw string, include bool) (string, string) {
 			return strings.TrimSpace(term[len(prefix):]), prefix
 		}
 	}
-	if include {
-		return term, "keyword:"
-	}
+	// Role matching defaults to the posting title. Description matching is
+	// available only when a search explicitly prefixes a term with keyword:.
 	return term, "title:"
 }
 

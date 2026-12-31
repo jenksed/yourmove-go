@@ -15,7 +15,7 @@ import {
 } from "./api";
 
 type ReviewFilter = "active" | "all" | "unreviewed" | "shortlisted" | "dismissed";
-type SortKey = "firstObserved" | "lastObserved" | "publishedAt" | "updatedAt";
+type SortKey = "relevance" | "firstObserved" | "publishedAt" | "updatedAt";
 
 interface SearchForm {
   id: number;
@@ -122,14 +122,17 @@ export function DiscoveryPage(): React.JSX.Element {
   const [editingSearch, setEditingSearch] = useState(false);
   const [searchFilter, setSearchFilter] = useState(0);
   const [providerFilter, setProviderFilter] = useState("");
+  const [resultQuery, setResultQuery] = useState("");
+  const [sourceScope, setSourceScope] = useState<"all" | "boards" | "feed">("all");
+  const [providerQuery, setProviderQuery] = useState("");
   const [savingSearch, setSavingSearch] = useState<boolean>(false);
   const [boardUrl, setBoardUrl] = useState<string>("");
   const [boardName, setBoardName] = useState<string>("");
   const [boardEnabled, setBoardEnabled] = useState<boolean>(true);
   const [addingBoard, setAddingBoard] = useState<boolean>(false);
   const [addingSuggestionId, setAddingSuggestionId] = useState<string>("");
-  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("active");
-  const [sortKey, setSortKey] = useState<SortKey>("firstObserved");
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("unreviewed");
+  const [sortKey, setSortKey] = useState<SortKey>("relevance");
   const [reviewingId, setReviewingId] = useState<number | null>(null);
   const [importingId, setImportingId] = useState<number | null>(null);
   const dataRef = useRef<DiscoveryResponse | null>(null);
@@ -177,10 +180,22 @@ export function DiscoveryPage(): React.JSX.Element {
   const visibleResults = useMemo(() => results.filter((result) => {
     if (searchFilter && !result.matches.some((match) => match.searchId === searchFilter)) return false;
     if (providerFilter && result.provider !== providerFilter) return false;
+    if (sourceScope === "boards" && result.external) return false;
+    if (sourceScope === "feed" && !result.external) return false;
+    const query = resultQuery.trim().toLocaleLowerCase();
+    if (query && ![result.title, result.company, result.location, result.workplace, result.salary]
+      .some((value) => value?.toLocaleLowerCase().includes(query))) return false;
     if (reviewFilter === "active") return result.review !== "dismissed";
     return reviewFilter === "all" || result.review === reviewFilter;
-  }).sort((a, b) => dateValue(b[sortKey]) - dateValue(a[sortKey]) || b.id - a.id),
-  [results, searchFilter, providerFilter, reviewFilter, sortKey]);
+  }).sort((a, b) => {
+    if (sortKey === "relevance") {
+      const score = (result: DiscoveryResult) => (result.matches ?? []).reduce((total, match) =>
+        total + (match.reasons ?? []).reduce((sum, reason) => sum + (reason.startsWith("Title:") ? 3 : reason.startsWith("Description:") ? 1 : 0), 0), 0);
+      return score(b) - score(a) || Number(a.external) - Number(b.external) || dateValue(b.firstObserved) - dateValue(a.firstObserved);
+    }
+    return dateValue(b[sortKey]) - dateValue(a[sortKey]) || b.id - a.id;
+  }),
+  [results, searchFilter, providerFilter, sourceScope, resultQuery, reviewFilter, sortKey]);
 
   const groupedLinks = useMemo(() => {
     const groups = new Map<number, typeof links>();
@@ -242,10 +257,11 @@ export function DiscoveryPage(): React.JSX.Element {
   };
 
   const toggleProvider = (providerId: string, checked: boolean) => {
+    const available = providers.filter((provider) => provider.mode === "board" || provider.mode === "feed").map((provider) => provider.id);
     setForm((current) => ({
       ...current,
       providers: checked
-        ? [...current.providers, providerId]
+        ? (current.providers.length === 0 ? available.filter((id) => id !== providerId) : [...current.providers, providerId])
         : current.providers.filter((id) => id !== providerId),
     }));
   };
@@ -453,7 +469,8 @@ export function DiscoveryPage(): React.JSX.Element {
                         value={form.include}
                         onChange={(event) => setForm({ ...form, include: event.target.value })}
                       />
-                      <small id="discovery-include-help">Comma-separated alternatives. Plain terms match title or description; use title: for title only. Leave blank to match any role.</small>
+                      <small id="discovery-include-help">Enter role titles, separated by commas. Any title can match. Add keyword: only when a phrase should also match the description.</small>
+                      {!form.include.trim() && <small className="discovery-filter-note">No role terms means every posting passing the other filters is included.</small>}
                     </div>
                     <div className="discovery-field">
                       <label htmlFor="discovery-search-exclude">Exclude terms</label>
@@ -514,8 +531,17 @@ export function DiscoveryPage(): React.JSX.Element {
                     </div>
                     <div className="discovery-field discovery-field-full">
                         <fieldset className="discovery-provider-picker">
-                          <legend>Providers. Leave unchecked to use all available sources.</legend>
-                          {providers.filter((provider) => provider.mode === "board" || provider.mode === "feed").map((provider) => (
+                          <legend>Where to look</legend>
+                          <label className="discovery-provider-all">
+                            <input type="checkbox" checked={form.providers.length === 0}
+                              onChange={(event) => setForm({ ...form, providers: event.target.checked ? [] : providers.filter((provider) => provider.mode === "board" || provider.mode === "feed").map((provider) => provider.id) })} />
+                            All available platforms
+                          </label>
+                          {form.providers.length > 0 && <input className="discovery-provider-search" aria-label="Find a platform"
+                            placeholder="Find a platform…" value={providerQuery} onChange={(event) => setProviderQuery(event.target.value)} />}
+                          {form.providers.length > 0 && <div className="discovery-provider-options">
+                          {providers.filter((provider) => (provider.mode === "board" || provider.mode === "feed") &&
+                            `${provider.label} ${provider.id}`.toLocaleLowerCase().includes(providerQuery.toLocaleLowerCase())).map((provider) => (
                             <label key={provider.id} className="discovery-check">
                               <input
                                 type="checkbox"
@@ -525,6 +551,7 @@ export function DiscoveryPage(): React.JSX.Element {
                               {provider.label || provider.id}
                             </label>
                           ))}
+                          </div>}
                         </fieldset>
                     </div>
                     <label className="discovery-check">
@@ -566,6 +593,19 @@ export function DiscoveryPage(): React.JSX.Element {
                   </div>
                 </div>
                 <div className="discovery-toolbar">
+                  <div className="discovery-field discovery-live-search">
+                    <label htmlFor="discovery-live-search">Filter loaded results</label>
+                    <input id="discovery-live-search" type="search" placeholder="Title, employer, location…"
+                      value={resultQuery} onChange={(event) => setResultQuery(event.target.value)} />
+                  </div>
+                  <div className="discovery-field">
+                    <label htmlFor="discovery-source-scope">Source type</label>
+                    <select id="discovery-source-scope" value={sourceScope} onChange={(event) => setSourceScope(event.target.value as typeof sourceScope)}>
+                      <option value="all">All sources</option>
+                      <option value="boards">Employer boards</option>
+                      <option value="feed">Public job feed</option>
+                    </select>
+                  </div>
                   <div className="discovery-field">
                     <label htmlFor="discovery-filter-search">Saved search</label>
                     <select id="discovery-filter-search" value={searchFilter}
@@ -591,7 +631,7 @@ export function DiscoveryPage(): React.JSX.Element {
                       value={reviewFilter}
                       onChange={(event) => setReviewFilter(event.target.value as ReviewFilter)}
                     >
-                      <option value="active">Active</option>
+                      <option value="active">Active, including shortlisted</option>
                       <option value="all">All</option>
                       <option value="unreviewed">Unreviewed</option>
                       <option value="shortlisted">Shortlisted</option>
@@ -605,6 +645,7 @@ export function DiscoveryPage(): React.JSX.Element {
                       value={sortKey}
                       onChange={(event) => setSortKey(event.target.value as SortKey)}
                     >
+                      <option value="relevance">Best title match</option>
                       <option value="firstObserved">Newest first observed</option>
                       <option value="lastObserved">Newest last observed</option>
                       <option value="publishedAt">Newest published</option>

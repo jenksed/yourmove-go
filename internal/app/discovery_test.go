@@ -172,6 +172,10 @@ func TestDiscoverySearchFreshnessAndPay(t *testing.T) {
 		t.Fatal("title-only phrase matched description")
 	}
 	s.Include = "WordPress"
+	if s.matches(p, now, now) != nil {
+		t.Fatal("unprefixed role term matched description")
+	}
+	s.Include = "keyword:WordPress"
 	s.Freshness, s.Days = "published", 7
 	if s.matches(p, now, now) != nil {
 		t.Fatal("unknown publication matched a publication window")
