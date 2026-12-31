@@ -85,6 +85,7 @@ func TestOpportunitiesAPIListAndSingleAdd(t *testing.T) {
 
 func TestOpportunitiesAPIBatchPreservesExisting(t *testing.T) {
 	a, _ := testWorkspace(t)
+	a.enrichmentFetch = kan16FixtureFetch("unsupported", "synthetic unsupported source")
 	if err := a.saveJob(Job{URL: "https://jobs.example.org/role/1/", Host: "jobs.example.org", Title: "Manual"}); err != nil {
 		t.Fatal(err)
 	}
@@ -96,6 +97,10 @@ func TestOpportunitiesAPIBatchPreservesExisting(t *testing.T) {
 	if rec.Code != 200 {
 		t.Fatalf("import status=%d body=%s", rec.Code, rec.Body.String())
 	}
+	// The import starts background enrichment. Wait for its SQLite write before teardown.
+	t.Cleanup(func() {
+		waitForEnrichment(t, a, func(s EnrichmentSnapshot) bool { return s.State == "complete" })
+	})
 	var result BatchResult
 	if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
 		t.Fatal(err)
