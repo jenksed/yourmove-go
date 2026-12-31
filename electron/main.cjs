@@ -248,12 +248,15 @@ function reportWorkspaceFailure(message, options = {}) {
 }
 
 function loadTrustedWorkspace(raw, options = {}) {
+  const contents = appView?.webContents;
+  const isCurrent = () => contents && contents === appView?.webContents && !contents.isDestroyed();
+  if (!isCurrent()) return Promise.resolve(false);
   const target = trustedWorkspaceURL(raw);
   if (!target) {
     reportWorkspaceFailure("YourMove could not open this workspace destination.");
     return Promise.resolve(false);
   }
-  if (!options.retry && !workspaceFailure && target === workspaceNavigationTarget && appView.webContents.isLoadingMainFrame()) {
+  if (!options.retry && !workspaceFailure && target === workspaceNavigationTarget && contents.isLoadingMainFrame()) {
     return Promise.resolve(true);
   }
 
@@ -267,12 +270,17 @@ function loadTrustedWorkspace(raw, options = {}) {
   layout();
   sendToolbarState({ error: "" });
 
-  return Promise.resolve().then(() => appView.webContents.loadURL(target)).then(() => true).catch((error) => {
+  return Promise.resolve().then(async () => {
+    if (!isCurrent()) return false;
+    await contents.loadURL(target);
+    return Boolean(isCurrent());
+  }).catch((error) => {
+    if (!isCurrent() || request !== workspaceLoadRequest) return false;
     const cancelled = error?.code === "ERR_ABORTED" || /\(-3\)/.test(error?.message || "");
-    const alreadyLoaded = trustedWorkspaceURL(appView.webContents.getURL()) === target &&
-      !appView.webContents.isLoadingMainFrame() && !workspaceFailure;
+    const alreadyLoaded = trustedWorkspaceURL(contents.getURL()) === target &&
+      !contents.isLoadingMainFrame() && !workspaceFailure;
     const failureAlreadyReported = workspaceFailure?.retryURL === target && !workspaceFailure.retrying;
-    if (request === workspaceLoadRequest && !cancelled && !alreadyLoaded && !failureAlreadyReported) {
+    if (!cancelled && !alreadyLoaded && !failureAlreadyReported) {
       reportWorkspaceFailure("YourMove could not load this section.", { url: target });
       console.error("YourMove workspace navigation failed.", error.message);
     }
