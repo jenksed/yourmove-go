@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/url"
+	"reflect"
 	"regexp"
 	"strconv"
 	"strings"
@@ -73,6 +74,74 @@ func questionKey(destination, provider string, f schema.Field) string {
 }
 
 var questionReturnKey = regexp.MustCompile(`^[a-f0-9]{64}$`)
+
+var ashbyLiveFieldIdentity = regexp.MustCompile(`^browser:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}_([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$`)
+
+func sameAshbyQuestionSchemaExceptIdentity(a, b schema.Field) bool {
+	a.ID = ""
+	b.ID = ""
+	return reflect.DeepEqual(a, b)
+}
+
+func ashbyLiveStableIdentity(id string) string {
+	matches := ashbyLiveFieldIdentity.FindStringSubmatch(id)
+	if len(matches) != 2 {
+		return ""
+	}
+	return strings.ToLower(matches[1])
+}
+
+func (a *App) rotatedAshbyAnswer(job Job, item Inspection, current schema.Field, saved map[string]savedApplicationAnswer) (savedApplicationAnswer, bool, error) {
+	if item.Source != "browser" || item.Platform != "ashby" || !browser.OwnsPostingURL(job.URL, item.ApplicationURL) {
+		return savedApplicationAnswer{}, false, nil
+	}
+	applicationURL, err := url.Parse(item.ApplicationURL)
+	if err != nil || !strings.HasSuffix(applicationURL.Path, "/application") {
+		return savedApplicationAnswer{}, false, nil
+	}
+	stableID := ashbyLiveStableIdentity(current.ID)
+	if stableID == "" {
+		return savedApplicationAnswer{}, false, nil
+	}
+	rows, err := a.db.Query(`SELECT f.field_id,f.label,f.kind,f.required,f.sensitive,f.group_name,f.options_json
+		FROM application_fields f JOIN application_inspections i ON i.id=f.inspection_id
+		WHERE i.job_id=? AND i.source='browser' AND i.platform='ashby' AND i.application_url=? AND i.id<>?
+			AND f.label=? AND f.kind=? AND lower(substr(f.field_id, -36))=?`, job.ID, item.ApplicationURL, item.ID, current.Label, current.Kind, stableID)
+	if err != nil {
+		return savedApplicationAnswer{}, false, err
+	}
+	defer rows.Close()
+	matches := map[string]savedApplicationAnswer{}
+	for rows.Next() {
+		var old schema.Field
+		var required, sensitive bool
+		var options string
+		if err := rows.Scan(&old.ID, &old.Label, &old.Kind, &required, &sensitive, &old.Group, &options); err != nil {
+			return savedApplicationAnswer{}, false, err
+		}
+		old.Required, old.Sensitive = required, sensitive
+		if err := json.Unmarshal([]byte(options), &old.Options); err != nil {
+			return savedApplicationAnswer{}, false, err
+		}
+		if old.ID == current.ID || ashbyLiveStableIdentity(old.ID) != stableID || !sameAshbyQuestionSchemaExceptIdentity(old, current) {
+			continue
+		}
+		key := questionKey(job.URL, item.Platform, old)
+		if answer, ok := saved[key]; ok {
+			matches[key] = answer
+		}
+	}
+	if err := rows.Err(); err != nil {
+		return savedApplicationAnswer{}, false, err
+	}
+	if len(matches) != 1 {
+		return savedApplicationAnswer{}, false, nil
+	}
+	for _, answer := range matches {
+		return answer, true, nil
+	}
+	return savedApplicationAnswer{}, false, nil
+}
 
 // LocalStatus describes preparation, not the contents of the employer's field.
 func (q preparedQuestion) LocalStatus() string {
@@ -361,8 +430,12 @@ func (a *App) prepareQuestions(job Job, p CandidateProfile) (questionPreparation
 		return out, err
 	}
 	counts := map[string]int{}
+	ashbyStableCounts := map[string]int{}
 	for _, f := range item.Fields {
 		counts[f.ID]++
+		if stableID := ashbyLiveStableIdentity(f.ID); stableID != "" {
+			ashbyStableCounts[stableID]++
+		}
 	}
 	platform := item.Platform
 	if browser.PostingPlatform(job.URL) != platform {
@@ -377,6 +450,18 @@ func (a *App) prepareQuestions(job Job, p CandidateProfile) (questionPreparation
 	for _, f := range item.Fields {
 		key := questionKey(job.URL, item.Platform, f.Field)
 		answer, exists := saved[key]
+		if !exists && len(saved) > 0 && item.Source == "browser" && platform == "ashby" {
+			stableID := ashbyLiveStableIdentity(f.ID)
+			if stableID != "" && ashbyStableCounts[stableID] == 1 {
+				answer, exists, err = a.rotatedAshbyAnswer(job, item, f.Field, saved)
+				if err != nil {
+					return out, err
+				}
+				if exists {
+					key = answer.Key
+				}
+			}
+		}
 		memoryKey := reusableAnswerKey(job.URL, f.Field)
 		reusable := memory[memoryKey]
 		value, source := resolveApplicationAnswerForWebsite(f.Field, answer.Value, exists, p, reusable.Value, reusable.Revision > 0, hasSeparateGitHubDestination)

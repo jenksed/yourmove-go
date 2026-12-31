@@ -200,5 +200,5 @@ func (s *Session) contactScope() (origin, base string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	return saved.Scheme + "://" + saved.Host, strings.TrimRight(saved.Path, "/"), nil
+	return saved.Scheme + "://" + saved.Host, strings.TrimRight(saved.EscapedPath(), "/"), nil
 }

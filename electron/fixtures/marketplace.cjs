@@ -111,6 +111,7 @@ module.exports = async ({ appView, employerView, toolbarView, backendURL, backen
   await assertSavedAnswer();
   await toolbar.executeJavaScript("document.querySelector('#fielddesk').click()");
   await click("Resume application");
+  await click("Preparation");
   await assertSavedAnswer();
   await click("Employer application");
   await wait(() => browser.getURL() === application && !browser.isLoadingMainFrame(), "same live ATS page");

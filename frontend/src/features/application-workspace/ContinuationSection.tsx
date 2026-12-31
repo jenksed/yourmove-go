@@ -362,7 +362,7 @@ export function ContinuationSection({ jobId, materialRevision, active }: { jobId
         return;
       }
       if (availability.state === "unknown" && availability.detail !== "") {
-        setAvailabilityWarning(availability.detail);
+        setAvailabilityWarning("Posting availability is unconfirmed. Check the employer page before submitting.");
       }
       await runAuthorize();
     } catch (error) {
@@ -477,7 +477,11 @@ export function ContinuationSection({ jobId, materialRevision, active }: { jobId
           </button>
         </p>
       )}
-      {checking !== null && <p role="status">Checking posting…</p>}
+      {checking !== null && (
+        <p role="status">
+          Checking posting availability before {checkingFill ? "Fill" : "opening the application"}…
+        </p>
+      )}
       {persistentClosure !== "" && (
         <div className="writing-notice" role="alert" aria-label="Posting closed">
           <p>{persistentClosure}</p>

@@ -15,7 +15,7 @@ import (
 )
 
 const nativeFillFixtureAddress = "127.0.0.1:47417"
-const nativeFillFixturePath = "/kan17-synthetic-application"
+const nativeFillFixturePath = "/Scale%20Army%20Careers/fd35fc9f-8658-4394-94b0-beac551ec9ec"
 const NativeFillFixtureURL = "http://" + nativeFillFixtureAddress + nativeFillFixturePath
 
 var nativeFillFixtureActive atomic.Bool
@@ -58,7 +58,7 @@ func StartNativeFillFixture() (func(), error) {
 		case nativeFillFixturePath:
 			_, _ = io.WriteString(w, nativeFillFixturePage)
 		case "/application-next-step":
-			_, _ = io.WriteString(w, `<h1>Application next step</h1><a href="/kan17-synthetic-application">Back to the form</a>`)
+			_, _ = io.WriteString(w, `<h1>Application next step</h1><a href="`+nativeFillFixturePath+`">Back to the form</a>`)
 		case "/opportunity-platform":
 			_, _ = io.WriteString(w, opportunityPlatformFixture)
 		case "/opportunity-logistics":
@@ -89,6 +89,7 @@ const nativeFillFixturePage = `<!doctype html>
   <label>What project would you like to discuss?<input id="project" name="project" type="text"></label>
   <label>What topic would you like to explore?<input id="topic" name="topic" type="text"></label>
   <label>What else should the team know?<input id="extra" name="extra" type="text"></label>
+  <label>What should happen when this control receives focus?<input id="race" name="race" type="text"></label>
   <label>Résumé<input id="resume" name="resume" type="file" accept=".pdf"></label>
   <button type="submit">Synthetic submit</button>
 </form>

@@ -577,5 +577,5 @@ func initJobsSchema(db *sql.DB) error {
 	)`); err != nil {
 		return fmt.Errorf("create settings table: %w", err)
 	}
-	return nil
+	return initializeDiscovery(db)
 }

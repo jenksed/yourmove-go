@@ -87,6 +87,123 @@ func TestApplicationAnswerPersistenceAndQuestionIdentity(t *testing.T) {
 	}
 }
 
+func TestAshbyRotatedBrowserIdentityRestoresOnlyExactSavedQuestion(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		current    schema.Field
+		provider   string
+		otherJob   bool
+		duplicate  bool
+		wantActive bool
+	}{
+		{
+			name:     "same job and schema",
+			current:  schema.Field{ID: "browser:83b5b010-d204-4aa7-a6b4-76f3de4d8d5e_a3579e9a-7db4-432c-9717-e5c9c5001292", Label: "Why this team?", Kind: "textarea", Required: true},
+			provider: "ashby", wantActive: true,
+		},
+		{
+			name:     "different stable suffix",
+			current:  schema.Field{ID: "browser:83b5b010-d204-4aa7-a6b4-76f3de4d8d5e_b3579e9a-7db4-432c-9717-e5c9c5001292", Label: "Why this team?", Kind: "textarea", Required: true},
+			provider: "ashby",
+		},
+		{
+			name:     "changed schema",
+			current:  schema.Field{ID: "browser:83b5b010-d204-4aa7-a6b4-76f3de4d8d5e_a3579e9a-7db4-432c-9717-e5c9c5001292", Label: "Why do you want to leave?", Kind: "textarea", Required: true},
+			provider: "ashby",
+		},
+		{
+			name:     "other provider",
+			current:  schema.Field{ID: "browser:83b5b010-d204-4aa7-a6b4-76f3de4d8d5e_a3579e9a-7db4-432c-9717-e5c9c5001292", Label: "Why this team?", Kind: "textarea", Required: true},
+			provider: "greenhouse",
+		},
+		{
+			name:     "other opportunity",
+			current:  schema.Field{ID: "browser:83b5b010-d204-4aa7-a6b4-76f3de4d8d5e_a3579e9a-7db4-432c-9717-e5c9c5001292", Label: "Why this team?", Kind: "textarea", Required: true},
+			provider: "ashby", otherJob: true,
+		},
+		{
+			name:     "duplicate stable ID is ambiguous",
+			current:  schema.Field{ID: "browser:83b5b010-d204-4aa7-a6b4-76f3de4d8d5e_a3579e9a-7db4-432c-9717-e5c9c5001292", Label: "Why this team?", Kind: "textarea", Required: true},
+			provider: "ashby", duplicate: true,
+		},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			a, _ := testWorkspace(t)
+			if err := a.saveJob(Job{URL: testAshbyPosting, Host: "jobs.ashbyhq.com"}); err != nil {
+				t.Fatal(err)
+			}
+			old := schema.Field{ID: "browser:c3804f91-8b6e-4ade-ace9-3b39cd296196_a3579e9a-7db4-432c-9717-e5c9c5001292", Label: "Why this team?", Kind: "textarea", Required: true}
+			application := testAshbyPosting + "/application"
+			if _, err := a.saveInspection(1, schema.Result{Platform: "ashby", Source: "browser", ApplicationURL: application, Fields: []schema.Field{old}}); err != nil {
+				t.Fatal(err)
+			}
+			job, _ := a.jobByID(1)
+			key := questionKey(job.URL, "ashby", old)
+			answer := "I like building useful software with this team."
+			if rec := postApp(newMux(a), "/jobs/1/answers/save", url.Values{"question_key": {key}, "revision": {"0"}, "answer": {answer}, "destination": {job.URL}}, "", ""); rec.Code != 303 {
+				t.Fatalf("save initial answer: %d %s", rec.Code, rec.Body.String())
+			}
+			currentJob := job
+			if tc.otherJob {
+				otherURL := "https://jobs.ashbyhq.com/other-role/apply"
+				if err := a.saveJob(Job{URL: otherURL, Host: "jobs.ashbyhq.com"}); err != nil {
+					t.Fatal(err)
+				}
+				currentJob, _ = a.jobByID(2)
+				application = otherURL + "/application"
+			}
+			fields := []schema.Field{tc.current}
+			if tc.duplicate {
+				fields = append(fields, schema.Field{ID: "browser:aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa_a3579e9a-7db4-432c-9717-e5c9c5001292", Label: "Another question", Kind: "textarea"})
+			}
+			if _, err := a.saveInspection(currentJob.ID, schema.Result{Platform: tc.provider, Source: "browser", ApplicationURL: application, Fields: fields}); err != nil {
+				t.Fatal(err)
+			}
+			prepared, err := a.prepareQuestions(currentJob, CandidateProfile{})
+			if err != nil {
+				t.Fatal(err)
+			}
+			active := false
+			for _, q := range prepared.Questions {
+				if q.Field.ID == tc.current.ID {
+					active = q.Key == key && q.Value == answer && q.Revision == 1
+				}
+			}
+			if active != tc.wantActive {
+				t.Fatalf("active recovered answer=%t, want %t; questions=%+v previous=%+v", active, tc.wantActive, prepared.Questions, prepared.Previous)
+			}
+			if tc.wantActive {
+				q := prepared.Questions[0]
+				ready := prepared.ReadyAnswers()
+				if q.Key != key || q.Field.ID != tc.current.ID || len(ready) != 1 || ready[0].Key != key || ready[0].Field.ID != tc.current.ID || ready[0].Revision != 1 {
+					t.Fatalf("recovered draft lost its persisted key/revision or current field identity: question=%+v ready=%+v", q, ready)
+				}
+				updated := "I reviewed the current form and refined this answer."
+				if rec := postApp(newMux(a), "/jobs/1/answers/save", url.Values{"question_key": {key}, "revision": {"1"}, "answer": {updated}, "destination": {job.URL}}, "", ""); rec.Code != 303 {
+					t.Fatalf("save recovered answer: %d %s", rec.Code, rec.Body.String())
+				}
+				var savedCount int
+				var savedValue string
+				var savedRevision int64
+				if err := a.db.QueryRow(`SELECT COUNT(*),MAX(answer),MAX(revision) FROM application_answers WHERE job_id=1 AND destination=? AND provider='ashby'`, job.URL).Scan(&savedCount, &savedValue, &savedRevision); err != nil || savedCount != 1 || savedValue != updated || savedRevision != 2 {
+					t.Fatalf("recovered save did not reuse original row: count=%d value=%q revision=%d err=%v", savedCount, savedValue, savedRevision, err)
+				}
+				writingAnswer := "I refined the answer once more in Writing."
+				writing := postWritingJSON(t, a, "POST", "/api/jobs/1/answers", `{"question_key":"`+key+`","revision":2,"destination":"`+job.URL+`","answer":"`+writingAnswer+`"}`)
+				if writing.Code != 200 {
+					t.Fatalf("save recovered answer through Writing: %d %s", writing.Code, writing.Body.String())
+				}
+				if err := a.db.QueryRow(`SELECT COUNT(*),MAX(answer),MAX(revision) FROM application_answers WHERE job_id=1 AND destination=? AND provider='ashby'`, job.URL).Scan(&savedCount, &savedValue, &savedRevision); err != nil || savedCount != 1 || savedValue != writingAnswer || savedRevision != 3 {
+					t.Fatalf("Writing did not reuse original row: count=%d value=%q revision=%d err=%v", savedCount, savedValue, savedRevision, err)
+				}
+			}
+			if !tc.wantActive && !tc.otherJob && tc.provider == "ashby" && (len(prepared.Previous) != 1 || prepared.Previous[0].Key != key || prepared.Previous[0].Value != answer) {
+				t.Fatalf("nonmatching answer was not preserved as Previous: %+v", prepared.Previous)
+			}
+		})
+	}
+}
+
 func TestAnswerResolutionUsesQualifiedFactsAndExplicitOverrides(t *testing.T) {
 	p := CandidateProfile{Approved: true, Email: "candidate@example.test"}
 	for _, tc := range []struct {

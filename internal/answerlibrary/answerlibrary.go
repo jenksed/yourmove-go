@@ -53,6 +53,7 @@ type Entry struct {
 // Suggestion is one ranked library hit projected for presentation.
 type Suggestion struct {
 	MatchKind        string
+	MatchedTerms     []string
 	EntryID          int64
 	Revision         int64
 	OriginalQuestion string

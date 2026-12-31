@@ -181,7 +181,11 @@ func (a *App) opportunitiesAPI(w http.ResponseWriter, r *http.Request) {
 		}
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		w.WriteHeader(http.StatusCreated)
-		_ = json.NewEncoder(w).Encode(map[string]any{"id": id, "added": true, "duplicate": false})
+		result := map[string]any{"id": id, "added": true, "duplicate": false}
+		if offer := a.discoveryBoardOffer(r.Context(), payload.URL, payload.Company); offer != nil {
+			result["watchBoard"] = offer
+		}
+		_ = json.NewEncoder(w).Encode(result)
 		return
 	}
 

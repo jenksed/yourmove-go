@@ -50,6 +50,7 @@ type smartRecruitersEmployment struct {
 }
 
 type smartRecruitersPosting struct {
+	ReleasedDate     string                    `json:"releasedDate"`
 	ID               string                    `json:"id"`
 	UUID             string                    `json:"uuid"`
 	Name             string                    `json:"name"`

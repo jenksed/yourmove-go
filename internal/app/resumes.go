@@ -131,8 +131,19 @@ func (a *App) allResumes() ([]Resume, error) {
 }
 
 func (a *App) assignResume(jobID, resumeID int64) error {
-	// The EXISTS condition ensures a fabricated resume ID cannot be assigned.
-	result, err := a.db.Exec(`UPDATE jobs SET selected_resume_id=NULLIF(?,0) WHERE id=? AND (?=0 OR EXISTS (SELECT 1 FROM resumes WHERE id=? AND is_master=0 AND archived_at=''))`, resumeID, jobID, resumeID, resumeID)
+	return a.assignResumeIfCurrent(jobID, resumeID, nil)
+}
+
+func (a *App) assignResumeIfCurrent(jobID, resumeID int64, expected *int64) error {
+	query := `UPDATE jobs SET selected_resume_id=NULLIF(?,0) WHERE id=? AND
+		(?=0 OR EXISTS (SELECT 1 FROM resumes WHERE id=? AND is_master=0 AND archived_at=''))`
+	args := []any{resumeID, jobID, resumeID, resumeID}
+	if expected != nil {
+		query += ` AND COALESCE(selected_resume_id,0)=? AND stage NOT IN ('applied','closed')
+			AND NOT EXISTS(SELECT 1 FROM submissions WHERE job_id=jobs.id)`
+		args = append(args, *expected)
+	}
+	result, err := a.db.Exec(query, args...)
 	if err != nil {
 		return err
 	}

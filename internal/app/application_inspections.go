@@ -3,6 +3,7 @@ package app
 import (
 	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -10,6 +11,8 @@ import (
 	"github.com/jenksed/yourmove-go/internal/application/browser"
 	"github.com/jenksed/yourmove-go/internal/application/schema"
 )
+
+var errBrowserInspectionHasNoFields = errors.New("browser observation has no application fields")
 
 type Inspection struct {
 	ID             int64
@@ -32,6 +35,12 @@ type InspectedField struct {
 func (a *App) saveInspection(jobID int64, r schema.Result) (int64, error) {
 	if r.Platform == "" || r.Source == "" || len(r.Fields) > 250 || len(r.Steps) > 30 {
 		return 0, fmt.Errorf("invalid inspection result")
+	}
+	// Browser observations often land on the saved posting before the applicant
+	// opens its form. Actions and frames are navigation evidence, not questions;
+	// never let that empty snapshot replace a captured application inventory.
+	if r.Source == "browser" && len(r.Fields) == 0 {
+		return 0, errBrowserInspectionHasNoFields
 	}
 	tx, err := a.db.Begin()
 	if err != nil {
@@ -131,7 +140,11 @@ func (a *App) latestInspectionBySource(jobID int64, source string) (Inspection, 
 // latestValidInspectionForPosting selects one source inventory for this saved
 // posting. A newer unrelated observation does not hide an older valid snapshot.
 func (a *App) latestValidInspectionForPosting(jobID int64, source, postingURL string) (Inspection, error) {
-	rows, err := a.db.Query(`SELECT id,application_url FROM application_inspections WHERE job_id=? AND source=? ORDER BY checked_at DESC,id DESC`, jobID, source)
+	query := `SELECT id,application_url FROM application_inspections WHERE job_id=? AND source=? ORDER BY checked_at DESC,id DESC`
+	if source == "browser" {
+		query = `SELECT i.id,i.application_url FROM application_inspections i WHERE i.job_id=? AND i.source=? AND EXISTS (SELECT 1 FROM application_fields f WHERE f.inspection_id=i.id) ORDER BY i.checked_at DESC,i.id DESC`
+	}
+	rows, err := a.db.Query(query, jobID, source)
 	if err != nil {
 		return Inspection{}, err
 	}

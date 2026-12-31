@@ -1,21 +1,71 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>YourMove navigation</title><link rel="stylesheet" href="rail.css"></head>
-<body><nav aria-label="YourMove navigation">
-  <div class="identity"><img src="wordmark.svg" alt="YourMove"><button id="toggle" aria-label="Collapse navigation" title="Collapse navigation">‹</button></div>
-  <div class="group"><p>Your search</p>
-    <button data-section="fielddesk"><span aria-hidden="true">▦</span><b>Fielddesk</b></button>
-    <button id="browse"><span aria-hidden="true">⌕</span><b>Browse</b></button>
-    <button data-section="submissions"><span aria-hidden="true">✓</span><b>Submissions</b></button>
-  </div>
-  <div class="group"><p>Career knowledge</p>
-    <button data-section="evidence"><span aria-hidden="true">◇</span><b>Career Evidence</b></button>
-    <button data-section="writing"><span aria-hidden="true">▤</span><b>Previous writing</b></button>
-    <button data-section="documents"><span aria-hidden="true">▧</span><b>Documents</b></button>
-    <button data-section="profile"><span aria-hidden="true">○</span><b>Profile</b></button>
-  </div>
-  <div class="group tools"><p>Preferences</p>
-    <button data-section="connections"><span aria-hidden="true">◈</span><b>AI connections</b></button>
-    <button data-section="utilities"><span aria-hidden="true">⚙</span><b>Utilities</b></button>
-  </div>
-  <div class="foot"><span>●</span><b>Local workspace</b></div>
-</nav><script src="rail.js"></script></body></html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'">
+    <meta name="viewport" content="width=device-width,initial-scale=1">
+    <title>YourMove navigation</title>
+    <link rel="stylesheet" href="rail.css">
+  </head>
+  <body>
+    <nav aria-label="YourMove navigation">
+      <div class="identity">
+        <img src="wordmark.svg" alt="YourMove">
+        <button id="toggle" type="button" aria-label="Collapse navigation">‹</button>
+      </div>
+      <div class="group">
+        <p>Your search</p>
+        <button data-section="fielddesk">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 13h18"/></svg>
+          <b>Fielddesk</b>
+        </button>
+        <button id="browse" type="button">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg>
+          <b>Browse</b>
+        </button>
+        <button data-section="discovery">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/>
+          </svg>
+          <b>Discovery</b>
+        </button>
+        <button data-section="submissions">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m4 12 5 5L20 6"/><path d="M20 13v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h10"/></svg>
+          <b>Submissions</b>
+        </button>
+      </div>
+      <div class="group">
+        <p>Career knowledge</p>
+        <button data-section="evidence">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 19V5m0 14h16M7 15l4-4 3 2 5-6"/></svg>
+          <b>Career Evidence</b>
+        </button>
+        <button data-section="writing">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m15 5 4 4M3 21l5.2-1.2L20 8a2.8 2.8 0 0 0-4-4L4.2 15.8 3 21Z"/></svg>
+          <b>Previous writing</b>
+        </button>
+        <button data-section="documents">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6"/></svg>
+          <b>Documents</b>
+        </button>
+        <button data-section="profile">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-3a8 8 0 0 1 16 0v3"/></svg>
+          <b>Profile</b>
+        </button>
+      </div>
+      <div class="group tools">
+        <p>Preferences</p>
+        <button data-section="connections">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m12 2 1.6 5.4L19 9l-5.4 1.6L12 16l-1.6-5.4L5 9l5.4-1.6L12 2Z"/><path d="m19 16 .6 2.4L22 19l-2.4.6L19 22l-.6-2.4L16 19l2.4-.6L19 16Z"/></svg>
+          <b>AI connections</b>
+        </button>
+        <button data-section="utilities">
+          <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M3 6h6m4 0h8M3 12h11m4 0h3M3 18h3m4 0h11M9 4v4m9 2v4m-8 2v4"/></svg>
+          <b>Utilities</b>
+        </button>
+      </div>
+      <div class="foot"><span aria-hidden="true">●</span><b>Local workspace</b></div>
+    </nav>
+    <script src="rail.js"></script>
+  </body>
+</html>

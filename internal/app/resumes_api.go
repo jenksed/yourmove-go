@@ -372,7 +372,8 @@ func (a *App) setJobResumeAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var payload struct {
-		ResumeID int64 `json:"resume_id"`
+		ResumeID         int64  `json:"resume_id"`
+		ExpectedResumeID *int64 `json:"expected_resume_id"`
 	}
 	if !decodeResumeJSON(w, r, 4<<10, &payload) {
 		return
@@ -381,8 +382,12 @@ func (a *App) setJobResumeAPI(w http.ResponseWriter, r *http.Request) {
 		writeResumeError(w, http.StatusBadRequest, "Invalid resume")
 		return
 	}
-	if err := a.assignResume(jobID, payload.ResumeID); err != nil {
+	if err := a.assignResumeIfCurrent(jobID, payload.ResumeID, payload.ExpectedResumeID); err != nil {
 		if errors.Is(err, sql.ErrNoRows) {
+			if payload.ExpectedResumeID != nil {
+				writeResumeError(w, http.StatusConflict, "The selected résumé or opportunity changed. Reload Preparation.")
+				return
+			}
 			writeResumeError(w, http.StatusNotFound, "Unknown job or resume")
 			return
 		}

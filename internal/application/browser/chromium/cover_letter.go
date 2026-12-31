@@ -37,7 +37,7 @@ func (s *Session) FillCoverLetter(ctx context.Context, body string) (AttachmentR
 	if err != nil {
 		return AttachmentResult{}, err
 	}
-	args, _ := json.Marshal([]string{saved.Scheme + "://" + saved.Host, strings.TrimRight(saved.Path, "/"), body})
+	args, _ := json.Marshal([]string{saved.Scheme + "://" + saved.Host, strings.TrimRight(saved.EscapedPath(), "/"), body})
 	// Re-resolve after events, preserving React rerenders and conditional changes.
 	const operation = browser.CoverLetterOperation
 	var remote struct {

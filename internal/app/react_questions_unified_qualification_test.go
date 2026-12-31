@@ -176,7 +176,7 @@ func TestReactQuestionsUnifiedList(t *testing.T) {
 	if err := eval(`document.querySelector('[aria-label="Fields outside the writing tasks"]')?.innerText || ''`, &guidance); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Candidate Profile fields are handled automatically when authorized.", "Complete on the employer site", "Race", "Needs manual completion", "How did you hear about Render?", "Work authorization status"} {
+	for _, want := range []string{"Review reusable details in Candidate Profile before authorizing transfer.", "Complete on the employer site", "Race", "Needs manual completion", "How did you hear about Render?", "Work authorization status"} {
 		if !strings.Contains(guidance, want) {
 			t.Fatalf("phase 1 guidance missing %q: %s", want, guidance)
 		}
@@ -244,7 +244,7 @@ func TestReactQuestionsUnifiedList(t *testing.T) {
 	if err := eval(`document.querySelector('[aria-label="Fields outside the writing tasks"]')?.innerText || ''`, &guidance); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"Candidate Profile fields are handled automatically when authorized.", "Work authorization status", "How did you hear about Render?"} {
+	for _, want := range []string{"Review reusable details in Candidate Profile before authorizing transfer.", "Work authorization status", "How did you hear about Render?"} {
 		if !strings.Contains(guidance, want) {
 			t.Fatalf("phase 2 guidance missing %q: %s", want, guidance)
 		}

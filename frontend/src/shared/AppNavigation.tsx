@@ -88,6 +88,14 @@ export function AppNavigation({ active }: { active?: "opportunities" | "document
               </svg>
               Fielddesk
             </a>
+            <a className={active === "discovery" ? "nav-item is-active" : "nav-item"} aria-current={active === "discovery" ? "page" : undefined} href="/discovery">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="8" />
+                <circle cx="12" cy="12" r="3.5" />
+                <path d="M12 12 18 6" />
+              </svg>
+              Discovery
+            </a>
             <a className="nav-item" href="/applications">
               <svg viewBox="0 0 24 24" aria-hidden="true">
                 <path d="m4 12 5 5L20 6" />

@@ -88,6 +88,7 @@ export function ResumesPage(): React.JSX.Element {
   }, []);
 
   useEffect(() => {
+    document.title = "Documents · YourMove";
     void reload();
   }, [reload]);
 

@@ -92,6 +92,24 @@ type earlyApplicationQuestion struct {
 	LibraryAutoQuestion string
 }
 
+func (q earlyApplicationQuestion) numberedGreenhouseID() string {
+	if q.DiscoverySource != "public_api" || q.Field.Group != "application" {
+		return ""
+	}
+	id, ok := strings.CutPrefix(q.SourceQuestionID, "application:")
+	if !ok || !numberedGreenhouseQuestionID.MatchString(id) {
+		return ""
+	}
+	return id
+}
+
+func (q earlyApplicationQuestion) pendingTransferCandidate() bool {
+	// The live answer policy rejects numbered browser identities, even when
+	// a public definition provides enough information for local preparation.
+	return q.Editable && q.EarlyAnswerID > 0 && q.Revision > 0 &&
+		strings.TrimSpace(q.Value) != "" && q.numberedGreenhouseID() == ""
+}
+
 type earlyQuestionPreparation struct {
 	Item                    *Inspection
 	Questions               []earlyApplicationQuestion

@@ -186,7 +186,7 @@ func navigateInitialTarget(ctx context.Context, port int, destination string) er
 					if result.ErrorText != "" {
 						return errors.New(result.ErrorText)
 					}
-					return nil
+					return waitForInitialPage(deadline, port)
 				}
 			}
 		}
@@ -194,6 +194,39 @@ func navigateInitialTarget(ctx context.Context, port int, destination string) er
 		case <-deadline.Done():
 			return fmt.Errorf("initial page target unavailable: %w", deadline.Err())
 		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// The DevTools navigation response means Chromium accepted Page.navigate; it
+// does not mean the page target has left about:blank yet. Do not expose a new
+// session to the watcher or preview until that initial target is observable.
+// Ownership is still checked by Session.target and Observe before any browser
+// operation, so a redirect to another origin remains refused.
+func waitForInitialPage(ctx context.Context, port int) error {
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, fmt.Sprintf("http://127.0.0.1:%d/json/list", port), nil)
+		if err == nil {
+			resp, requestErr := http.DefaultClient.Do(req)
+			if requestErr == nil {
+				var targets []target
+				decodeErr := json.NewDecoder(io.LimitReader(resp.Body, 128<<10)).Decode(&targets)
+				_ = resp.Body.Close()
+				if decodeErr == nil {
+					for _, candidate := range targets {
+						if candidate.Type == "page" && candidate.URL != "" && candidate.URL != "about:blank" {
+							return nil
+						}
+					}
+				}
+			}
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("initial browser page did not finish leaving about:blank: %w", ctx.Err())
+		case <-tick.C:
 		}
 	}
 }

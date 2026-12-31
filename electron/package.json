@@ -18,7 +18,7 @@
     "appId": "run.yourmove.desktop.electron",
     "productName": "YourMove Electron",
     "directories": { "output": "release" },
-    "files": ["main.cjs", "preload.cjs", "fielddesk-preload.cjs", "toolbar.html", "toolbar.js", "toolbar.css", "rail.html", "rail.css", "rail.js", "wordmark.svg", "package.json"],
+    "files": ["main.cjs", "preload.cjs", "fielddesk-preload.cjs", "toolbar.html", "toolbar.js", "toolbar.css", "rail.html", "rail-hint.html", "rail.css", "rail.js", "wordmark.svg", "package.json"],
     "extraResources": [
       { "from": "dist-bin/yourmove-backend", "to": "backend/yourmove-backend" }
     ],

@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"github.com/jenksed/yourmove-go/internal/application/schema"
+	"github.com/jenksed/yourmove-go/internal/platforms"
 	"github.com/jenksed/yourmove-go/internal/updates"
 	"net/http"
 	"net/url"
@@ -21,6 +22,9 @@ type App struct {
 	careerStudio              careerDiscoveryGuard
 	careerStudioGenerate      func(context.Context, string, string) (string, error) // test override; production uses the configured provider
 	resources                 *appResources
+	discoveryMu               sync.Mutex
+	discoveryBoardFetch       func(context.Context, platforms.EmployerBoard) (platforms.DiscoveryBatch, error)
+	discoveryFeedFetch        func(context.Context) (platforms.DiscoveryBatch, error)
 	intakeMu                  sync.Mutex
 	enrichmentMu              sync.Mutex
 	enrichment                *enrichmentRun
@@ -45,6 +49,17 @@ func newMux(app *App) http.Handler {
 	mux.Handle("GET /static/",
 		http.FileServer(http.FS(app.resources.staticFiles)))
 	mux.HandleFunc("/", home)
+	mux.HandleFunc("GET /discovery", app.serveDiscovery)
+	mux.HandleFunc("GET /discovery/{$}", app.serveDiscovery)
+	mux.HandleFunc("GET /api/discovery", app.discoveryAPI)
+	mux.HandleFunc("GET /api/alignment/{kind}/{id}", app.careerAlignmentAPI)
+	mux.HandleFunc("POST /api/alignment/queue", app.careerAlignmentQueueAPI)
+	mux.HandleFunc("POST /api/jobs/{id}/preparation-evidence", app.preparationEvidenceAPI)
+	mux.HandleFunc("POST /api/discovery/search", app.discoverySearchAPI)
+	mux.HandleFunc("POST /api/discovery/board", app.discoveryBoardAPI)
+	mux.HandleFunc("POST /api/discovery/refresh", app.discoveryRefreshAPI)
+	mux.HandleFunc("POST /api/discovery/review", app.discoveryReviewAPI)
+	mux.HandleFunc("POST /api/discovery/import", app.discoveryImportAPI)
 	mux.HandleFunc("/jobs", app.serveOpportunities)
 	if app.browsers.embedded != nil {
 		mux.HandleFunc("GET /workspace-companion", app.serveBrowserCompanion)

@@ -290,8 +290,12 @@
 .employer-companion .desk-actions { gap: 4px 11px; }
 .employer-companion .desk-actions button { font-size: 13px; }
 .execution-summary { padding: 14px 0; }
+.posting-capture { display: grid; justify-items: start; gap: 8px; padding: 14px 0; border-top: 1px solid var(--color-border); }
+.posting-capture h2 { margin: 0; font: 650 16px/1.35 system-ui, sans-serif; }
+.posting-capture p { max-width: 58ch; margin: 0; color: var(--color-muted); font-size: 12px; line-height: 1.5; }
 .execution-summary h2 { font: 650 16px/1.35 system-ui, sans-serif; margin-bottom: 8px; }
 .execution-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
+.capture-prepare-action { margin-top: 8px; }
 .execution-back { background: none; border: 0; color: var(--color-primary); padding: 8px 0; }
 .employer-companion #employer { padding: 12px 0; border: 0; background: transparent; box-shadow: none; overflow-wrap: anywhere; }
 
@@ -407,10 +411,22 @@
   margin: 0 0 12px;
   padding: 10px 0;
 }
-.dedicated-preparation .writing-desk:has(> .desk-references[open]) .writing-reference-link {
+.dedicated-preparation #writing .writing-desk:has(> .desk-references[open]) .writing-reference-link {
   display: none;
 }
 .preparation-status strong { font-size: 14px; line-height: 1.45; }
+.dedicated-preparation .companion-opportunity { padding-bottom: 6px; }
+.dedicated-preparation .companion-opportunity h1 { font-size: clamp(22px, 2.5vw, 27px); }
+.dedicated-preparation .desk-actions { padding-block: 3px 6px; }
+.dedicated-preparation .preparation-status button.text-link {
+  width: fit-content;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  text-decoration: underline;
+}
 .preparation-document-link strong { color: var(--color-primary); }
 .preparation-draft-status { color: var(--color-attention); font-weight: 650; }
 .dedicated-preparation #writing .section-heading #writing-title {
@@ -436,11 +452,10 @@
   font-weight: 500;
 }
 
-.preparation-start { display:grid; grid-template-columns:1.3fr 1fr; gap:24px; padding:20px 0; border-bottom:1px solid var(--color-border); }
-.preparation-start h2,.preparation-start h3 { font:500 21px/1.2 Georgia,"Iowan Old Style",serif; margin:0 0 6px; }
+.preparation-start { padding:14px 0; border-bottom:1px solid var(--color-border); }
+.preparation-start h2 { font:500 21px/1.2 Georgia,"Iowan Old Style",serif; margin:0 0 6px; }
 .preparation-start p { color:var(--color-muted); margin:0 0 12px; max-width:55ch; }
 .preparation-start button,.preparation-start a { margin:0 12px 8px 0; }
-@media(max-width:800px) { .preparation-start { grid-template-columns:1fr; gap:12px } }
 
 .dedicated-preparation .preparation-question-list {
   max-width: 760px;
@@ -471,6 +486,51 @@
 .preparation-question-list small {
   flex-shrink: 0;
   color: var(--color-muted);
+}
+
+/* Keep the opportunity's work visible beside the current answer. On smaller
+   windows the same list remains a disclosure before the editor. */
+.browser-companion.dedicated-preparation { max-width: 1440px; }
+.preparation-workbench, .preparation-workbench-main { min-width: 0; }
+.preparation-profile { border-bottom: 1px solid var(--color-border); padding: 0 0 14px; margin-bottom: 16px; }
+.preparation-profile h3 { margin: 0; font: 650 14px/1.4 system-ui, sans-serif; }
+.preparation-profile p { margin: 2px 0 6px; color: var(--color-muted); font-size: 13px; }
+.preparation-profile ul { display: flex; flex-wrap: wrap; gap: 4px 20px; list-style: none; margin: 0 0 6px; padding: 0; }
+.preparation-profile li { display: flex; gap: 6px; align-items: baseline; }
+.preparation-profile small { color: var(--color-muted); }
+.preparation-profile a { color: var(--color-primary); font-weight: 600; }
+.preparation-question-list button { align-items: start; }
+.preparation-question-list button span { overflow-wrap: anywhere; }
+.preparation-question-list button small { font-size: 12px; }
+@media (max-width: 959px) {
+  .dedicated-preparation .preparation-question-list { display: none; }
+}
+@media (min-width: 960px) {
+  .dedicated-preparation .preparation-workbench:has(.preparation-question-list) {
+    display: grid;
+    grid-template-columns: minmax(200px, 240px) minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .dedicated-preparation .preparation-question-list {
+    margin: 0;
+    padding-right: 16px;
+    border-right: 1px solid var(--color-border);
+  }
+  .dedicated-preparation .preparation-question-list ul { max-height: 62vh; }
+  .dedicated-preparation .preparation-question-list button { display: grid; gap: 2px; padding: 9px 8px; }
+  .dedicated-preparation .preparation-workbench:has(.preparation-question-list[open]) .question-navigator > button,
+  .dedicated-preparation .preparation-workbench:has(.preparation-question-list[open]) .question-selector { display: none; }
+  .dedicated-preparation .preparation-workbench:has(.preparation-question-list[open]) .question-navigator { display: block; }
+  .dedicated-preparation #writing .writing-desk:has(> .desk-references[open]) { display: block; }
+}
+@media (min-width: 1150px) {
+  .dedicated-preparation #writing .writing-desk:has(> .desk-references[open]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(260px, 0.65fr);
+    gap: 24px;
+    max-width: none;
+  }
 }
 
 .execution-summary > h2 { margin: 0 0 10px; font-size: 19px; }

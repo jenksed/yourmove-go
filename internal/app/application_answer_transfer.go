@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"net/http"
 	"sort"
 
@@ -398,6 +399,7 @@ func (h *sessionHost) tryAnswers(ctx context.Context, id int64) {
 	h.mu.Unlock()
 	var outcomes []browser.AnswerOutcome
 	var waiting []preparedQuestion
+	bridgeErrors, fieldVerificationUncertain := 0, 0
 	filler, ok := s.(answerFillSession)
 	for _, q := range batch {
 		out := browser.AnswerOutcome{Label: q.Field.Label, Status: "manual", Detail: "The approved answer changed or transfer is unavailable. Review it in Prepare."}
@@ -478,7 +480,10 @@ func (h *sessionHost) tryAnswers(ctx context.Context, id int64) {
 			var err error
 			out, err = filler.FillAnswer(ctx, browser.AnswerValue{Field: fill.Field, Value: q.Value})
 			if err != nil {
+				bridgeErrors++
 				out = browser.AnswerOutcome{Label: q.Field.Label, Status: "uncertain", Detail: "This answer could not be verified. Review the live form; other successful fields remain completed."}
+			} else if out.Status == "uncertain" {
+				fieldVerificationUncertain++
 			}
 		}
 		outcomes = append(outcomes, out)
@@ -494,5 +499,8 @@ func (h *sessionHost) tryAnswers(ctx context.Context, id int64) {
 		up.status = "waiting"
 	} else {
 		up.status = "complete"
+	}
+	if bridgeErrors > 0 || fieldVerificationUncertain > 0 {
+		log.Printf("application Fill uncertainty: job=%d bridge_errors=%d field_verification_uncertain=%d", id, bridgeErrors, fieldVerificationUncertain)
 	}
 }

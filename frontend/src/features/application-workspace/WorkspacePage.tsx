@@ -19,6 +19,7 @@ import { CoverLetterSection } from "./CoverLetterSection";
 import { ContinuationSection } from "./ContinuationSection";
 import { SubmissionSection } from "./SubmissionSection";
 import { ApplicationFollowUpsSection } from "./ApplicationFollowUpsSection";
+import { PreparationAlignment } from "../career-alignment/AlignmentPanel";
 import { WritingSection } from "./WritingSection";
 import { discoverQuestions, fetchQuestions, type QuestionsSnapshot } from "./writingApi";
 
@@ -1018,6 +1019,7 @@ export function WorkspacePage(): React.JSX.Element {
               </div>
 
               <div hidden={activity !== "questions"}>
+                {activity === "questions" && snapshot.job.id > 0 && <PreparationAlignment key={snapshot.job.id} id={snapshot.job.id} onAdopt={() => { void refreshSummary(); materialSaved(); }} />}
                 {snapshot.job.id > 0 && <WritingSection jobId={snapshot.job.id} destination={snapshot.job.url} onMaterialSaved={materialSaved} readOnly={applied} active={activity === "questions"} discoveryStatus={discoveryStatus} onRetryDiscovery={retryDiscovery} />}
               </div>
 

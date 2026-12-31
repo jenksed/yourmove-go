@@ -43,7 +43,7 @@ func (s *Session) FillContacts(ctx context.Context, approved browser.ContactValu
 	if err != nil {
 		return browser.ContactResult{}, err
 	}
-	boundary, _ := json.Marshal([]string{saved.Scheme + "://" + saved.Host, strings.TrimRight(saved.Path, "/")})
+	boundary, _ := json.Marshal([]string{saved.Scheme + "://" + saved.Host, strings.TrimRight(saved.EscapedPath(), "/")})
 	var remote struct {
 		Result struct {
 			ObjectID string `json:"objectId"`

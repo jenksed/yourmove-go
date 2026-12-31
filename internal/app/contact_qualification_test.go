@@ -936,6 +936,11 @@ document.querySelector('[name=resume]').addEventListener('change',async e=>{cons
 	if err := evaluate(employer, `document.querySelector('form').innerHTML='<label>Email<input name="email"></label>';document.querySelector('[name=email]').addEventListener('input',e=>{const old=e.target;setTimeout(()=>{const fresh=old.cloneNode();fresh.value='';old.replaceWith(fresh)},50)});true`, nil); err != nil {
 		t.Fatal(err)
 	}
+	// Keep the employer page active so headless Chromium does not throttle the
+	// fixture's delayed rerender beyond the transfer verification window.
+	if err := chrome.FixtureCall(ctx, employer, "Page.bringToFront", map[string]any{}, nil); err != nil {
+		t.Fatal(err)
+	}
 	result, err = chrome.FillContacts(ctx, approved)
 	if err != nil {
 		t.Fatal(err)

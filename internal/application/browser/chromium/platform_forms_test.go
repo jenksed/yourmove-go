@@ -18,6 +18,112 @@ import (
 	"github.com/jenksed/yourmove-go/internal/application/schema"
 )
 
+func TestAshbyContactLabelsWithColons(t *testing.T) {
+	if os.Getenv("YOURMOVE_QUALIFY_BROWSER") != "1" {
+		t.Skip("opt-in local Chromium qualification")
+	}
+	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<form class="ashby-application-form"><input type="file" name="resume">
+<label>Full Name:<input name="ff5bb721-1230-4753-bb72-2f8324c0bf26__systemfield_name"></label>
+<label>Email:<input name="ff5bb721-1230-4753-bb72-2f8324c0bf26__systemfield_email" type="email" value="manual@example.test"></label>
+<label>Phone Number:<input id="ff5bb721-1230-4753-bb72-2f8324c0bf26_106ba651-5f51-4048-af0a-ef3195a66c55" type="tel"></label>
+<label>Reference Phone Number:<input id="ff5bb721-1230-4753-bb72-2f8324c0bf26_206ba651-5f51-4048-af0a-ef3195a66c55" type="tel"></label>
+<button type="submit">Submit</button></form><script>window.submitted=0;document.querySelector('form').onsubmit=e=>{e.preventDefault();window.submitted++}</script>`)
+	}))
+	defer fixture.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	s, err := LaunchFixture(ctx, fixture.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	for {
+		observation, err := s.Observe(ctx)
+		if err == nil && observation.Forms == 1 {
+			break
+		}
+		if ctx.Err() != nil {
+			t.Fatalf("fixture did not load: %v", err)
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	result, err := s.FillContacts(ctx, browser.ContactValues{FirstName: "Casey", LastName: "Fixture", Email: "approved@example.test", Phone: "202-555-0104"})
+	if err != nil || !result.Ready || len(result.Fields) != 3 || result.Fields[0].Status != "filled" || result.Fields[1].Status != "manual" || result.Fields[2].Status != "filled" {
+		t.Fatalf("contact outcomes: %+v %v", result, err)
+	}
+	var state struct {
+		Result struct {
+			Value struct {
+				Name, Email, Phone, Reference string
+				Submitted                     int
+			} `json:"value"`
+		} `json:"result"`
+	}
+	err = s.FixtureCall(ctx, fixture.URL+"/application", "Runtime.evaluate", map[string]any{"returnByValue": true, "expression": `({Name:document.querySelector('[name$="systemfield_name"]').value,Email:document.querySelector('[name$="systemfield_email"]').value,Phone:document.querySelectorAll('[type=tel]')[0].value,Reference:document.querySelectorAll('[type=tel]')[1].value,Submitted:window.submitted})`}, &state)
+	got := state.Result.Value
+	if err != nil || got.Name != "Casey Fixture" || got.Email != "manual@example.test" || got.Phone != "202-555-0104" || got.Reference != "" || got.Submitted != 0 {
+		t.Fatalf("form state: %+v; %v", got, err)
+	}
+}
+
+func TestLeverProfileLinksPreserveExistingValues(t *testing.T) {
+	if os.Getenv("YOURMOVE_QUALIFY_BROWSER") != "1" {
+		t.Skip("opt-in local Chromium qualification")
+	}
+	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		fmt.Fprint(w, `<form><input type="file" name="resume"><label>GitHub URL<input name="urls[GitHub]"></label><label>Portfolio URL<input name="urls[Portfolio]" value="https://manual.example.test"></label><button type="submit">Submit</button></form><script>window.submitted=0;document.querySelector('form').onsubmit=e=>{e.preventDefault();window.submitted++}</script>`)
+	}))
+	defer fixture.Close()
+	ctx, cancel := context.WithTimeout(context.Background(), 25*time.Second)
+	defer cancel()
+	s, err := LaunchFixture(ctx, fixture.URL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	var observed browser.Observation
+	for {
+		observed, err = s.Observe(ctx)
+		if err == nil && observed.Forms == 1 {
+			break
+		}
+		if ctx.Err() != nil {
+			t.Fatalf("fixture did not load: %v", err)
+		}
+		time.Sleep(30 * time.Millisecond)
+	}
+	for _, control := range observed.Controls {
+		if control.ID != "urls[GitHub]" && control.ID != "urls[Portfolio]" {
+			continue
+		}
+		field := schema.Field{ID: "browser:" + control.ID, Label: control.Label, Kind: control.Kind, Required: control.Required, Sensitive: control.Sensitive, Options: control.Options}
+		result, err := s.FillAnswer(ctx, browser.AnswerValue{Field: field, Value: "https://approved.example.test"})
+		want := "filled"
+		if control.ID == "urls[Portfolio]" {
+			want = "manual"
+		}
+		if err != nil || result.Status != want {
+			t.Fatalf("%s: %+v %v", control.ID, result, err)
+		}
+	}
+	var state struct {
+		Result struct {
+			Value struct {
+				GitHub, Portfolio string
+				Submitted         int
+			} `json:"value"`
+		} `json:"result"`
+	}
+	err = s.FixtureCall(ctx, fixture.URL+"/application", "Runtime.evaluate", map[string]any{"returnByValue": true, "expression": `({GitHub:document.querySelector('[name="urls[GitHub]"]').value,Portfolio:document.querySelector('[name="urls[Portfolio]"]').value,Submitted:window.submitted})`}, &state)
+	got := state.Result.Value
+	if err != nil || got.GitHub != "https://approved.example.test" || got.Portfolio != "https://manual.example.test" || got.Submitted != 0 {
+		t.Fatalf("form state: %+v; %v", got, err)
+	}
+}
+
 // Local fixtures exercise the real CDP operations without sending applicant
 // material to an employer. Live tenant variants still need read-only qualification.
 func TestHostedPlatformForms(t *testing.T) {

@@ -1,10 +1,12 @@
 package app
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"html/template"
 	"io/fs"
+	"log"
 	"net/http"
 	"strings"
 
@@ -89,11 +91,17 @@ func New(config Config) (*App, error) {
 	if err := indexUnindexedAnswerLibraryEntries(config.DB); err != nil {
 		return nil, fmt.Errorf("initialize Answer Library search index: %w", err)
 	}
+	if err := seedDiscovery(config.DB); err != nil {
+		return nil, fmt.Errorf("initialize Discovery sources: %w", err)
+	}
 	a := &App{
 		db: config.DB, resumeDir: config.ResumeDir, resources: resources,
 		pickResume: config.PickResume, chooseExportPath: config.ChooseExportPath,
 		openPosting: config.OpenPosting,
 		updates:     updates.NewManager(CurrentAppVersion()),
+	}
+	if err := a.reconcileLegacyDiscoveryMatches(context.Background()); err != nil {
+		log.Printf("initialize Discovery matches: %v", err)
 	}
 	a.browsers.embedded = config.EmbeddedBrowser
 	a.browsers.engine = a.resolveApplicationBrowser

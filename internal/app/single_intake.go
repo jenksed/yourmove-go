@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/jenksed/yourmove-go/internal/platforms"
 )
 
 var (
@@ -31,6 +33,15 @@ func (a *App) savePostingURLWithFocus(ctx context.Context, rawURL, rawTitle stri
 }
 
 func (a *App) savePostingWithIdentity(ctx context.Context, rawURL, rawTitle, rawCompany, rawDescription string, focus bool) (id int64, duplicate bool, err error) {
+	return a.savePosting(ctx, rawURL, rawTitle, rawCompany, rawDescription, focus, nil)
+}
+
+type discoveryIntake struct {
+	metadata platforms.Metadata
+	observed string
+}
+
+func (a *App) savePosting(ctx context.Context, rawURL, rawTitle, rawCompany, rawDescription string, focus bool, discovery *discoveryIntake) (id int64, duplicate bool, err error) {
 	jobURL, host, err := normalizePostingURL(rawURL)
 	title := strings.TrimSpace(rawTitle)
 	company := strings.TrimSpace(rawCompany)
@@ -58,7 +69,25 @@ func (a *App) savePostingWithIdentity(ctx context.Context, rawURL, rawTitle, raw
 	if fetch == nil {
 		fetch = fetchPostingDetails
 	}
-	metadata, status, note := fetch(ctx, jobURL)
+	var metadata platforms.Metadata
+	var status, note string
+	now := time.Now().UTC()
+	checkedAt := now.Format(time.RFC3339Nano)
+	if discovery != nil {
+		at, _ := time.Parse(time.RFC3339Nano, discovery.observed)
+		age := now.Sub(at)
+		source := platforms.NormalizePostingSourceResult(discovery.metadata.Source)
+		if age >= 0 && age <= time.Hour && source.Availability == platforms.PostingSourceAvailable &&
+			source.Validate(jobURL, discovery.metadata.Description) == nil {
+			metadata = discovery.metadata
+			checkedAt = discovery.observed
+			status, note = "retrieved", "Posting details returned by the latest Discovery observation."
+		}
+	}
+	if status == "" {
+		metadata, status, note = fetch(ctx, jobURL)
+		checkedAt = time.Now().UTC().Format(time.RFC3339Nano)
+	}
 	manualDescription := description != ""
 	if !manualDescription {
 		description = metadata.Description
@@ -84,14 +113,13 @@ func (a *App) savePostingWithIdentity(ctx context.Context, rawURL, rawTitle, raw
 		Description: description, DescriptionManual: manualDescription, SalaryText: metadata.SalaryText,
 		SalaryOrigin: salaryOrigin, TitleManual: manualTitle, CompanyManual: manualCompany,
 		SourceStatus: status, SourceNote: note,
-		SourceCheckedAt: time.Now().UTC().Format(time.RFC3339),
+		SourceCheckedAt: checkedAt,
 		ParkedAt:        parkedAt,
 	}
 	if status != "retrieved" {
-		id, _, err = a.storeJobIfNew(job)
-		return id, false, err
+		id, added, err := a.storeJobIfNew(job)
+		return id, err == nil && !added, err
 	}
-	checkedAt := time.Now().UTC().Format(time.RFC3339Nano)
-	id, _, err = a.storeJobIfNewWithPostingSource(job, metadata.Source, checkedAt, !manualDescription && metadata.Description != "", metadata.SalaryText != "")
-	return id, false, err
+	id, added, err := a.storeJobIfNewWithPostingSource(job, metadata.Source, checkedAt, !manualDescription && metadata.Description != "", metadata.SalaryText != "")
+	return id, err == nil && !added, err
 }

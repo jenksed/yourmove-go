@@ -64,6 +64,7 @@ const AnswerOperation = `(async function(origin,base,approved){
  if(e.maxLength>=0&&value.length>e.maxLength)return result('manual','Answer exceeds the live field limit.');
  const proto=e.tagName==='TEXTAREA'?HTMLTextAreaElement.prototype:HTMLInputElement.prototype;
  e.focus();
+ const focused=resolve();if(!owns()||!e.isConnected||document.activeElement!==e||!focused||focused.length!==1||focused[0]!==e||e.value!=='')return result('manual','The control changed or received employer-side text on focus. Existing information was preserved.');
  if(locationField){const focused=resolve();if(!focused||focused.length!==1||focused[0]!==e||document.activeElement!==e)return result('manual','The location control changed before entry. Review it in Chromium.');}
  Object.getOwnPropertyDescriptor(proto,'value').set.call(e,value);
  e.dispatchEvent(new InputEvent('input',{bubbles:true,inputType:'insertText',data:null}));if(e.isConnected&&owns())e.dispatchEvent(new Event('change',{bubbles:true}));

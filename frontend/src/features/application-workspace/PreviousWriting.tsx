@@ -201,8 +201,9 @@ export function PreviousWriting({
               <strong>{s.question}</strong>
               <small>
                 {[s.employer, s.jobTitle].filter((part) => part !== "").join(" · ")}
-                {s.employer !== "" || s.jobTitle !== "" ? " · " : ""}revision {s.revision} · {s.matchKind || "Related — review for this question"}
+                {s.employer !== "" || s.jobTitle !== "" ? " · " : ""}revision {s.revision}
               </small>
+              <small>{s.matchKind || (s.matchedTerms?.length ? `Matched ${s.matchedTerms.map((term) => `“${term}”`).join(" · ")}` : "Related to this question")}</small>
               <p>{s.excerpt}</p>
               <div className="form-actions">
                 <button

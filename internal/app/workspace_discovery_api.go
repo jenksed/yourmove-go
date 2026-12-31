@@ -30,15 +30,17 @@ func (a *App) writingDiscoverAPI(w http.ResponseWriter, r *http.Request) {
 		writeResumeJSON(w, http.StatusOK, map[string]string{"status": "inactive"})
 		return
 	}
+	publicQuestions := discovery.SupportsPublicQuestions(job.URL)
 	state := a.browsers.state(id)
-	if state.Active && state.Destination == job.URL && state.LatestID > 0 {
+	// A live Greenhouse capture can lack choices that the public schema supplies.
+	if !publicQuestions && state.Active && state.Destination == job.URL && state.LatestID > 0 {
 		if live, e := a.inspectionByID(state.LatestID); e == nil && live.JobID == id && live.Source == "browser" && browser.OwnsPostingURL(job.URL, live.ApplicationURL) {
 			writeResumeJSON(w, http.StatusOK, map[string]string{"status": "available"})
 			return
 		}
 	}
 	source := ""
-	if discovery.SupportsPublicQuestions(job.URL) {
+	if publicQuestions {
 		source = "public_api"
 	} else if browser.PostingPlatform(job.URL) == "ashby" && browser.OwnsPostingURL(job.URL, job.URL) {
 		source = "preview"

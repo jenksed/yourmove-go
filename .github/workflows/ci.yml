@@ -58,6 +58,9 @@ jobs:
           pnpm run build
           pnpm list react react-dom
 
+      - name: Run frontend tests
+        run: pnpm --dir frontend test
+
       - name: Run Go tests
         run: go test -count=1 ./...
         env:
@@ -228,6 +231,17 @@ jobs:
           )
 
           echo "macOS application bundle verification passed"
+
+      - name: Build and check local Electron package
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+        run: |
+          npm --prefix electron ci
+          npm --prefix electron run package:mac -- --config.directories.output="$RUNNER_TEMP/yourmove-electron"
+          app="$RUNNER_TEMP/yourmove-electron/mac-arm64/YourMove Electron.app"
+          test -x "$app/Contents/MacOS/YourMove Electron"
+          test -x "$app/Contents/Resources/backend/yourmove-backend"
+          test -s "$app/Contents/Resources/app.asar"
 
   windows:
     name: Windows desktop and NSIS package verification

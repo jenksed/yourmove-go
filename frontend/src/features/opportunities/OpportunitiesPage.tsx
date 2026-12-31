@@ -1,3 +1,4 @@
+import { addDiscoveryBoard, type DiscoveryBoard } from "../discovery/api";
 import { fetchQuestions } from "../application-workspace/writingApi";
 import { fetchWorkspace, type WorkspaceReadiness } from "../application-workspace/api";
 import { yourmoveDesktop } from "../../shared/yourmoveDesktop";
@@ -127,6 +128,8 @@ export function OpportunitiesPage(): React.JSX.Element {
   const [singleTitle, setSingleTitle] = useState<string>("");
   const [singleError, setSingleError] = useState<string>("");
   const [singleNotice, setSingleNotice] = useState<string>("");
+  const [watchBoard, setWatchBoard] = useState<DiscoveryBoard | null>(null);
+  const [watching, setWatching] = useState(false);
   const [singleBusy, setSingleBusy] = useState<boolean>(false);
 
   const [bulkText, setBulkText] = useState<string>("");
@@ -226,6 +229,8 @@ export function OpportunitiesPage(): React.JSX.Element {
         setStage("closed");
       } else if (window.location.hash === "#focus") {
         setAttention("focus");
+      } else if (window.location.hash === "#saved") {
+        setAttention("saved");
       }
     };
     applyPlacementHash();
@@ -354,9 +359,11 @@ export function OpportunitiesPage(): React.JSX.Element {
     async (focus: boolean) => {
       setSingleError("");
       setSingleNotice("");
+      setWatchBoard(null);
       setSingleBusy(true);
       try {
         const result = await addOpportunity(singleUrl.trim(), singleTitle.trim(), focus);
+        setWatchBoard(result.watchBoard ?? null);
         if (result.duplicate) {
           setSingleNotice("Already in your workspace; existing details and placement retained.");
         } else if (focus) {
@@ -379,6 +386,21 @@ export function OpportunitiesPage(): React.JSX.Element {
     },
     [singleUrl, singleTitle, reload],
   );
+
+  const watchIntakeBoard = async () => {
+    if (!watchBoard) return;
+    setWatching(true);
+    setSingleError("");
+    try {
+      await addDiscoveryBoard({ url: watchBoard.url, enabled: true });
+      setSingleNotice(`Watching ${watchBoard.name} in Discovery.`);
+      setWatchBoard(null);
+    } catch (error) {
+      setSingleError(error instanceof Error ? error.message : "Unable to watch the employer board");
+    } finally {
+      setWatching(false);
+    }
+  };
 
   const handleSingleSubmit = useCallback(
     async (event: React.FormEvent) => {
@@ -729,15 +751,19 @@ export function OpportunitiesPage(): React.JSX.Element {
                         {singleError}
                       </p>
                     )}
-                    {singleNotice !== "" && <p className="form-notice">{singleNotice}</p>}
+                    {singleNotice !== "" && <p className="form-notice" role="status">{singleNotice}</p>}
+                    {watchBoard && <button className="button button-secondary" type="button"
+                      disabled={watching || singleBusy} onClick={() => void watchIntakeBoard()}>
+                      {watching ? "Adding board…" : `Watch ${watchBoard.name} in Discovery`}
+                    </button>}
                     <div className="form-actions">
-                      <button className="button button-secondary" type="submit" disabled={singleBusy}>
+                      <button className="button button-secondary" type="submit" disabled={singleBusy || watching}>
                         {singleBusy ? "Saving…" : "Save for Later"}
                       </button>
                       <button
                         className="button button-primary"
                         type="button"
-                        disabled={singleBusy}
+                        disabled={singleBusy || watching}
                         onClick={() => void handleSingleSaveFocus()}
                       >
                         {singleBusy ? "Saving…" : "Save & Focus"}

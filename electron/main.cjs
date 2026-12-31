@@ -22,6 +22,7 @@ const desktopShellCSS = `
 `;
 const shellRoutes = {
   fielddesk: "/jobs",
+  discovery: "/discovery",
   evidence: "/career-evidence",
   writing: "/answer-library",
   documents: "/resumes",
@@ -62,6 +63,8 @@ let appView;
 let employerView;
 let toolbarView;
 let railView;
+let railHintView;
+let railHint;
 let railCollapsed = false;
 let employerViewAttached = false;
 let activeOpportunity = null;
@@ -166,12 +169,30 @@ function sendToolbarState(extra = {}) {
   };
   toolbarView.webContents.send("toolbar:state", state);
   if (railView && !railView.webContents.isDestroyed()) railView.webContents.send("toolbar:state", state);
+  if (railHint && (railCollapsed || browserVisible)) showRailHint();
+}
+
+function hideRailHint() {
+  railHint = null;
+  railHintView?.setVisible(false);
+}
+
+function showRailHint() {
+  if (!railHint || !mainWindow || mainWindow.isDestroyed() || railHintView.webContents.isLoading()) return;
+  const height = 34;
+  const { height: availableHeight } = mainWindow.getContentBounds();
+  const y = Math.max(0, Math.min(Math.round(railHint.center - height / 2), availableHeight - height));
+  railHintView.setBounds({ x: compactRailWidth + 4, y, width: 152, height });
+  railHintView.webContents.send("rail:hint", { label: railHint.label, appearance });
+  mainWindow.contentView.addChildView(railHintView);
+  railHintView.setVisible(true);
 }
 
 function layout() {
   if (!mainWindow || mainWindow.isDestroyed()) return;
   const { width, height } = mainWindow.getContentBounds();
   const railWidth = railCollapsed || browserVisible ? compactRailWidth : expandedRailWidth;
+  if (railWidth === expandedRailWidth) hideRailHint();
   const workWidth = width - railWidth;
   const deskWidth = companionVisible ? Math.min(sidebarWidth, Math.max(320, Math.round(workWidth * .32))) : 0;
   const top = toolbarHeight + (browserVisible || addressOpen ? browserControlsHeight : 0) +
@@ -378,15 +399,29 @@ async function startBackend() {
 async function replyToBackend(request) {
   const { id, jobID, posting, token, method, params } = request;
   let reply;
+  let failureCode = "cdp_command_failed";
+  let trace = {
+    attached: false, routeMatch: false, viewLive: false, pageLoading: false,
+    opportunityMatch: false, postingMatch: false, tokenMatch: "na", epochUnchanged: "na",
+  };
   try {
     const view = employerView?.webContents;
     const desk = appView?.webContents;
     const route = desk && !desk.isDestroyed() && !desk.isLoadingMainFrame() &&
       new URL(desk.getURL() || backendURL);
-    if (!employerViewAttached || !route || route.pathname !== "/workspace-companion" ||
-        route.searchParams.get("job") !== String(jobID) ||
-        !view || view.isDestroyed() || view.isLoadingMainFrame() ||
-        jobID !== activeOpportunity?.id || posting !== activeOpportunity.savedURL) {
+    trace = {
+      attached: Boolean(employerViewAttached),
+      routeMatch: Boolean(route && route.pathname === "/workspace-companion" && route.searchParams.get("job") === String(jobID)),
+      viewLive: Boolean(view && !view.isDestroyed()),
+      pageLoading: Boolean(view && !view.isDestroyed() && view.isLoadingMainFrame()),
+      opportunityMatch: jobID === activeOpportunity?.id,
+      postingMatch: posting === activeOpportunity?.savedURL,
+      tokenMatch: "na",
+      epochUnchanged: "na",
+    };
+    if (!trace.attached || !trace.routeMatch || !trace.viewLive || trace.pageLoading ||
+        !trace.opportunityMatch || !trace.postingMatch) {
+      failureCode = "embedded_context_unavailable";
       throw new Error("Open the associated employer page before using browser actions.");
     }
     const url = view.getURL();
@@ -394,17 +429,26 @@ async function replyToBackend(request) {
     if (method === "target") {
       reply = { id, result: { url, token: currentToken } };
     } else {
-      if (token !== currentToken || !allowedCDP.has(method)) {
+      trace.tokenMatch = token === currentToken;
+      if (!trace.tokenMatch) {
+        failureCode = "stale_browser_token";
+        throw new Error("The employer page changed or the browser command is unavailable.");
+      }
+      if (!allowedCDP.has(method)) {
+        failureCode = "cdp_method_disallowed";
         throw new Error("The employer page changed or the browser command is unavailable.");
       }
       if (!view.debugger.isAttached()) view.debugger.attach("1.3");
       const result = await view.debugger.sendCommand(method, params ?? {});
-      if (currentToken !== `${view.id}:${navigationEpoch}` || view.getURL() !== url) {
+      trace.epochUnchanged = currentToken === `${view.id}:${navigationEpoch}` && view.getURL() === url;
+      if (!trace.epochUnchanged) {
+        failureCode = "navigation_during_command";
         throw new Error("The employer page changed during the browser command.");
       }
       reply = { id, result };
     }
   } catch (error) {
+    console.error(`[yourmove] embedded CDP failure: method=${method} reason=${failureCode} attached=${trace.attached} route_match=${trace.routeMatch} view_live=${trace.viewLive} page_loading=${trace.pageLoading} opportunity_match=${trace.opportunityMatch} posting_match=${trace.postingMatch} token_match=${trace.tokenMatch} epoch_unchanged=${trace.epochUnchanged}`);
     reply = { id, error: error.message };
   }
   const encoded = JSON.stringify(reply);
@@ -457,6 +501,7 @@ async function openOpportunityFromAppURL(rawURL) {
   currentSection = Object.keys(shellRoutes).find((key) =>
     url.pathname === shellRoutes[key] || url.pathname.startsWith(shellRoutes[key] + "/")) || "";
   const match = url.pathname.match(/^\/jobs\/(\d+)\/?$/);
+  const initialView = url.searchParams.has("posting") ? "posting" : url.searchParams.has("preparation") ? "preparation" : "";
   const request = ++opportunityRequest;
   setBrowserVisible(false);
   // A local section suspends the visible browser target. The same opportunity
@@ -473,7 +518,7 @@ async function openOpportunityFromAppURL(rawURL) {
   if (!url.searchParams.has("posting") && activeOpportunity?.id === next.id &&
       activeOpportunity.savedURL === next.savedURL) {
     activeOpportunity.title = next.title;
-    if (!url.hash || url.searchParams.has("preparation")) openCompanion();
+    if (!url.hash || initialView === "preparation") openCompanion(initialView);
     return;
   }
   await releaseOpportunity();
@@ -494,10 +539,10 @@ async function openOpportunityFromAppURL(rawURL) {
   activeOpportunity = next;
   recordApplicationVisit(next, next.destination);
   sendToolbarState({ error: "" });
-  if (!url.hash || url.searchParams.has("preparation")) openCompanion(url.searchParams.has("posting") ? "posting" : "preparation");
+  if (!url.hash || initialView === "preparation") openCompanion(initialView);
 }
 
-function openCompanion(initialView = "preparation") {
+function openCompanion(initialView = "") {
   const current = activeOpportunity?.url || safeWebURL(employerView.webContents.getURL());
   if (!current) return;
   const visibleDesk = new URL(appView.webContents.getURL() || backendURL);
@@ -508,7 +553,7 @@ function openCompanion(initialView = "preparation") {
     if (visibleDesk.pathname === "/workspace-companion" &&
         visibleDesk.searchParams.get("job") === String(activeOpportunity.id)) return;
     params.set("job", String(activeOpportunity.id));
-    if (initialView !== "preparation") params.set("view", initialView);
+    if (initialView) params.set("view", initialView);
   }
   if (keepDraft()) return;
   void loadTrustedWorkspace(`${backendURL}/workspace-companion?${params}`);
@@ -600,6 +645,14 @@ function createWindow() {
   railView = new WebContentsView({
     webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
   });
+  // Draw labels outside the compact rail without covering its icons.
+  railHintView = new WebContentsView({
+    webPreferences: { preload: path.join(__dirname, "preload.cjs"), contextIsolation: true, nodeIntegration: false, sandbox: true },
+  });
+  railHintView.setBackgroundColor("#00000000");
+  railHintView.setVisible(false);
+  railHintView.webContents.on("did-finish-load", showRailHint);
+  railView.webContents.on("blur", hideRailHint);
   toolbarView = new WebContentsView({
     webPreferences: {
       preload: path.join(__dirname, "preload.cjs"),
@@ -640,6 +693,7 @@ function createWindow() {
   layout();
 
   railView.webContents.loadFile(path.join(__dirname, "rail.html"));
+  railHintView.webContents.loadFile(path.join(__dirname, "rail-hint.html"));
   toolbarView.webContents.loadFile(path.join(__dirname, "toolbar.html"));
   employerSession.webRequest.onBeforeRequest((details, callback) => {
     const cancel = new URL(details.url).origin === backendURL;
@@ -746,14 +800,19 @@ function createWindow() {
     if (!target) event.preventDefault();
     else workspaceNavigationTarget = target;
   });
-  mainWindow.on("resize", layout);
+  mainWindow.on("resize", () => {
+    hideRailHint();
+    layout();
+  });
+  mainWindow.on("blur", hideRailHint);
   mainWindow.on("close", (event) => {
     if (keepDraft()) event.preventDefault();
   });
   mainWindow.on("closed", () => {
     opportunityRequest++;
     void releaseOpportunity();
-    for (const view of [appView, toolbarView, railView, employerView]) {
+    railHint = null;
+    for (const view of [appView, toolbarView, railView, railHintView, employerView]) {
       if (!view.webContents.isDestroyed()) view.webContents.close();
     }
     employerViewAttached = browserVisible = false;
@@ -766,9 +825,23 @@ function createWindow() {
 }
 
 ipcMain.on("toolbar:command", (event, command, value) => {
+  if (event.sender === railHintView?.webContents && command === "rail-hint" && value === null) {
+    hideRailHint();
+    return;
+  }
   if (event.sender !== toolbarView?.webContents && event.sender !== railView?.webContents) return;
   switch (command) {
+    case "rail-hint":
+      if (event.sender !== railView?.webContents) break;
+      if (value === null) hideRailHint();
+      else if ((railCollapsed || browserVisible) && typeof value?.label === "string" &&
+          value.label.length <= 32 && Number.isFinite(value.center)) {
+        railHint = value;
+        showRailHint();
+      }
+      break;
     case "rail-toggle":
+      hideRailHint();
       railCollapsed = !railCollapsed;
       layout();
       sendToolbarState();

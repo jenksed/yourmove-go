@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 	"unicode/utf8"
@@ -112,6 +113,9 @@ type ashbyBoard struct {
 }
 
 type ashbyJob struct {
+	Published        string              `json:"publishedAt"`
+	Listed           *bool               `json:"isListed"`
+	Remote           bool                `json:"isRemote"`
 	ID               string              `json:"id"`
 	Title            string              `json:"title"`
 	DescriptionPlain ashbyOptionalString `json:"descriptionPlain"`
@@ -166,9 +170,12 @@ func extractAshbyMetadata(data []byte, boardName, postingID string) (Metadata, e
 		return Metadata{}, fmt.Errorf("%w: Ashby posting %s not found on board %q", ErrClosed, postingID, boardName)
 	}
 
-	job := board.Jobs[selected]
+	return ashbyMetadata(board.Jobs[selected], requested)
+}
+
+func ashbyMetadata(job ashbyJob, requested PostingIdentity) (Metadata, error) {
 	if strings.TrimSpace(job.Title) == "" {
-		return Metadata{}, fmt.Errorf("Ashby selected posting %s on board %q has no title", postingID, boardName)
+		return Metadata{}, fmt.Errorf("Ashby selected posting %s on board %q has no title", requested.PostingID, requested.Board)
 	}
 	salary := ashbySalarySummary(job.Compensation)
 	plain := string(job.DescriptionPlain)
@@ -278,15 +285,23 @@ func ashbyURLHasPostingID(rawURL, postingID string) bool {
 	return len(parts) == 2 && parts[1] == postingID
 }
 
-func fetchAshby(ctx context.Context, board, postingID string) (Metadata, error) {
+func fetchAshbyBoard(ctx context.Context, client *http.Client, board string) ([]byte, error) {
 	apiURL := "https://api.ashbyhq.com/posting-api/job-board/" +
 		url.PathEscape(board) + "?includeCompensation=true"
 
 	// Unlike Lever/Greenhouse, this API returns every posting on the board.
 	// 32 MiB remains bounded but accommodates larger employers.
-	body, err := getPostingJSONLimited(ctx, postingClient(), apiURL, 32<<20)
+	body, err := getPostingJSONLimited(ctx, client, apiURL, 32<<20)
 	if err != nil {
-		return Metadata{}, fmt.Errorf("fetch Ashby board: %w", err)
+		return nil, fmt.Errorf("fetch Ashby board: %w", err)
+	}
+	return body, nil
+}
+
+func fetchAshby(ctx context.Context, board, postingID string) (Metadata, error) {
+	body, err := fetchAshbyBoard(ctx, postingClient(), board)
+	if err != nil {
+		return Metadata{}, err
 	}
 	meta, err := extractAshbyMetadata(body, board, postingID)
 	if err != nil {

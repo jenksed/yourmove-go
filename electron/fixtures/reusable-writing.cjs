@@ -4,7 +4,7 @@ const { setTimeout: delay } = require("node:timers/promises");
 
 module.exports = async ({ backendFetch, backendURL, appView, employerView, toolbarView }) => {
   const employerOrigin = "http://127.0.0.1:47417";
-  const sourceURL = employerOrigin + "/kan17-synthetic-application";
+  const sourceURL = employerOrigin + "/Scale%20Army%20Careers/fd35fc9f-8658-4394-94b0-beac551ec9ec";
   const targetURL = employerOrigin + "/opportunity-platform";
   const original = "At the synthetic employer, I coordinated incident response and service recovery during an outage.";
   const reusable = "I coordinated incident response and service recovery by triaging the outage and briefing the on-call team.";
@@ -72,8 +72,8 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     assert.equal(retained.evidence[0].title, "Incident response evidence");
     assert.equal(retained.evidence[0].status, "reviewed");
     await waitFor(() => evaluate("Boolean(document.querySelector('.desk-references summary'))"), "writing references");
-    await evaluate("document.querySelector('.desk-references summary').click()");
-  await click("Preview full text");
+    await evaluate("const references = document.querySelector('#question-references'); if (!references.open) references.querySelector('summary').click()");
+    await click("Preview full text");
     await text(reusable);
     console.log("PASS: after Electron restart, related reusable writing, edited text, origin, evidence link, and independently saved answers were intact.");
     return;
@@ -84,7 +84,8 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await open(source);
   await click("Employer application");
   await click("Capture questions");
-  await text("Questions refreshed from the open application.");
+  await waitFor(() => evaluate("/application fields observed/i.test(document.querySelector('.execution-summary [role=status]')?.textContent ?? '')"), "application field capture");
+  assert.ok((await getQuestions(source)).some(q => q.label === "What project would you like to discuss?"));
   await click("Preparation");
   await waitFor(() => evaluate("Boolean(document.querySelector('.question-select-trigger'))"), "question picker");
 

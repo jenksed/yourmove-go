@@ -1,13 +1,13 @@
-# YourMove Electron experiment
+# YourMove Electron desktop host
 
-This is an alternative desktop shell around the existing Go application and built React frontend. It keeps the Wails candidate untouched. The Electron window runs the real local YourMove server and displays employer-controlled pages in a separate Chromium `WebContentsView`.
+This is the desktop host for the current mainline candidate. The historically published Wails releases have a separate distribution and qualification record. The Electron window runs the real local YourMove server and displays employer-controlled pages in a separate Chromium `WebContentsView`.
 
 ## Launch on this Mac
 
-Requirements: Go 1.27+, Node 24+, pnpm 10+, and macOS. From this directory:
+Requirements: Go 1.27.3, Node 26.3.0, pnpm 10.14.0, and Apple Silicon macOS. See the [mainline quickstart](../docs/TRY_IT.md#build-and-run-the-macos-electron-app) for Go module access and workspace recovery. From this directory:
 
 ```sh
-npm install
+npm ci
 pnpm --dir ../frontend install --frozen-lockfile
 npm start
 ```

@@ -47,26 +47,29 @@ import (
 )
 
 type writingLibrarySuggestionJSON struct {
-	MatchKind string `json:"matchKind"`
-	EntryID   int64  `json:"entryId"`
-	Revision  int64  `json:"revision"`
-	Identity  string `json:"identity"`
-	Question  string `json:"question"`
-	Employer  string `json:"employer"`
-	JobTitle  string `json:"jobTitle"`
-	Host      string `json:"host"`
-	Excerpt   string `json:"excerpt"`
+	MatchKind    string   `json:"matchKind"`
+	EntryID      int64    `json:"entryId"`
+	Revision     int64    `json:"revision"`
+	Identity     string   `json:"identity"`
+	Question     string   `json:"question"`
+	Employer     string   `json:"employer"`
+	JobTitle     string   `json:"jobTitle"`
+	Host         string   `json:"host"`
+	Excerpt      string   `json:"excerpt"`
+	MatchedTerms []string `json:"matchedTerms,omitempty"`
 }
 
 type writingEvidenceSuggestionJSON struct {
-	EvidenceID     int64  `json:"evidenceId"`
-	Revision       int64  `json:"revision"`
-	Identity       string `json:"identity"`
-	Title          string `json:"title"`
-	OutcomeState   string `json:"outcomeState"`
-	Outcome        string `json:"outcome"`
-	ActionsExcerpt string `json:"actionsExcerpt"`
-	SourceDocument string `json:"sourceDocument,omitempty"`
+	EvidenceID     int64    `json:"evidenceId"`
+	Revision       int64    `json:"revision"`
+	Identity       string   `json:"identity"`
+	Title          string   `json:"title"`
+	OutcomeState   string   `json:"outcomeState"`
+	Outcome        string   `json:"outcome"`
+	ActionsExcerpt string   `json:"actionsExcerpt"`
+	SourceDocument string   `json:"sourceDocument,omitempty"`
+	MatchedTerms   []string `json:"matchedTerms"`
+	MatchedPhrases []string `json:"matchedPhrases"`
 }
 
 type writingQuestionJSON struct {
@@ -132,6 +135,7 @@ func toWritingLibrarySuggestions(in []answerLibrarySuggestion) []writingLibraryS
 			Identity: fmt.Sprintf("%d:%d", s.EntryID, s.Revision),
 			Question: s.OriginalQuestion, Employer: s.SourceEmployer,
 			JobTitle: s.SourceJobTitle, Host: s.SourceHost, Excerpt: s.Excerpt,
+			MatchedTerms: s.MatchedTerms,
 		})
 	}
 	return out
@@ -147,6 +151,7 @@ func toWritingEvidenceSuggestions(in []careerEvidenceSuggestion) []writingEviden
 			Title:        e.Title,
 			OutcomeState: e.OutcomeState, Outcome: e.Outcome,
 			ActionsExcerpt: s.ActionsExcerpt, SourceDocument: e.SourceDocumentName,
+			MatchedTerms: s.MatchedTerms, MatchedPhrases: s.MatchedPhrases,
 		})
 	}
 	return out
@@ -273,6 +278,32 @@ func displayQuestionsCompatible(live, early schema.Field, earlySource string) bo
 	return live.Required == early.Required && sameOptions(live.Options, early.Options)
 }
 
+// greenhouseDisplayMatch pairs published and observed versions of a numbered
+// control for presentation. It leaves both source records and Fill checks intact.
+func greenhouseDisplayMatch(live preparedQuestion, early earlyApplicationQuestion) bool {
+	id := early.numberedGreenhouseID()
+	if id == "" || live.Editable || live.Destination != early.Destination ||
+		live.Field.ID != "browser:"+id || live.Field.Required != early.Field.Required {
+		return false
+	}
+	category, _ := liveWritingTriage(live)
+	localEditor := early.Editable && early.TriageCategory == "answer" && category == "review"
+	sameManualCategory := !early.Editable && early.TriageCategory == category && (category == "review" || category == "employer")
+	if !localEditor && !sameManualCategory {
+		return false
+	}
+	label := reconciliationLabel(live.Field.Label)
+	if label == "" || inspectorFallbackLabel(label) || label != reconciliationLabel(early.Field.Label) {
+		return false
+	}
+	if early.Field.Kind == "multi_value_single_select" && live.Field.Kind == "combobox" {
+		return len(early.Field.Options) > 0 &&
+			(len(live.Field.Options) == 0 || sameOptions(live.Field.Options, early.Field.Options))
+	}
+	return greenhouseControlTypesMatch(early.Field.Kind, live.Field.Kind) &&
+		sameOptions(live.Field.Options, early.Field.Options)
+}
+
 func liveRowAnswered(q preparedQuestion) bool {
 	return q.Revision > 0 && strings.TrimSpace(q.Value) != ""
 }
@@ -311,7 +342,7 @@ func unifyQuestionInventories(liveRows []preparedQuestion, earlyRows []earlyAppl
 	}
 	earlyKept := make([]earlyApplicationQuestion, 0, len(earlyRows))
 	for _, q := range earlyRows {
-		if displayDocumentControl(q.Field) || isProfileField(q.Field) {
+		if q.Field.Kind == "input_hidden" || displayDocumentControl(q.Field) || isProfileField(q.Field) {
 			continue
 		}
 		if displayUnidentifiedControl(q.SourceQuestionID) {
@@ -319,6 +350,13 @@ func unifyQuestionInventories(liveRows []preparedQuestion, earlyRows []earlyAppl
 			continue
 		}
 		earlyKept = append(earlyKept, q)
+	}
+	liveIDs := make(map[string]int, len(liveRows))
+	for _, q := range liveRows {
+		liveIDs[q.Field.ID]++
+	}
+	publishedMatch := func(live preparedQuestion, early earlyApplicationQuestion) bool {
+		return liveIDs[live.Field.ID] == 1 && greenhouseDisplayMatch(live, early)
 	}
 	liveUsed := make([]bool, len(liveKept))
 	earlyUsed := make([]bool, len(earlyKept))
@@ -332,11 +370,14 @@ func unifyQuestionInventories(liveRows []preparedQuestion, earlyRows []earlyAppl
 	// applicant-written tasks and share the same wording.
 	findEarly := func(liveIdx int, strict bool) int {
 		want := displayQuestionIdentity(liveKept[liveIdx].Field.ID)
-		if want == "" {
-			return -1
-		}
 		for j, early := range earlyKept {
-			if earlyUsed[j] || displayQuestionIdentity(early.SourceQuestionID) != want {
+			if earlyUsed[j] {
+				continue
+			}
+			if strict && publishedMatch(liveKept[liveIdx], early) {
+				return j
+			}
+			if want == "" || displayQuestionIdentity(early.SourceQuestionID) != want {
 				continue
 			}
 			if strict {
@@ -354,11 +395,14 @@ func unifyQuestionInventories(liveRows []preparedQuestion, earlyRows []earlyAppl
 	}
 	findLive := func(earlyIdx int, strict bool) int {
 		want := displayQuestionIdentity(earlyKept[earlyIdx].SourceQuestionID)
-		if want == "" {
-			return -1
-		}
 		for i, live := range liveKept {
-			if liveUsed[i] || displayQuestionIdentity(live.Field.ID) != want {
+			if liveUsed[i] {
+				continue
+			}
+			if strict && publishedMatch(live, earlyKept[earlyIdx]) {
+				return i
+			}
+			if want == "" || displayQuestionIdentity(live.Field.ID) != want {
 				continue
 			}
 			if strict {
@@ -398,6 +442,8 @@ func unifyQuestionInventories(liveRows []preparedQuestion, earlyRows []earlyAppl
 	}
 	pick := func(live *preparedQuestion, early *earlyApplicationQuestion) writingQuestionJSON {
 		switch {
+		case live != nil && early != nil && early.Editable && publishedMatch(*live, *early):
+			return toWritingEarlyQuestion(*early)
 		case early != nil && earlyRowDrafted(*early) && (live == nil || !liveRowAnswered(*live)):
 			return toWritingEarlyQuestion(*early)
 		case live != nil && liveRowAnswered(*live):
@@ -483,6 +529,10 @@ func toWritingEarlyQuestion(q earlyApplicationQuestion) writingQuestionJSON {
 		ReconciliationAccept: q.Reconciliation.CanAccept,
 		Reconciled:           q.Reconciliation.Accepted,
 	}
+	if q.Editable && q.numberedGreenhouseID() != "" {
+		out.ManualReason = "You can save an answer here. Enter it yourself on the employer site."
+	}
+
 	if q.ProfileResolved {
 		out.Source = "Approved candidate information"
 		out.LocalStatus = "Approved candidate information; transfer requires your authorization"

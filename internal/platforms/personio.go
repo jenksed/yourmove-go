@@ -13,6 +13,8 @@ import (
 	"time"
 )
 
+const maxPersonioFeed = 8 << 20
+
 var decimalPostingID = regexp.MustCompile(`^[1-9][0-9]{0,19}$`)
 
 // vendorPostingURL accepts only a single tenant label below a fixed vendor
@@ -56,6 +58,10 @@ func PersonioPostingIdentity(raw string) (PostingIdentity, error) {
 // It sends no cookies or credentials, rejects every redirect, and does not infer
 // posting closure from the absence or failure of a whole-board feed.
 func readPublicJobFeed(ctx context.Context, client *http.Client, endpoint string) ([]byte, error) {
+	return readPublicJobFeedLimited(ctx, client, endpoint, maxPostingResponse)
+}
+
+func readPublicJobFeedLimited(ctx context.Context, client *http.Client, endpoint string, limit int64) ([]byte, error) {
 	if client == nil {
 		client = postingClient()
 	}
@@ -76,12 +82,12 @@ func readPublicJobFeed(ctx context.Context, client *http.Client, endpoint string
 	if resp.StatusCode != http.StatusOK {
 		return nil, fmt.Errorf("public job feed HTTP %d", resp.StatusCode)
 	}
-	body, err := io.ReadAll(io.LimitReader(resp.Body, maxPostingResponse+1))
+	body, err := io.ReadAll(io.LimitReader(resp.Body, limit+1))
 	if err != nil {
 		return nil, err
 	}
-	if len(body) > maxPostingResponse {
-		return nil, fmt.Errorf("public job feed exceeds 4 MiB")
+	if int64(len(body)) > limit {
+		return nil, fmt.Errorf("public job feed exceeds %d MiB", limit>>20)
 	}
 	return body, nil
 }
@@ -103,39 +109,55 @@ func fetchPersonio(ctx context.Context, client *http.Client, raw string) (Metada
 	if err != nil {
 		return Metadata{}, err
 	}
-	endpoint := "https://" + identity.Board + "/xml"
-	if identity.Region != "" {
-		endpoint += "?language=" + identity.Region
-	}
-	data, err := readPublicJobFeed(ctx, client, endpoint)
+	data, err := fetchPersonioFeed(ctx, client, identity.Board, identity.Region)
 	if err != nil {
 		return Metadata{}, err
 	}
 	return extractPersonioMetadata(data, identity)
 }
-func extractPersonioMetadata(data []byte, identity PostingIdentity) (Metadata, error) {
-	if len(data) > maxPostingResponse {
-		return Metadata{}, fmt.Errorf("Personio feed exceeds limit")
+
+func fetchPersonioFeed(ctx context.Context, client *http.Client, board, language string) ([]byte, error) {
+	endpoint := "https://" + board + "/xml"
+	if language != "" {
+		endpoint += "?language=" + language
+	}
+	return readPublicJobFeedLimited(ctx, client, endpoint, maxPersonioFeed)
+}
+func parsePersonioFeed(data []byte) ([]personioPosition, error) {
+	if len(data) > maxPersonioFeed {
+		return nil, fmt.Errorf("Personio feed exceeds limit")
 	}
 	var feed struct {
 		XMLName   xml.Name           `xml:"workzag-jobs"`
 		Positions []personioPosition `xml:"position"`
 	}
 	if err := xml.Unmarshal(data, &feed); err != nil {
-		return Metadata{}, fmt.Errorf("decode Personio XML: %w", err)
+		return nil, fmt.Errorf("decode Personio XML: %w", err)
+	}
+	return feed.Positions, nil
+}
+
+func extractPersonioMetadata(data []byte, identity PostingIdentity) (Metadata, error) {
+	positions, err := parsePersonioFeed(data)
+	if err != nil {
+		return Metadata{}, err
 	}
 	var selected *personioPosition
-	for i := range feed.Positions {
-		if feed.Positions[i].ID == identity.PostingID {
+	for i := range positions {
+		if positions[i].ID == identity.PostingID {
 			if selected != nil {
 				return Metadata{}, fmt.Errorf("ambiguous Personio posting identity")
 			}
-			selected = &feed.Positions[i]
+			selected = &positions[i]
 		}
 	}
 	if selected == nil {
 		return Metadata{}, fmt.Errorf("Personio posting absent from public feed")
 	}
+	return personioMetadata(*selected, identity)
+}
+
+func personioMetadata(selected personioPosition, identity PostingIdentity) (Metadata, error) {
 	var rich strings.Builder
 	for _, section := range selected.Sections {
 		if strings.TrimSpace(section.Value) == "" {

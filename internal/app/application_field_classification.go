@@ -7,7 +7,7 @@ import (
 	"github.com/jenksed/yourmove-go/internal/application/schema"
 )
 
-var numberedProfileQuestionID = regexp.MustCompile(`^question_[0-9]+$`)
+var numberedGreenhouseQuestionID = regexp.MustCompile(`^question_[0-9]+$`)
 
 // Field role depends only on the observed control, never on a value, saved
 // answer, provenance, profile approval, or previous Fill. Role grants no
@@ -51,7 +51,7 @@ func classifyApplicationField(f schema.Field, unique bool) applicationFieldClass
 	// Greenhouse publishes LinkedIn Profile as a numbered text field and
 	// renders the same name on its text input. Recognize the exact shape for
 	// routing only. Numbered controls still lack a qualified profile Fill target.
-	if candidateProfileLabel(f.Label) == "linkedin profile" && numberedProfileQuestionID.MatchString(profileQuestionIdentity(f.ID)) &&
+	if candidateProfileLabel(f.Label) == "linkedin profile" && numberedGreenhouseQuestionID.MatchString(profileQuestionIdentity(f.ID)) &&
 		((strings.HasPrefix(f.ID, "application:question_") && f.Kind == "input_text") ||
 			(strings.HasPrefix(f.ID, "browser:question_") && f.Kind == "text")) {
 		return applicationFieldClassification{fieldCandidateProfile, "linkedin"}
@@ -59,7 +59,7 @@ func classifyApplicationField(f schema.Field, unique bool) applicationFieldClass
 	// Greenhouse publishes Website as a numbered text field and renders the
 	// same name on its text input. Recognize the exact shape for routing
 	// only. Numbered controls still lack a qualified profile Fill target.
-	if candidateProfileLabel(f.Label) == "website" && numberedProfileQuestionID.MatchString(profileQuestionIdentity(f.ID)) &&
+	if candidateProfileLabel(f.Label) == "website" && numberedGreenhouseQuestionID.MatchString(profileQuestionIdentity(f.ID)) &&
 		((strings.HasPrefix(f.ID, "application:question_") && f.Kind == "input_text") ||
 			(strings.HasPrefix(f.ID, "browser:question_") && f.Kind == "text")) {
 		return applicationFieldClassification{fieldCandidateProfile, "website"}
@@ -80,6 +80,15 @@ func additionalProfileAttribute(f schema.Field) string {
 	id := profileQuestionIdentity(f.ID)
 	if f.Sensitive || id == "" || positionalQuestionID.MatchString(id) || strings.HasPrefix(id, "unidentified-") {
 		return ""
+	}
+	// Lever's standard link controls use a nested name rather than the
+	// shorter identities used by other forms. Retain the exact label and
+	// control-kind checks below; an arbitrary link is not a profile fact.
+	switch strings.ToLower(id) {
+	case "urls[github]":
+		id = "github"
+	case "urls[portfolio]":
+		id = "portfolio"
 	}
 	// Ordinary profile fields may have employer-generated opaque identities.
 	label := candidateProfileLabel(f.Label)
@@ -160,6 +169,7 @@ func profileContactKey(f schema.Field) string {
 	label := strings.ToLower(f.Label)
 	label = strings.NewReplacer("(required)", "", "(optional)", "", "*", "", "✱", "").Replace(label)
 	label = strings.Join(strings.Fields(label), " ")
+	label = strings.TrimSpace(strings.TrimSuffix(label, ":"))
 	key := ""
 	switch id {
 	case "name", "fullname", "systemfieldname":

@@ -60,6 +60,7 @@ func (r *leverSalaryRange) display() string {
 }
 
 type leverPosting struct {
+	HostedURL            string `json:"hostedUrl"`
 	ID                   string `json:"id"`
 	Text                 string `json:"text"`
 	DescriptionPlain     string `json:"descriptionPlain"`
@@ -99,6 +100,10 @@ func fetchLever(ctx context.Context, client *http.Client, site, postingID, apiHo
 	if err := json.Unmarshal(data, &posting); err != nil {
 		return Metadata{}, fmt.Errorf("decode Lever posting: %w", err)
 	}
+	return leverMetadata(posting, site, postingID, apiHost)
+}
+
+func leverMetadata(posting leverPosting, site, postingID, apiHost string) (Metadata, error) {
 	if strings.TrimSpace(posting.Text) == "" {
 		return Metadata{}, fmt.Errorf("Lever posting has no title")
 	}
