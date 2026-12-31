@@ -168,29 +168,124 @@ func TestDiscoverySearchFreshnessAndPay(t *testing.T) {
 		Title: "Site reliability", Description: "Maintain WordPress hosting for enterprise customers",
 	}, Workplace: "remote"}
 	s := discoverySearch{Include: "title:wordpress", Remote: "remote", Freshness: "any"}
-	if s.matches(p, now, now) != nil {
+	if reasons, _ := s.matches(p, now, now); reasons != nil {
 		t.Fatal("title-only phrase matched description")
 	}
 	s.Include = "WordPress"
-	if s.matches(p, now, now) != nil {
+	if reasons, _ := s.matches(p, now, now); reasons != nil {
 		t.Fatal("unprefixed role term matched description")
 	}
 	s.Include = "keyword:WordPress"
 	s.Freshness, s.Days = "published", 7
-	if s.matches(p, now, now) != nil {
+	if reasons, _ := s.matches(p, now, now); reasons != nil {
 		t.Fatal("unknown publication matched a publication window")
 	}
 	s.Freshness = "observed"
 	s.MinAnnualUSD = 80000
-	if s.matches(p, now, now) != nil {
+	if reasons, _ := s.matches(p, now, now); reasons != nil {
 		t.Fatal("unknown comparable salary matched when excluded")
 	}
 	s.IncludeUnknownPay = true
-	if s.matches(p, now, now) == nil {
+	if reasons, _ := s.matches(p, now, now); reasons == nil {
 		t.Fatal("expected an observed match with unknown comparable salary allowed")
 	}
 	s.Exclude = "keyword:enterprise customers"
-	if s.matches(p, now, now) != nil {
+	if reasons, _ := s.matches(p, now, now); reasons != nil {
 		t.Fatal("description exclusion failed")
 	}
+}
+
+func TestDiscoverySaveAndTargetedRefreshMaterializeSharedMatches(t *testing.T) {
+	a, _ := testWorkspace(t)
+	discoveryTestRequest(t, a, "POST", "/api/discovery/search",
+		`{"name":"Initial","include":"platform engineer","providers":["jobicy"],"enabled":true}`, 200, nil)
+	discoveryTestRequest(t, a, "POST", "/api/discovery/search",
+		`{"name":"Other","include":"designer","providers":["jobicy"],"enabled":true}`, 200, nil)
+
+	title := "Platform Engineer"
+	a.discoveryFeedFetch = func(context.Context) (platforms.DiscoveryBatch, error) {
+		return platforms.DiscoveryBatch{Requests: 1, Postings: []platforms.DiscoveredPosting{
+			{Source: "jobicy", ExternalID: "1", URL: "https://jobicy.com/jobs/1-fixture", Metadata: platforms.Metadata{Title: title}},
+		}}, nil
+	}
+	var report discoveryRefreshReport
+	discoveryTestRequest(t, a, "POST", "/api/discovery/refresh", `{"searchId":1}`, 200, &report)
+	if report.Matches != 1 || len(report.Checks[0].Searches) != 1 {
+		t.Fatalf("targeted report included an unrelated search: %+v", report)
+	}
+	title = "Product Designer"
+	discoveryTestRequest(t, a, "POST", "/api/discovery/refresh", `{"searchId":1,"force":true}`, 200, &report)
+	if count := report.Checks[0].Searches[0]; count.Matched != 0 || count.Evaluated != 1 || count.Rejected[discoveryRoleMismatch] != 1 {
+		t.Fatalf("targeted search diagnostics = %+v", count)
+	}
+
+	getMatches := func() []discoveryMatch {
+		t.Helper()
+		var state struct{ Results []discoveryResult }
+		discoveryTestRequest(t, a, "GET", "/api/discovery", "", 200, &state)
+		if len(state.Results) != 1 {
+			t.Fatalf("expected one shared result, got %+v", state)
+		}
+		return state.Results[0].Matches
+	}
+	if matches := getMatches(); len(matches) != 1 || matches[0].SearchID != 2 {
+		t.Fatalf("targeted refresh did not update other searches: %+v", matches)
+	}
+	discoveryTestRequest(t, a, "POST", "/api/discovery/search",
+		`{"id":1,"name":"Revised","include":"designer","providers":["jobicy"],"enabled":true}`, 200, nil)
+	matches := getMatches()
+	if len(matches) != 2 {
+		t.Fatalf("save did not materialize matches against cached postings: %+v", matches)
+	}
+
+	// Simulate an older build saving an edit without updating its match rows.
+	if _, err := a.db.Exec(`UPDATE discovery_searches SET spec=? WHERE id=2`, []byte(`{"name":"Legacy edit","include":"accountant","providers":["jobicy"],"enabled":true}`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := a.reconcileLegacyDiscoveryMatches(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	if repaired := getMatches(); len(repaired) != 1 || repaired[0].SearchID != 1 || repaired[0].FirstMatched != matches[0].FirstMatched {
+		t.Fatalf("legacy reconciliation affected unrelated match history: %+v", repaired)
+	}
+}
+
+func TestDiscoveryJobicyCacheRetriesFailureAndReportsReuse(t *testing.T) {
+	a, _ := testWorkspace(t)
+	discoveryTestRequest(t, a, "POST", "/api/discovery/search",
+		`{"name":"Remote","providers":["jobicy"],"enabled":true}`, 200, nil)
+	var calls int
+	var fail = true
+	a.discoveryFeedFetch = func(context.Context) (platforms.DiscoveryBatch, error) {
+		calls++
+		if fail {
+			return platforms.DiscoveryBatch{Requests: 1}, context.DeadlineExceeded
+		}
+		return platforms.DiscoveryBatch{Requests: 1, Postings: []platforms.DiscoveredPosting{
+			{Source: "jobicy", ExternalID: "1", URL: "https://jobicy.com/jobs/1-fixture", Metadata: platforms.Metadata{Title: "Engineer"}},
+		}}, nil
+	}
+	run := func(force bool, state string, wantCalls int) discoverySourceReport {
+		t.Helper()
+		var report discoveryRefreshReport
+		discoveryTestRequest(t, a, "POST", "/api/discovery/refresh", fmt.Sprintf(`{"force":%t}`, force), 200, &report)
+		if len(report.Checks) != 1 || report.Checks[0].State != state || calls != wantCalls {
+			t.Fatalf("refresh got %d calls and %+v, want %d calls and %s", calls, report, wantCalls, state)
+		}
+		return report.Checks[0]
+	}
+	run(false, "failed", 1)
+	fail = false
+	success := run(false, "live", 2)
+	cached := run(false, "cached", 2)
+	if cached.CachedUntil == "" || cached.LastSuccess != success.LastSuccess || cached.Searches[0].Matched != 1 {
+		t.Fatalf("cache evidence missing: %+v", cached)
+	}
+	fail = true
+	failed := run(true, "failed", 3)
+	if failed.LastSuccess != success.LastSuccess || failed.Error == "" || failed.Searches[0].Matched != 1 {
+		t.Fatalf("failed live check lost previous evidence: %+v", failed)
+	}
+	fail = false
+	run(false, "live", 4)
 }

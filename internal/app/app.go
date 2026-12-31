@@ -1,10 +1,12 @@
 package app
 
 import (
+	"context"
 	"database/sql"
 	"fmt"
 	"html/template"
 	"io/fs"
+	"log"
 	"net/http"
 	"strings"
 
@@ -97,6 +99,9 @@ func New(config Config) (*App, error) {
 		pickResume: config.PickResume, chooseExportPath: config.ChooseExportPath,
 		openPosting: config.OpenPosting,
 		updates:     updates.NewManager(CurrentAppVersion()),
+	}
+	if err := a.reconcileLegacyDiscoveryMatches(context.Background()); err != nil {
+		log.Printf("initialize Discovery matches: %v", err)
 	}
 	a.browsers.embedded = config.EmbeddedBrowser
 	a.browsers.engine = a.resolveApplicationBrowser

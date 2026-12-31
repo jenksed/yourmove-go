@@ -60,24 +60,41 @@ type discoveryLink struct {
 
 func (a *App) discoveryAPI(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	searches, err := a.discoverySearches(ctx)
+	tx, err := a.db.BeginTx(ctx, &sql.TxOptions{ReadOnly: true})
 	if err != nil {
 		discoveryInternalError(w, err)
 		return
 	}
-	sources, err := a.discoverySources(ctx)
+	defer tx.Rollback()
+	searches, err := discoverySearches(ctx, tx)
 	if err != nil {
 		discoveryInternalError(w, err)
 		return
 	}
-	suggestions, err := a.discoveryBoardSuggestions(ctx, sources)
+	for _, search := range searches {
+		if search.Enabled && !search.materialized {
+			writeOpportunityError(w, http.StatusInternalServerError, "Discovery could not rebuild its saved matches. The rest of the workspace is still available.")
+			return
+		}
+	}
+	sources, err := discoverySources(ctx, tx)
+	if err != nil {
+		discoveryInternalError(w, err)
+		return
+	}
+	suggestions, err := discoveryBoardSuggestions(ctx, tx, sources)
 	if err != nil {
 		discoveryInternalError(w, err)
 		return
 	}
 	now := time.Now()
-	results, err := a.discoveryResults(ctx, searches, now)
+	results, err := discoveryResults(ctx, tx, searches, now)
 	if err != nil {
+		discoveryInternalError(w, err)
+		return
+	}
+
+	if err := tx.Commit(); err != nil {
 		discoveryInternalError(w, err)
 		return
 	}
@@ -162,8 +179,8 @@ func discoverySearchLink(search discoverySearch, provider string) discoveryLink 
 	return discoveryLink{Label: platforms.PostingProviderLabel(provider), URL: base + "?" + query.Encode(), SearchID: search.ID}
 }
 
-func (a *App) discoveryResults(ctx context.Context, searches []discoverySearch, now time.Time) ([]discoveryResult, error) {
-	index, err := loadURLIndex(a.db)
+func discoveryResults(ctx context.Context, tx *sql.Tx, searches []discoverySearch, now time.Time) ([]discoveryResult, error) {
+	index, err := loadURLIndex(tx)
 	if err != nil {
 		return nil, err
 	}
@@ -171,8 +188,8 @@ func (a *App) discoveryResults(ctx context.Context, searches []discoverySearch, 
 	for _, search := range searches {
 		bySearch[search.ID] = search
 	}
-	rows, err := a.db.QueryContext(ctx, `SELECT p.id,p.identity,p.posting,p.first_observed,p.last_observed,p.review,
-		src.last_success,src.provider,src.enabled,m.search_id,m.first_matched
+	rows, err := tx.QueryContext(ctx, `SELECT p.id,p.identity,p.posting,p.first_observed,p.last_observed,p.review,
+		src.last_success,src.id,src.provider,src.enabled,m.search_id,m.first_matched,m.reasons
 		FROM discovery_postings p JOIN discovery_sources src ON src.id=p.source_id
 		LEFT JOIN discovery_matches m ON m.posting_id=p.id
 		WHERE m.posting_id IS NOT NULL OR p.review <> 'unreviewed'
@@ -185,17 +202,17 @@ func (a *App) discoveryResults(ctx context.Context, searches []discoverySearch, 
 	out := []discoveryResult{}
 	for rows.Next() {
 		var result discoveryResult
-		var key string
-		var raw []byte
+		var key, sourceID string
+		var raw, storedReasons []byte
 		var enabled bool
 		var searchID sql.NullInt64
 		var firstMatched sql.NullString
 		if err := rows.Scan(&result.ID, &key, &raw, &result.FirstObserved, &result.LastObserved, &result.Review,
-			&result.LastSourceCheck, &result.Provider, &enabled, &searchID, &firstMatched); err != nil {
+			&result.LastSourceCheck, &sourceID, &result.Provider, &enabled, &searchID, &firstMatched, &storedReasons); err != nil {
 			return nil, err
 		}
 		search := bySearch[searchID.Int64]
-		eligible := enabled && search.Enabled && search.accepts(result.Provider)
+		eligible := enabled && search.Enabled && search.usesSource(discoverySource{ID: sourceID, Provider: result.Provider})
 		if !eligible && result.Review == "unreviewed" {
 			continue
 		}
@@ -208,8 +225,10 @@ func (a *App) discoveryResults(ctx context.Context, searches []discoverySearch, 
 		}
 		first, _ := time.Parse(time.RFC3339Nano, result.FirstObserved)
 		var reasons []string
-		if eligible {
-			reasons = search.matches(posting, first, now)
+		if eligible && search.timeRejection(posting, first, now) == "" {
+			if err := json.Unmarshal(storedReasons, &reasons); err != nil {
+				return nil, err
+			}
 		}
 		if len(reasons) == 0 && result.Review == "unreviewed" {
 			continue
@@ -310,12 +329,13 @@ func (a *App) discoveryBoardAPI(w http.ResponseWriter, r *http.Request) {
 func (a *App) discoveryRefreshAPI(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		SearchID int64 `json:"searchId"`
+		Force    bool  `json:"force"`
 	}
 	if !decodeOpportunityJSON(w, r, 4<<10, &input) || !a.lockDiscovery(w) {
 		return
 	}
 	defer a.discoveryMu.Unlock()
-	report, err := a.refreshDiscovery(r.Context(), input.SearchID, time.Now())
+	report, err := a.refreshDiscovery(r.Context(), input.SearchID, input.Force, time.Now())
 	if errors.Is(err, errNoDiscoverySearch) || errors.Is(err, errNoDiscoverySource) || errors.Is(err, errDiscoveryRemoteFeedOnly) {
 		writeOpportunityError(w, http.StatusBadRequest, err.Error())
 		return

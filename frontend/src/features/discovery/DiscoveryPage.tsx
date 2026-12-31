@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { DiscoveryRunDetails, zeroResultSummary } from "./DiscoveryRunDetails";
 import { AppNavigation, AppTopbar } from "../../shared/AppNavigation";
 import {
   addDiscoveryBoard,
@@ -238,33 +239,36 @@ export function DiscoveryPage(): React.JSX.Element {
     return [...groups.entries()];
   }, [links]);
 
-  const runMutation = async (action: () => Promise<void>) => {
+  const runMutation = async (action: () => Promise<void>, reloadAfter = true) => {
     setMutationError("");
     try {
       await action();
-      await reload();
+      if (reloadAfter) await reload();
     } catch (error) {
       setMutationError(error instanceof Error ? error.message : "That change could not be saved.");
     }
   };
 
-  const checkSources = async (searchId?: number) => {
+  const checkSources = async (searchId?: number, force = false) => {
     setRefreshing(true);
     setRefreshResult(null);
     try {
-      setRefreshResult(await refreshDiscovery(searchId));
+      const report = await refreshDiscovery(searchId, force);
+      await reload();
+      setRefreshResult(report);
     } finally {
       setRefreshing(false);
     }
   };
 
   const handleRefresh = (searchId?: number) => {
-    void runMutation(() => checkSources(searchId));
+    void runMutation(() => checkSources(searchId, true), false);
   };
 
   const focusSearch = (searchId: number) => {
     setSearchFilter(searchId);
     setRefreshResult(null);
+    setMutationError("");
     setReviewFilter("active");
     setProviderFilter("");
     setSourceScope("all");
@@ -308,8 +312,10 @@ export function DiscoveryPage(): React.JSX.Element {
           await reload();
           throw new Error(`Search saved. ${error instanceof Error ? error.message : "Checking sources failed."}`);
         }
+      } else {
+        await reload();
       }
-    });
+    }, false);
   };
 
   const toggleProvider = (providerId: string, checked: boolean) => {
@@ -424,21 +430,21 @@ export function DiscoveryPage(): React.JSX.Element {
               <section className="discovery-searches" aria-labelledby="discovery-searches-title">
                 <div className="discovery-search-bar">
                   <label htmlFor="discovery-filter-search" id="discovery-searches-title">Saved search</label>
-                  <select id="discovery-filter-search" value={searchFilter}
+                  <select id="discovery-filter-search" value={searchFilter} disabled={refreshing || savingSearch}
                     onChange={(event) => focusSearch(Number(event.target.value))}>
                     <option value={0}>All searches</option>
                     {searches.map((search) => <option key={search.id} value={search.id}>
                       {search.name}{search.enabled ? "" : " (paused)"}
                     </option>)}
                   </select>
-                  {activeSearch && <button className="button button-secondary" type="button" aria-expanded={editingSearch}
+                  {activeSearch && <button className="button button-secondary" type="button" disabled={refreshing || savingSearch} aria-expanded={editingSearch}
                     onClick={() => { setForm(formFromSearch(activeSearch)); setEditingSearch(true); }}>Edit search</button>}
-                  <button className="button button-secondary" type="button" aria-expanded={editingSearch}
+                  <button className="button button-secondary" type="button" disabled={refreshing || savingSearch} aria-expanded={editingSearch}
                     onClick={() => { setForm(blankForm); setEditingSearch(true); }}>New search</button>
                   <button className="button button-primary discovery-run" type="button"
                     disabled={refreshing || savingSearch || (activeSearch ? !activeSearch.enabled : !searches.some((search) => search.enabled))}
                     onClick={() => handleRefresh(activeSearch?.id)}>
-                    {refreshing ? "Checking sources…" : activeSearch ? "Run search" : "Run all searches"}
+                    {refreshing ? "Checking sources…" : activeSearch ? "Run live search" : "Run all live searches"}
                   </button>
                 </div>
                 {activeSearch && <p className="discovery-criteria">{criteriaSummary(activeSearch)}</p>}
@@ -602,7 +608,7 @@ export function DiscoveryPage(): React.JSX.Element {
                     <h2 id="discovery-results-title">Role matches</h2>
                     <span>{visibleResults.length} {visibleResults.length === 1 ? "role" : "roles"}</span>
                     {refreshResult && <span className="discovery-refresh-result" role="status">
-                      {refreshResult.requests === 0 ? "Used saved source data" : `${refreshResult.sources} sources evaluated`}
+                      {`${refreshResult.checks.filter((check) => check.state === "live").length} live · ${refreshResult.checks.filter((check) => check.state === "cached").length} cached`}
                       {refreshResult.failures > 0 && ` · ${refreshResult.failures} with issues`}
                     </span>}
                   </div>
@@ -613,6 +619,7 @@ export function DiscoveryPage(): React.JSX.Element {
                     {sourceProblems.length > 0 ? `Source coverage · ${sourceProblems.length} with issues` : "Source coverage"}
                   </a>
                 </div>
+                {refreshResult && <DiscoveryRunDetails report={refreshResult} searches={searchById} />}
                 <div className="discovery-result-controls">
                   <div className="discovery-review-tabs" aria-label="Review filters">
                     {([
@@ -649,14 +656,15 @@ export function DiscoveryPage(): React.JSX.Element {
                   <div className="discovery-empty">
                     <h3>{refreshing ? "Checking sources" : searches.length === 0 ? "Start with a role search" :
                       activeSearch && !activeSearch.enabled ? "This search is paused" :
-                      mutationError ? "No roles to show" : hasSearchResults ? "No roles in this view" : refreshResult?.failures ? "Source check incomplete" : "No roles found yet"}</h3>
+                      mutationError ? "Search could not run" : refreshResult?.failures ? "Source check incomplete" :
+                      hasSearchResults ? "No roles in this view" : refreshResult ? "No roles matched" : "No roles found yet"}</h3>
                     <p>{refreshing ? "Matches will appear here when the check finishes." :
                       searches.length === 0 ? "Try a few related titles, separated by commas. You can narrow by location or work arrangement." :
                       activeSearch && !activeSearch.enabled ? "Edit the search and enable it to check for matches." :
                       mutationError ? "Use the message above to resolve the issue before retrying." :
-                      refreshResult?.failures ? "Review source coverage to see what went wrong, then try running the search again." :
+                      refreshResult?.failures ? "Open Latest search to see which sources failed and what could still be checked." :
                       hasSearchResults ? "Try another review filter, clear the text filter, or select all sources." :
-                      refreshResult ? "Try related titles or broaden the location, work arrangement, or pay filters." :
+                      refreshResult ? zeroResultSummary(refreshResult) :
                       "Run a saved search to check its sources for current openings."}</p>
                   </div>
                 ) : selected && (

@@ -11,6 +11,7 @@ import (
 )
 
 type discoverySearch struct {
+	materialized      bool
 	ID                int64    `json:"id"`
 	Name              string   `json:"name"`
 	Include           string   `json:"include"`
@@ -121,15 +122,56 @@ func discoveryTerm(raw string, include bool) (string, string) {
 	return term, "title:"
 }
 
-func (s discoverySearch) matches(posting platforms.DiscoveredPosting, first, now time.Time) []string {
+type discoveryRejection string
+
+const (
+	discoveryExpired            discoveryRejection = "expired"
+	discoveryWorkplaceUnknown   discoveryRejection = "workplace_unknown"
+	discoveryWorkplaceMismatch  discoveryRejection = "workplace_mismatch"
+	discoveryLocationMismatch   discoveryRejection = "location_mismatch"
+	discoveryExcludedTerm       discoveryRejection = "excluded_term"
+	discoveryRoleMismatch       discoveryRejection = "role_mismatch"
+	discoveryPublicationUnknown discoveryRejection = "publication_unknown"
+	discoveryPublicationWindow  discoveryRejection = "publication_window"
+	discoveryObservedWindow     discoveryRejection = "observed_window"
+	discoveryPayUnknown         discoveryRejection = "pay_unknown"
+	discoveryPayBelowTarget     discoveryRejection = "pay_below_target"
+)
+
+// timeRejection also applies to materialized matches as the clock advances.
+func (s discoverySearch) timeRejection(posting platforms.DiscoveredPosting, first, now time.Time) discoveryRejection {
+	if !posting.ExpiresAt.IsZero() && !posting.ExpiresAt.After(now) {
+		return discoveryExpired
+	}
+	cutoff := now.Add(-time.Duration(s.Days) * 24 * time.Hour)
+	switch s.Freshness {
+	case "published":
+		if posting.PublishedAt.IsZero() {
+			return discoveryPublicationUnknown
+		}
+		if posting.PublishedAt.Before(cutoff) || posting.PublishedAt.After(now) {
+			return discoveryPublicationWindow
+		}
+	case "observed":
+		if first.Before(cutoff) {
+			return discoveryObservedWindow
+		}
+	}
+	return ""
+}
+
+func (s discoverySearch) matches(posting platforms.DiscoveredPosting, first, now time.Time) ([]string, discoveryRejection) {
 	if s.Remote != "any" && s.Remote != "" && posting.Workplace != s.Remote {
-		return nil
+		if posting.Workplace == "" {
+			return nil, discoveryWorkplaceUnknown
+		}
+		return nil, discoveryWorkplaceMismatch
 	}
 	var reasons []string
 	if s.Location != "" {
 		locationText := discoveryWords(posting.Location)
 		if !strings.Contains(locationText, discoveryWords(s.Location)) {
-			return nil
+			return nil, discoveryLocationMismatch
 		}
 		reasons = append(reasons, "Location: "+s.Location)
 	}
@@ -138,7 +180,7 @@ func (s discoverySearch) matches(posting platforms.DiscoveredPosting, first, now
 		term, scope := discoveryTerm(raw, false)
 		phrase := discoveryWords(term)
 		if phrase != "  " && (strings.Contains(title, phrase) || scope == "keyword:" && strings.Contains(description, phrase)) {
-			return nil
+			return nil, discoveryExcludedTerm
 		}
 	}
 	if s.Include != "" {
@@ -160,23 +202,19 @@ func (s discoverySearch) matches(posting platforms.DiscoveredPosting, first, now
 			matched = true
 		}
 		if !matched {
-			return nil
+			return nil, discoveryRoleMismatch
 		}
 	}
 	if s.Remote != "" && s.Remote != "any" {
 		reasons = append(reasons, "Work arrangement: "+posting.Workplace)
 	}
-	cutoff := now.Add(-time.Duration(s.Days) * 24 * time.Hour)
+	if rejected := s.timeRejection(posting, first, now); rejected != "" {
+		return nil, rejected
+	}
 	switch s.Freshness {
 	case "published":
-		if posting.PublishedAt.IsZero() || posting.PublishedAt.Before(cutoff) || posting.PublishedAt.After(now) {
-			return nil
-		}
 		reasons = append(reasons, "Within publication window")
 	case "observed":
-		if first.Before(cutoff) {
-			return nil
-		}
 		reasons = append(reasons, "Within first-observed window")
 	}
 	if s.MinAnnualUSD > 0 {
@@ -185,12 +223,14 @@ func (s discoverySearch) matches(posting platforms.DiscoveredPosting, first, now
 			reasons = append(reasons, "Employer annual USD range reaches your preference")
 		case posting.AnnualUSDMax == 0 && s.IncludeUnknownPay:
 			reasons = append(reasons, "Comparable annual USD pay unavailable")
+		case posting.AnnualUSDMax == 0:
+			return nil, discoveryPayUnknown
 		default:
-			return nil
+			return nil, discoveryPayBelowTarget
 		}
 	}
 	if len(reasons) == 0 {
-		return []string{"Matches your provider selection"}
+		return []string{"Matches your provider selection"}, ""
 	}
-	return reasons
+	return reasons, ""
 }

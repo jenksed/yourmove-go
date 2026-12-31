@@ -200,3 +200,11 @@
   .discovery-form-grid { grid-template-columns: minmax(0, 1fr); }
   .discovery-toolbar select { flex: 1 1 110px; }
 }
+
+.discovery-run-details { margin-bottom: 10px; font-size: 13px; }
+.discovery-run-details summary { cursor: pointer; width: fit-content; font-weight: 650; color: var(--color-primary); }
+.discovery-run-details > .discovery-list { max-height: 320px; overflow: auto; border-block: 1px solid var(--color-border); }
+.discovery-run-source { display: grid; gap: 3px; padding: 8px; border-bottom: 1px solid var(--color-border); }
+.discovery-run-source > span { color: var(--color-muted); }
+.discovery-run-source > .discovery-error-text { color: var(--color-danger); }
+.discovery-run-source > ul { margin-top: 4px; }

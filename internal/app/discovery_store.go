@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/jenksed/yourmove-go/internal/platforms"
 )
@@ -59,8 +60,12 @@ func seedDiscovery(db *sql.DB) error {
 	return tx.Commit()
 }
 
-func (a *App) discoverySources(ctx context.Context) ([]discoverySource, error) {
-	rows, err := a.db.QueryContext(ctx, `SELECT id,provider,url,name,enabled,last_attempt,last_success,error
+type discoveryQueryer interface {
+	QueryContext(context.Context, string, ...any) (*sql.Rows, error)
+}
+
+func discoverySources(ctx context.Context, db discoveryQueryer) ([]discoverySource, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id,provider,url,name,enabled,last_attempt,last_success,error
 		FROM discovery_sources ORDER BY name COLLATE NOCASE,id`)
 	if err != nil {
 		return nil, err
@@ -77,8 +82,8 @@ func (a *App) discoverySources(ctx context.Context) ([]discoverySource, error) {
 	return out, rows.Err()
 }
 
-func (a *App) discoverySearches(ctx context.Context) ([]discoverySearch, error) {
-	rows, err := a.db.QueryContext(ctx, `SELECT id,spec FROM discovery_searches ORDER BY id`)
+func discoverySearches(ctx context.Context, db discoveryQueryer) ([]discoverySearch, error) {
+	rows, err := db.QueryContext(ctx, `SELECT id,spec FROM discovery_searches ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
@@ -87,48 +92,104 @@ func (a *App) discoverySearches(ctx context.Context) ([]discoverySearch, error) 
 	for rows.Next() {
 		var id int64
 		var raw []byte
-		var search discoverySearch
+		var stored storedDiscoverySearch
 		if err := rows.Scan(&id, &raw); err != nil {
 			return nil, err
 		}
-		if err := json.Unmarshal(raw, &search); err != nil {
+		if err := json.Unmarshal(raw, &stored); err != nil {
 			return nil, err
 		}
+		search := stored.discoverySearch
 		search.ID = id
+		search.materialized = stored.Materialized
 		out = append(out, search)
 	}
 	return out, rows.Err()
 }
 
+// Stored searches from the legacy refresh-only matcher have no materialized
+// marker. Reconcile them once, without fetching or discarding review history.
+type storedDiscoverySearch struct {
+	discoverySearch
+	Materialized bool `json:"materialized"`
+}
+
+func (a *App) reconcileLegacyDiscoveryMatches(ctx context.Context) error {
+	searches, err := discoverySearches(ctx, a.db)
+	if err != nil {
+		return err
+	}
+	for _, search := range searches {
+		if search.materialized {
+			continue
+		}
+		if _, err := a.saveDiscoverySearch(ctx, search); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (a *App) saveDiscoverySearch(ctx context.Context, search discoverySearch) (int64, error) {
-	spec, err := json.Marshal(search)
+	spec, err := json.Marshal(storedDiscoverySearch{discoverySearch: search, Materialized: true})
 	if err != nil {
 		return 0, err
 	}
+	tx, err := a.db.BeginTx(ctx, nil)
+	if err != nil {
+		return 0, err
+	}
+	defer tx.Rollback()
 	if search.ID == 0 {
-		result, err := a.db.ExecContext(ctx, `INSERT INTO discovery_searches(spec) VALUES(?)`, spec)
+		result, err := tx.ExecContext(ctx, `INSERT INTO discovery_searches(spec) VALUES(?)`, spec)
 		if err != nil {
 			return 0, err
 		}
-		return result.LastInsertId()
+		search.ID, err = result.LastInsertId()
+		if err != nil {
+			return 0, err
+		}
+	} else {
+		result, err := tx.ExecContext(ctx, `UPDATE discovery_searches SET spec=? WHERE id=?`, spec, search.ID)
+		if err != nil {
+			return 0, err
+		}
+		if count, err := result.RowsAffected(); err != nil || count == 0 {
+			if err == nil {
+				err = sql.ErrNoRows
+			}
+			return 0, err
+		}
 	}
-	result, err := a.db.ExecContext(ctx, `UPDATE discovery_searches SET spec=? WHERE id=?`, spec, search.ID)
+
+	if !search.Enabled {
+		return search.ID, tx.Commit()
+	}
+
+	sources, err := discoverySources(ctx, tx)
 	if err != nil {
 		return 0, err
 	}
-	count, err := result.RowsAffected()
-	if err == nil && count == 0 {
-		return 0, sql.ErrNoRows
+	now := time.Now()
+	for _, source := range sources {
+		if search.usesSource(source) {
+			if _, err := evaluateDiscoverySource(ctx, tx, source, []discoverySearch{search}, now); err != nil {
+				return 0, err
+			}
+		} else if _, err := tx.ExecContext(ctx, `DELETE FROM discovery_matches WHERE search_id=?
+			AND posting_id IN (SELECT id FROM discovery_postings WHERE source_id=?)`, search.ID, source.ID); err != nil {
+			return 0, err
+		}
 	}
-	return search.ID, err
+	return search.ID, tx.Commit()
 }
 
-func (a *App) discoveryBoardSuggestions(ctx context.Context, watched []discoverySource) ([]discoverySource, error) {
+func discoveryBoardSuggestions(ctx context.Context, db discoveryQueryer, watched []discoverySource) ([]discoverySource, error) {
 	seen := make(map[string]bool)
 	for _, board := range watched {
 		seen[board.ID] = true
 	}
-	rows, err := a.db.QueryContext(ctx, `SELECT url,company FROM jobs ORDER BY id DESC`)
+	rows, err := db.QueryContext(ctx, `SELECT url,company FROM jobs ORDER BY id DESC`)
 	if err != nil {
 		return nil, err
 	}

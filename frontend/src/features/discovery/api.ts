@@ -96,6 +96,23 @@ export interface DiscoverySearchInput {
   enabled: boolean;
 }
 
+export interface SourceCheck {
+  id: string;
+  name: string;
+  provider: string;
+  state: "live" | "cached" | "failed";
+  received: number;
+  lastSuccess?: string;
+  cachedUntil?: string;
+  error?: string;
+  searches: Array<{
+    searchId: number;
+    evaluated: number;
+    matched: number;
+    rejected: Record<string, number>;
+  }>;
+}
+
 export interface RefreshResult {
   sources: number;
   requests: number;
@@ -103,6 +120,8 @@ export interface RefreshResult {
   matches: number;
   failures: number;
   elapsedMs: number;
+  checks: SourceCheck[];
+  uncoveredSearches: number[];
 }
 
 async function readError(response: Response): Promise<string> {
@@ -168,11 +187,11 @@ export async function addDiscoveryBoard(input: {
   return readJson<unknown>(response);
 }
 
-export async function refreshDiscovery(searchId?: number): Promise<RefreshResult> {
+export async function refreshDiscovery(searchId?: number, force = false): Promise<RefreshResult> {
   const response = await fetch("/api/discovery/refresh", {
     method: "POST",
     headers: jsonHeaders(),
-    body: JSON.stringify(typeof searchId === "number" ? { searchId } : {}),
+    body: JSON.stringify({ searchId, force }),
   });
   return readJson<RefreshResult>(response);
 }

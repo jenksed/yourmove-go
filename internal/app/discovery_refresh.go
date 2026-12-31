@@ -18,15 +18,43 @@ var errNoDiscoverySearch = errors.New("Choose an enabled saved search to refresh
 var errDiscoveryRemoteFeedOnly = errors.New("Jobicy only lists remote roles. Choose Remote or Any, or add an employer board to this search.")
 var errNoDiscoverySource = errors.New("No enabled sources cover this search. Change its sources or add a watched employer.")
 
+const discoveryFeedCacheTTL = time.Hour
+
 const discoveryTimeFormat = "2006-01-02T15:04:05.000000000Z"
 
 type discoveryRefreshReport struct {
-	Sources      int   `json:"sources"`
-	Requests     int   `json:"requests"`
-	Observations int   `json:"observations"`
-	Matches      int   `json:"matches"`
-	Failures     int   `json:"failures"`
-	ElapsedMS    int64 `json:"elapsedMs"`
+	Sources           int                     `json:"sources"`
+	Requests          int                     `json:"requests"`
+	Observations      int                     `json:"observations"`
+	Matches           int                     `json:"matches"`
+	Failures          int                     `json:"failures"`
+	ElapsedMS         int64                   `json:"elapsedMs"`
+	Checks            []discoverySourceReport `json:"checks"`
+	UncoveredSearches []int64                 `json:"uncoveredSearches"`
+}
+
+type discoverySourceReport struct {
+	ID          string                 `json:"id"`
+	Name        string                 `json:"name"`
+	Provider    string                 `json:"provider"`
+	State       string                 `json:"state"`
+	Received    int                    `json:"received"`
+	LastSuccess string                 `json:"lastSuccess,omitempty"`
+	CachedUntil string                 `json:"cachedUntil,omitempty"`
+	Error       string                 `json:"error,omitempty"`
+	Searches    []discoverySearchCount `json:"searches"`
+}
+
+type discoverySearchCount struct {
+	SearchID  int64                      `json:"searchId"`
+	Evaluated int                        `json:"evaluated"`
+	Matched   int                        `json:"matched"`
+	Rejected  map[discoveryRejection]int `json:"rejected"`
+}
+
+func (s discoverySearch) usesSource(source discoverySource) bool {
+	return s.accepts(source.Provider) &&
+		!(source.ID == jobicySource && (s.Remote == "onsite" || s.Remote == "hybrid"))
 }
 
 type discoveryCheck struct {
@@ -37,41 +65,50 @@ type discoveryCheck struct {
 	err    error
 }
 
-func (a *App) refreshDiscovery(ctx context.Context, only int64, now time.Time) (discoveryRefreshReport, error) {
+func (a *App) refreshDiscovery(ctx context.Context, only int64, force bool, now time.Time) (discoveryRefreshReport, error) {
 	var report discoveryRefreshReport
-	searches, err := a.discoverySearches(ctx)
+	searches, err := discoverySearches(ctx, a.db)
 	if err != nil {
 		return report, err
 	}
-	active := searches[:0]
+	active := make([]discoverySearch, 0, len(searches))
+	requested := make(map[int64]bool)
 	for _, search := range searches {
-		if search.Enabled && (only == 0 || only == search.ID) {
+		if search.Enabled {
 			active = append(active, search)
+			if only == 0 || only == search.ID {
+				requested[search.ID] = true
+			}
 		}
 	}
-	if len(active) == 0 {
+	if len(requested) == 0 {
 		return report, errNoDiscoverySearch
 	}
-	sources, err := a.discoverySources(ctx)
+	sources, err := discoverySources(ctx, a.db)
 	if err != nil {
 		return report, err
 	}
 	var checks []discoveryCheck
 	remoteFeedExcluded := false
+	covered := make(map[int64]bool)
 	for _, source := range sources {
 		if !source.Enabled {
 			continue
 		}
+		planned := false
 		for _, search := range active {
-			if !search.accepts(source.Provider) {
+			if !requested[search.ID] || !search.accepts(source.Provider) {
 				continue
 			}
-			if source.ID == jobicySource && (search.Remote == "onsite" || search.Remote == "hybrid") {
+			if !search.usesSource(source) {
 				remoteFeedExcluded = true
 				continue
 			}
+			planned = true
+			covered[search.ID] = true
+		}
+		if planned {
 			checks = append(checks, discoveryCheck{source: source})
-			break
 		}
 	}
 	if len(checks) == 0 {
@@ -79,6 +116,13 @@ func (a *App) refreshDiscovery(ctx context.Context, only int64, now time.Time) (
 			return report, errDiscoveryRemoteFeedOnly
 		}
 		return report, errNoDiscoverySource
+	}
+
+	report.UncoveredSearches = []int64{}
+	for _, search := range active {
+		if requested[search.ID] && !covered[search.ID] {
+			report.UncoveredSearches = append(report.UncoveredSearches, search.ID)
+		}
 	}
 
 	network, cancel := context.WithTimeout(ctx, 45*time.Second)
@@ -94,7 +138,7 @@ func (a *App) refreshDiscovery(ctx context.Context, only int64, now time.Time) (
 		go func() {
 			defer workers.Done()
 			for check := range queue {
-				a.fetchDiscoverySource(network, check, now)
+				a.fetchDiscoverySource(network, check, force, now)
 			}
 		}()
 	}
@@ -108,21 +152,44 @@ func (a *App) refreshDiscovery(ctx context.Context, only int64, now time.Time) (
 		return report, err
 	}
 	defer tx.Rollback()
+	evaluatedAt := time.Now()
 	report.Sources = len(checks)
 	for _, check := range checks {
 		report.Requests += check.batch.Requests
 		if err := recordDiscoveryCheck(ctx, tx, &check); err != nil {
 			return report, err
 		}
-		if check.err != nil || (check.cached && check.source.Error != "") {
-			report.Failures++
+		detail := discoverySourceReport{
+			ID: check.source.ID, Name: check.source.Name, Provider: check.source.Provider, Received: len(check.batch.Postings),
+			State: "live", LastSuccess: check.source.LastSuccess, Searches: []discoverySearchCount{},
 		}
-		report.Observations += len(check.batch.Postings)
-		matched, err := evaluateDiscoverySource(ctx, tx, check.source, active, now)
+		switch {
+		case check.cached:
+			detail.State = "cached"
+		case check.err != nil:
+			detail.State = "failed"
+			detail.Error = discoveryCheckError(check.err)
+			report.Failures++
+		default:
+			detail.LastSuccess = check.at.Format(discoveryTimeFormat)
+		}
+		if check.source.ID == jobicySource && detail.State != "failed" {
+			if success, err := time.Parse(time.RFC3339Nano, detail.LastSuccess); err == nil {
+				detail.CachedUntil = success.Add(discoveryFeedCacheTTL).Format(discoveryTimeFormat)
+			}
+		}
+		report.Observations += detail.Received
+		counts, err := evaluateDiscoverySource(ctx, tx, check.source, active, evaluatedAt)
 		if err != nil {
 			return report, err
 		}
-		report.Matches += matched
+		for _, count := range counts {
+			if requested[count.SearchID] {
+				detail.Searches = append(detail.Searches, count)
+				report.Matches += count.Matched
+			}
+		}
+		report.Checks = append(report.Checks, detail)
 	}
 	if err := tx.Commit(); err != nil {
 		return report, err
@@ -131,11 +198,12 @@ func (a *App) refreshDiscovery(ctx context.Context, only int64, now time.Time) (
 	return report, nil
 }
 
-func (a *App) fetchDiscoverySource(ctx context.Context, check *discoveryCheck, now time.Time) {
+func (a *App) fetchDiscoverySource(ctx context.Context, check *discoveryCheck, force bool, now time.Time) {
 	check.at = time.Now().UTC()
 	if check.source.ID == jobicySource {
-		last, _ := time.Parse(time.RFC3339Nano, check.source.LastAttempt)
-		if now.Sub(last) < time.Hour {
+		last, err := time.Parse(time.RFC3339Nano, check.source.LastSuccess)
+		age := now.Sub(last)
+		if !force && check.source.Error == "" && err == nil && age >= 0 && age < discoveryFeedCacheTTL {
 			check.cached = true
 			return
 		}
@@ -219,10 +287,10 @@ func discoveryCheckError(err error) string {
 	return message
 }
 
-func evaluateDiscoverySource(ctx context.Context, tx *sql.Tx, source discoverySource, searches []discoverySearch, now time.Time) (int, error) {
+func evaluateDiscoverySource(ctx context.Context, tx *sql.Tx, source discoverySource, searches []discoverySearch, now time.Time) ([]discoverySearchCount, error) {
 	rows, err := tx.QueryContext(ctx, `SELECT id,posting,first_observed FROM discovery_postings WHERE source_id=?`, source.ID)
 	if err != nil {
-		return 0, err
+		return nil, err
 	}
 	type evaluation struct {
 		id      int64
@@ -240,37 +308,41 @@ func evaluateDiscoverySource(ctx context.Context, tx *sql.Tx, source discoverySo
 		}
 		if err != nil {
 			rows.Close()
-			return 0, err
+			return nil, err
 		}
 		post.first, _ = time.Parse(time.RFC3339Nano, first)
 		posts = append(posts, post)
 	}
 	if err := rows.Err(); err != nil {
 		rows.Close()
-		return 0, err
+		return nil, err
 	}
 	rows.Close()
 
 	stamp := now.UTC().Format(discoveryTimeFormat)
-	matched := 0
+	var counts []discoverySearchCount
 	for _, search := range searches {
-		if !search.accepts(source.Provider) {
+		if !search.usesSource(source) {
 			continue
 		}
+		count := discoverySearchCount{SearchID: search.ID, Evaluated: len(posts), Rejected: make(map[discoveryRejection]int)}
 		for _, post := range posts {
-			reasons := search.matches(post.posting, post.first, now)
-			if len(reasons) == 0 || (!post.posting.ExpiresAt.IsZero() && !post.posting.ExpiresAt.After(now)) {
+			reasons, rejection := search.matches(post.posting, post.first, now)
+			if rejection != "" {
+				count.Rejected[rejection]++
 				_, err = tx.ExecContext(ctx, `DELETE FROM discovery_matches WHERE search_id=? AND posting_id=?`, search.ID, post.id)
 			} else {
 				raw, _ := json.Marshal(reasons)
 				_, err = tx.ExecContext(ctx, `INSERT INTO discovery_matches(search_id,posting_id,reasons,first_matched)
-					VALUES(?,?,?,?) ON CONFLICT(search_id,posting_id) DO UPDATE SET reasons=excluded.reasons`, search.ID, post.id, raw, stamp)
-				matched++
+					VALUES(?,?,?,?) ON CONFLICT(search_id,posting_id) DO UPDATE SET reasons=excluded.reasons
+					WHERE discovery_matches.reasons <> excluded.reasons`, search.ID, post.id, raw, stamp)
+				count.Matched++
 			}
 			if err != nil {
-				return 0, fmt.Errorf("save Discovery matches: %w", err)
+				return nil, fmt.Errorf("save Discovery matches: %w", err)
 			}
 		}
+		counts = append(counts, count)
 	}
-	return matched, nil
+	return counts, nil
 }
