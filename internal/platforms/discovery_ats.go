@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+	"time"
 )
 
 func discoverGreenhouse(ctx context.Context, client *http.Client, b EmployerBoard) (DiscoveryBatch, error) {
@@ -238,7 +239,10 @@ func discoverTeamtailor(ctx context.Context, client *http.Client, b EmployerBoar
 				location = source.Location
 				workplace = normalizeWorkplace(source.WorkplaceType, location, metadata.Title)
 			}
-			published, _ := http.ParseTime(item.Published)
+			published, err := time.Parse(time.RFC1123Z, item.Published)
+			if err != nil {
+				published, _ = http.ParseTime(item.Published)
+			}
 			out.Postings = append(out.Postings, DiscoveredPosting{
 				Identity: id, URL: "https://" + id.Board + u.EscapedPath(), Metadata: metadata, Location: location,
 				Workplace: workplace, PublishedAt: published.UTC(),

@@ -47,3 +47,21 @@ func TestDiscoveryRejectsUnsafeBoardAndKeepsLeverRegionsDistinct(t *testing.T) {
 		t.Fatalf("Lever regions collapsed: %+v %+v", global, eu)
 	}
 }
+
+func TestTeamtailorReadsPublishedTimeWithRSSOffset(t *testing.T) {
+	board, err := ParseEmployerBoard("https://fixture.teamtailor.com/jobs.rss")
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := &http.Client{Transport: workableRoundTripper(func(r *http.Request) (*http.Response, error) {
+		body := `<rss><channel><title>Fixture</title><item><title>Web operations</title><description>Public job description</description><link>https://fixture.teamtailor.com/jobs/42-web-operations</link><pubDate>Wed, 30 Dec 2026 17:25:05 +0100</pubDate></item></channel></rss>`
+		return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(strings.NewReader(body))}, nil
+	})}
+	result, err := fetchEmployerBoard(context.Background(), client, board)
+	if err != nil || len(result.Postings) != 1 {
+		t.Fatalf("RSS board = %+v, %v", result, err)
+	}
+	if got := result.Postings[0].PublishedAt.String(); got != "2026-12-30 16:25:05 +0000 UTC" {
+		t.Fatalf("publication = %s", got)
+	}
+}
