@@ -195,6 +195,21 @@ func discoveryBoardSuggestions(ctx context.Context, db discoveryQueryer, watched
 	}
 	defer rows.Close()
 	out := []discoverySource{}
+	for _, candidate := range []struct{ name, url string }{
+		{"Cloudflare", "https://job-boards.greenhouse.io/cloudflare"},
+		{"GitLab", "https://job-boards.greenhouse.io/gitlab"},
+		{"Canonical", "https://job-boards.greenhouse.io/canonical"},
+		{"Datadog", "https://job-boards.greenhouse.io/datadog"},
+	} {
+		board, err := platforms.ParseEmployerBoard(candidate.url)
+		if err != nil {
+			return nil, err
+		}
+		if !seen[board.Key()] {
+			seen[board.Key()] = true
+			out = append(out, discoverySource{ID: board.Key(), URL: board.URL(), Name: candidate.name, Provider: board.Provider})
+		}
+	}
 	for rows.Next() && len(out) < 30 {
 		var raw, company string
 		if err := rows.Scan(&raw, &company); err != nil {

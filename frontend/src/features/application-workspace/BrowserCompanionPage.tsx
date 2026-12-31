@@ -303,6 +303,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
     ?? writingTasks[0];
   const questionProgress = questions?.progress;
   const selectedResume = workspace.resumeOptions.find((item) => item.selected);
+  const [adoptedResumeName, setAdoptedResumeName] = useState("");
 
   useEffect(() => {
     let active = true;
@@ -454,7 +455,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
           </div>
           <a className="preparation-document-link" href={`/jobs/${id}?materials#documents`}>
             <strong>Manage documents</strong>
-            <span>{selectedResume?.name || "No résumé selected"}{continuation.letter?.hasBody && " · Cover letter saved"}</span>
+            <span>{adoptedResumeName || selectedResume?.name || "No résumé selected"}{continuation.letter?.hasBody && " · Cover letter saved"}</span>
           </a>
         </div>
         {questionProgress && saved === 0 && open === 0 && manual === 0 && !questions?.available && (
@@ -473,7 +474,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
             </div>
           </section>
         )}
-        {activity === "preparation" && <PreparationAlignment key={id} id={id} />}
+        {activity === "preparation" && <PreparationAlignment key={id} id={id} onAdopt={(name) => { setAdoptedResumeName(name); setMaterialRevision((revision) => revision + 1); }} />}
         <WritingSection jobId={id} destination={url} active={activity === "preparation"}
           readOnly={!workspace.answerEditingAllowed}
           capturedSnapshot={capturedSnapshot} discoveryStatus={discoveryStatus} onRetryDiscovery={loadPublishedQuestions}

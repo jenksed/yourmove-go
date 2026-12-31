@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { compareQueue, queueComparisonLabel, type QueueComparison } from "../career-alignment/queueComparison";
+import { fetchStudioEvidence, type StudioEvidenceRecord } from "../career/studioApi";
 import { fetchResumes, type ResumeItem } from "../resumes/api";
 import { AlignmentPanel } from "../career-alignment/AlignmentPanel";
 import { DiscoveryRunDetails, zeroResultSummary } from "./DiscoveryRunDetails";
@@ -149,12 +150,14 @@ function SourceStatus({ lastSuccess, lastAttempt, error }: Pick<DiscoveryBoard, 
 export function DiscoveryPage(): React.JSX.Element {
   const [previewMode, setPreviewMode] = useState<"alignment" | "posting">("alignment");
   const [resumeOptions, setResumeOptions] = useState<ResumeItem[]>([]);
-  const [lensOpen, setLensOpen] = useState(false);
-  const [resumeLens, setResumeLens] = useState(0);
+  const [evidenceOptions, setEvidenceOptions] = useState<StudioEvidenceRecord[]>([]);
+  const [lensScope, setLensScope] = useState("all");
+  const [lensEnabled, setLensEnabled] = useState(true);
+  const resumeLens = lensScope.startsWith("resume:") ? Number(lensScope.slice(7)) : 0;
+  const evidenceLens = lensScope.startsWith("evidence:") ? Number(lensScope.slice(9)) : 0;
   const [lensResults, setLensResults] = useState<QueueComparison[] | null>(null);
   const [lensError, setLensError] = useState("");
   const [lensBusy, setLensBusy] = useState(false);
-  const lensRequest = useRef<AbortController | null>(null);
   const [data, setData] = useState<DiscoveryResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string>("");
@@ -251,42 +254,57 @@ export function DiscoveryPage(): React.JSX.Element {
 
   const lensByPosting = new Map(lensResults?.map((result) => [result.id, result]));
   const resultById = new Map(sortedResults.map((result) => [result.id, result]));
-  const visibleResults = lensResults ? lensResults.flatMap((match) => {
-    const result = resultById.get(match.id);
-    return result ? [result] : [];
-  }) : sortedResults;
-
-  const clearLens = useCallback(() => {
-    lensRequest.current?.abort();
-    setLensResults(null);
-    setLensBusy(false);
-    setLensError("");
-  }, []);
+  const visibleResults = lensResults ? [
+    ...lensResults.flatMap((match) => {
+      const result = resultById.get(match.id);
+      return result ? [result] : [];
+    }),
+    ...sortedResults.filter((result) => !lensByPosting.has(result.id)),
+  ] : sortedResults;
 
   useEffect(() => {
     setOffset(0);
     setSelectedId(null);
-    clearLens();
-  }, [searchFilter, providerFilter, sourceScope, resultQuery, reviewFilter, sortKey, newOnly, clearLens]);
+  }, [searchFilter, providerFilter, sourceScope, resultQuery, reviewFilter, sortKey, newOnly, lensScope, lensEnabled]);
 
   useEffect(() => {
-    if (!lensOpen) return;
     let cancelled = false;
-    void fetchResumes().then((data) => {
-      if (!cancelled) setResumeOptions(data.resumes.filter((resume) => !resume.archived && !resume.isMaster).slice(0, 16));
-    }).catch(() => {
-      if (!cancelled) setLensError("Could not load local résumés.");
+    void Promise.allSettled([fetchResumes(), fetchStudioEvidence()]).then(([resumes, evidence]) => {
+      if (cancelled) return;
+      if (resumes.status === "fulfilled") {
+        setResumeOptions(resumes.value.resumes.filter((resume) => !resume.archived && !resume.isMaster).slice(0, 16));
+      }
+      if (evidence.status === "fulfilled") {
+        setEvidenceOptions(evidence.value.filter((record) => record.status === "reviewed"));
+      }
     });
     return () => { cancelled = true; };
-  }, [lensOpen]);
+  }, []);
 
-  useEffect(() => () => lensRequest.current?.abort(), []);
-
+  useEffect(() => {
+    setLensResults(null);
+    setLensError("");
+    if (!lensEnabled || reviewFilter !== "queue" || refreshing || sortedResults.length === 0) {
+      setLensBusy(false);
+      return;
+    }
+    const controller = new AbortController();
+    setLensBusy(true);
+    const timer = window.setTimeout(() => {
+      void compareQueue(resumeLens, evidenceLens, sortedResults.slice(0, 240).map((role) => role.id), controller.signal)
+        .then((result) => { if (!controller.signal.aborted) setLensResults(result); })
+        .catch((error: unknown) => {
+          if (!controller.signal.aborted) setLensError(error instanceof Error ? error.message : "Could not read your materials.");
+        })
+        .finally(() => { if (!controller.signal.aborted) setLensBusy(false); });
+    }, 160);
+    return () => { window.clearTimeout(timer); controller.abort(); };
+  }, [sortedResults, reviewFilter, lensEnabled, refreshing, resumeLens, evidenceLens]);
 
   const pageSize = 20;
   const currentOffset = Math.min(offset, Math.max(0, Math.floor((visibleResults.length - 1) / pageSize) * pageSize));
   const pageResults = visibleResults.slice(currentOffset, currentOffset + pageSize);
-  const selected = pageResults.find((result) => result.id === selectedId) ?? pageResults[0];
+  const selected = visibleResults.find((result) => result.id === selectedId) ?? pageResults[0];
   const activeSearch = searchById.get(searchFilter);
   const hasSearchResults = searchResults.length > 0;
 
@@ -306,27 +324,6 @@ export function DiscoveryPage(): React.JSX.Element {
     return [...groups.entries()];
   }, [links]);
 
-  const compareWithResume = async () => {
-    const request = new AbortController();
-    lensRequest.current?.abort();
-    lensRequest.current = request;
-    setLensBusy(true);
-    setLensError("");
-    try {
-      const result = await compareQueue(resumeLens, sortedResults.slice(0, 30).map((role) => role.id), request.signal);
-      if (request.signal.aborted) return;
-      setLensResults(result);
-      setOffset(0);
-      setSelectedId(null);
-      setPlacement(null);
-      setPreviewMode("alignment");
-    } catch (error) {
-      if (!request.signal.aborted) setLensError(error instanceof Error ? error.message : "Could not compare this queue.");
-    } finally {
-      if (!request.signal.aborted) setLensBusy(false);
-    }
-  };
-
   const runMutation = async (action: () => Promise<void>, reloadAfter = true) => {
     setMutationError("");
     try {
@@ -338,7 +335,6 @@ export function DiscoveryPage(): React.JSX.Element {
   };
 
   const checkSources = async (searchId?: number, force = false) => {
-    clearLens();
     setRefreshing(true);
     setRefreshResult(null);
     try {
@@ -767,26 +763,26 @@ export function DiscoveryPage(): React.JSX.Element {
                       <a href="/jobs#saved">Saved for Later</a>
                     </nav>
                   </div>
-                  {reviewFilter === "queue" && <details className="discovery-resume-lens" open={lensOpen} onToggle={(event) => {
-                    setLensOpen(event.currentTarget.open);
-                    if (!event.currentTarget.open) clearLens();
-                  }}>
-                    <summary>Explore with a résumé</summary>
-                    <div className="discovery-lens-controls">
-                      <label>Résumé
-                        <select value={resumeLens} onChange={(event) => { clearLens(); setResumeLens(Number(event.target.value)); }}>
-                          <option value={0}>Choose a document</option>
-                          {resumeOptions.map((resume) => <option key={resume.id} value={resume.id}>{resume.name}</option>)}
-                        </select>
-                      </label>
-                      <button type="button" className="button button-secondary" disabled={!resumeLens || !sortedResults.length || lensBusy || refreshing || importingId !== null}
-                        onClick={() => void compareWithResume()}>{lensBusy ? "Comparing…" : "Compare queue"}</button>
-                      {lensResults && <button type="button" className="button button-secondary" onClick={clearLens}>Clear comparison</button>}
+                  {reviewFilter === "queue" && <section className="navigator-strip" aria-label="Queue priority">
+                    <div className="navigator-modes">
+                      <button type="button" aria-pressed={lensEnabled} onClick={() => setLensEnabled(true)}>Career matches</button>
+                      <button type="button" aria-pressed={!lensEnabled} onClick={() => setLensEnabled(false)}>Search matches</button>
                     </div>
-                    <p className="small-muted" role="status">{lensError || (lensResults ?
-                      `Compared ${lensResults.length} of ${sortedResults.length} queued roles. Sorted by résumé excerpts.` :
-                      "Compare up to 30 roles from the current queue using one résumé.")}</p>
-                  </details>}
+                    {lensEnabled && <label htmlFor="navigator-scope">Explore with
+                      <select id="navigator-scope" value={lensScope} onChange={(event) => setLensScope(event.target.value)}>
+                        <option value="all">All local career materials</option>
+                        {resumeOptions.length > 0 && <optgroup label="Résumés">
+                          {resumeOptions.map((resume) => <option key={resume.id} value={`resume:${resume.id}`}>{resume.name}</option>)}
+                        </optgroup>}
+                        {evidenceOptions.length > 0 && <optgroup label="Reviewed experience">
+                          {evidenceOptions.map((record) => <option key={record.id} value={`evidence:${record.id}`}>{record.title}</option>)}
+                        </optgroup>}
+                      </select>
+                    </label>}
+                    {lensEnabled && <span className="navigator-status" role="status">{lensBusy ? "Comparing local evidence…" : lensError ||
+                      (lensResults && (lensResults.some((item) => item.related || item.evidence)
+                        ? `${lensResults.length} of ${sortedResults.length} roles compared` : "No strong excerpts found"))}</span>}
+                  </section>}
                   <div className="discovery-toolbar">
                     <input aria-label="Filter loaded results" type="search" placeholder="Filter title, employer or location"
                       value={resultQuery} onChange={(event) => setResultQuery(event.target.value)} />
@@ -804,7 +800,7 @@ export function DiscoveryPage(): React.JSX.Element {
                       <input type="checkbox" checked={newOnly} onChange={(event) => setNewOnly(event.target.checked)} />
                       Found today
                     </label>}
-                    {!lensResults && <select aria-label="Sort results" value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)}>
+                    {(reviewFilter !== "queue" || !lensEnabled) && <select aria-label="Sort results" value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)}>
                       <option value="relevance">Best role match</option>
                       <option value="firstObserved">First found</option>
                       <option value="lastObserved">Last seen</option>
@@ -860,6 +856,7 @@ export function DiscoveryPage(): React.JSX.Element {
                                 {result.review !== "unreviewed" && <span>{reviewLabel(result.review)}</span>}
                                 {result.opportunityId ? <span>In Fielddesk</span> : null}
                               </span>
+                              {lensByPosting.get(result.id)?.support && <span className="navigator-support"><strong>{lensByPosting.get(result.id)?.supportKind === "evidence" ? "Reviewed example" : "Posting asks"}</strong> {lensByPosting.get(result.id)?.support}</span>}
                             </button>
                           </li>
                         ))}
@@ -867,10 +864,10 @@ export function DiscoveryPage(): React.JSX.Element {
                       {visibleResults.length > pageSize && (
                         <nav className="discovery-pagination" aria-label="Result pages">
                           <button type="button" className="button button-secondary" disabled={currentOffset === 0 || importingId !== null}
-                            onClick={() => setOffset(currentOffset - pageSize)}>Previous</button>
+                            onClick={() => { setSelectedId(null); setOffset(currentOffset - pageSize); }}>Previous</button>
                           <span>{currentOffset + 1}–{currentOffset + pageResults.length} of {visibleResults.length}</span>
                           <button type="button" className="button button-secondary" disabled={currentOffset + pageSize >= visibleResults.length || importingId !== null}
-                            onClick={() => setOffset(currentOffset + pageSize)}>Next</button>
+                            onClick={() => { setSelectedId(null); setOffset(currentOffset + pageSize); }}>Next</button>
                         </nav>
                       )}
                     </div>
@@ -889,6 +886,11 @@ export function DiscoveryPage(): React.JSX.Element {
                           <span>{selected.publishedAt ? `Published ${formatDate(selected.publishedAt)}` : "Publication date unavailable"}</span>
                           <span>First found {firstFoundToday(selected) ? "today" : formatDate(selected.firstObserved)}</span>
                         </p>
+                        {lensByPosting.has(selected.id) && <dl className="navigator-brief">
+                          <div><dt>Evidence</dt><dd>{queueComparisonLabel(lensByPosting.get(selected.id)!)}{lensByPosting.get(selected.id)?.document && ` · ${lensByPosting.get(selected.id)?.document}`}</dd></div>
+                          {!!lensByPosting.get(selected.id)?.open && <div><dt>To check</dt><dd>{lensByPosting.get(selected.id)?.open} requirements without clear support or with thresholds to verify</dd></div>}
+                          {lensByPosting.get(selected.id)?.eligibility && <div><dt>Eligibility</dt><dd>{lensByPosting.get(selected.id)?.eligibility}</dd></div>}
+                        </dl>}
                         <div className="discovery-review-actions">
                           {selected.external ? (
                             <a className="button button-primary" href={selected.url} target="_blank" rel="noopener noreferrer">Open on {providerLabels.get(selected.provider)}</a>
@@ -896,20 +898,20 @@ export function DiscoveryPage(): React.JSX.Element {
                             <a className="button button-primary" href={`/jobs/${selected.opportunityId}?preparation`}>Open opportunity</a>
                           ) : (
                             <>
-                              <button className="button button-primary" type="button" disabled={importingId !== null || reviewingId !== null || refreshing}
+                              <button className="button button-primary" type="button" disabled={importingId !== null || reviewingId !== null || refreshing || lensBusy}
                                 onClick={() => handleImport(selected, true)}>
                                 {importingId === selected.id ? "Saving…" : "Add to Focus"}
                               </button>
-                              <button className="button button-secondary" type="button" disabled={importingId !== null || reviewingId !== null || refreshing}
+                              <button className="button button-secondary" type="button" disabled={importingId !== null || reviewingId !== null || refreshing || lensBusy}
                                 onClick={() => handleImport(selected, false)}>Save for later</button>
                             </>
                           )}
                           {!selected.opportunityId && selected.review === "dismissed" && (
-                            <button className="button button-secondary" type="button" disabled={reviewingId !== null || importingId !== null || refreshing}
+                            <button className="button button-secondary" type="button" disabled={reviewingId !== null || importingId !== null || refreshing || lensBusy}
                               onClick={() => handleReview(selected, "unreviewed")}>Return to queue</button>
                           )}
                           {!selected.opportunityId && selected.review !== "dismissed" && (
-                            <button className="button button-secondary" type="button" disabled={reviewingId !== null || importingId !== null || refreshing}
+                            <button className="button button-secondary" type="button" disabled={reviewingId !== null || importingId !== null || refreshing || lensBusy}
                               onClick={() => handleReview(selected, "dismissed")}>Dismiss</button>
                           )}
                         </div>

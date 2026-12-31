@@ -27,6 +27,12 @@ func initializeDiscovery(db *sql.DB) error {
 			review TEXT NOT NULL DEFAULT 'unreviewed' CHECK(review IN ('unreviewed','shortlisted','dismissed'))
 		)`,
 		`CREATE INDEX IF NOT EXISTS discovery_postings_source ON discovery_postings(source_id)`,
+		`CREATE TABLE IF NOT EXISTS job_preparation_evidence (
+			job_id INTEGER NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+			evidence_id INTEGER NOT NULL REFERENCES career_evidence(id) ON DELETE CASCADE,
+			revision INTEGER NOT NULL,
+			PRIMARY KEY(job_id, evidence_id)
+		)`,
 		`CREATE TABLE IF NOT EXISTS discovery_matches (
 			search_id INTEGER NOT NULL REFERENCES discovery_searches(id) ON DELETE CASCADE,
 			posting_id INTEGER NOT NULL REFERENCES discovery_postings(id) ON DELETE CASCADE,

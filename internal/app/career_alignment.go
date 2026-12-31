@@ -2,6 +2,9 @@ package app
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
+	"github.com/jenksed/yourmove-go/internal/platforms"
 	"net/http"
 	"regexp"
 	"slices"
@@ -12,11 +15,12 @@ import (
 const alignmentDocumentLimit = 16
 
 type alignmentReference struct {
-	ID      int64  `json:"id"`
-	Label   string `json:"label"`
-	Excerpt string `json:"excerpt"`
-	Phrase  string `json:"phrase"`
-	Mention bool   `json:"mention,omitempty"`
+	ID       int64  `json:"id"`
+	Label    string `json:"label"`
+	Excerpt  string `json:"excerpt"`
+	Phrase   string `json:"phrase"`
+	Mention  bool   `json:"mention,omitempty"`
+	Revision int64  `json:"revision,omitempty"`
 }
 
 type alignmentCriterion struct {
@@ -33,6 +37,7 @@ type alignmentRow struct {
 }
 
 type alignmentDocument struct {
+	Preferred  int            `json:"preferred"`
 	ID         int64          `json:"id"`
 	Name       string         `json:"name"`
 	State      string         `json:"state"`
@@ -41,16 +46,21 @@ type alignmentDocument struct {
 }
 
 type careerAlignment struct {
-	Documents        []alignmentDocument `json:"documents"`
-	Rows             []alignmentRow      `json:"rows"`
-	RecommendedID    int64               `json:"recommendedId,omitempty"`
-	OmittedDocuments int                 `json:"omittedDocuments"`
-	Location         string              `json:"location,omitempty"`
-	Arrangement      string              `json:"arrangement,omitempty"`
+	SelectedResumeID int64                  `json:"selectedResumeId"`
+	Pinned           []preparationReference `json:"pinned,omitempty"`
+	Editable         bool                   `json:"editable"`
+	Documents        []alignmentDocument    `json:"documents"`
+	Rows             []alignmentRow         `json:"rows"`
+	RecommendedID    int64                  `json:"recommendedId,omitempty"`
+	OmittedDocuments int                    `json:"omittedDocuments"`
+	Location         string                 `json:"location,omitempty"`
+	Arrangement      string                 `json:"arrangement,omitempty"`
 }
 
 var alignmentThreshold = regexp.MustCompile(`(?i)\b([0-9]+\+?\s*(years?|months?)|degree|certification|clearance|licen[sc]e)\b`)
 var alignmentLogistics = regexp.MustCompile(`(?i)\b(relocat(e|ion)|visa|sponsorship|work authori[sz]ation|eligible to work|in-office|on-site|onsite|hybrid|travel|work remotely|remote within|based in)\b`)
+var alignmentListOnly = regexp.MustCompile(`(?i)^(skills|technologies|tools|tooling|proficiencies|technical skills|stack)\s*:`)
+
 var alignmentNamedTerm = regexp.MustCompile(`\b[A-Z][A-Za-z0-9]{1,}\b`)
 var alignmentNegation = regexp.MustCompile(`(?i)\b(no experience|without experience|never used|no prior|not experienced|not familiar|learning|interested in|exposure to|without [[:alpha:]]+ experience)\b`)
 var alignmentDescriptionHeading = regexp.MustCompile(`(?i)^(compensation(\s+(&|and)\s+benefits)?|benefits|disclosures|equal opportunity|location|what you will do):?$`)
@@ -63,8 +73,10 @@ func alignmentCriteria(description string) []alignmentCriterion {
 		switch strings.TrimSuffix(strings.ToLower(strings.TrimSpace(line)), ":") {
 		case "what you need", "what you will need", "what you’ll need", "what we're looking for",
 			"what we’re looking for", "what you'll bring", "what you’ll bring", "what we look for",
-			"who you are", "minimum requirements", "basic qualifications":
+			"who you are", "minimum requirements", "basic qualifications", "minimum skills and experience", "required skills and experience":
 			line = "Requirements"
+		case "desirable skills, knowledge, and experience", "bonus points", "nice-to-have", "preferred experience":
+			line = "Preferred qualifications"
 		}
 		if alignmentDescriptionHeading.MatchString(strings.TrimSpace(line)) {
 			line = "Benefits"
@@ -94,8 +106,9 @@ func alignmentCriteria(description string) []alignmentCriterion {
 	for _, line := range lines {
 		line = strings.TrimSpace(line)
 		lower := strings.ToLower(line)
-		if len(line) <= 320 && alignmentLogistics.MatchString(line) &&
-			(strings.Contains(lower, "this role") || strings.Contains(lower, "this is a") || strings.Contains(lower, "must") || strings.Contains(lower, "sponsorship")) {
+		if len(line) <= 320 && (strings.HasPrefix(lower, "available locations:") || strings.HasPrefix(lower, "available location:") ||
+			alignmentLogistics.MatchString(line) &&
+				(strings.Contains(lower, "this role") || strings.Contains(lower, "this is a") || strings.Contains(lower, "must") || strings.Contains(lower, "sponsorship"))) {
 			if !slices.ContainsFunc(out, func(c alignmentCriterion) bool { return c.Text == strings.TrimSpace(strings.TrimLeft(line, "•-* ")) }) {
 				out = append(out, alignmentCriterion{line, "eligibility", true})
 			}
@@ -181,6 +194,10 @@ func alignmentFind(criterion alignmentCriterion, id int64, label string, passage
 				}
 			}
 		}
+		if score > 1 && (alignmentListOnly.MatchString(passage.text) ||
+			(len(strings.Fields(passage.text)) <= 8 && strings.Contains(passage.text, ","))) {
+			score = 1
+		}
 		if score > best {
 			best = score
 			hit = &alignmentReference{ID: id, Label: label, Excerpt: truncateBytesRune(passage.text, 480), Phrase: signal, Mention: score == 1}
@@ -211,6 +228,7 @@ func (a *App) compareCareerAlignment(ctx context.Context, description, location,
 		for _, entry := range reviewed {
 			if ref := alignmentFind(criterion, entry.record.ID, entry.record.Title, entry.passages); ref != nil {
 				if row.Evidence == nil || (row.Evidence.Mention && !ref.Mention) {
+					ref.Revision = entry.record.Revision
 					row.Evidence = ref
 				}
 				if !ref.Mention {
@@ -250,11 +268,21 @@ func (a *App) compareCareerAlignment(ctx context.Context, description, location,
 		if a.Documented != b.Documented {
 			return b.Documented - a.Documented
 		}
+		if a.Preferred != b.Preferred {
+			return b.Preferred - a.Preferred
+		}
 		return strings.Compare(a.State, b.State)
 	})
-	if len(result.Documents) > 0 && result.Documents[0].Documented >= 2 &&
-		(len(result.Documents) == 1 || result.Documents[0].Documented > result.Documents[1].Documented) {
-		result.RecommendedID = result.Documents[0].ID
+	if len(result.Documents) > 0 {
+		best := result.Documents[0]
+		next := alignmentDocument{}
+		if len(result.Documents) > 1 {
+			next = result.Documents[1]
+		}
+		if best.Documented >= 2 && best.Documented > next.Documented ||
+			best.Documented == 0 && best.Preferred >= 2 && best.Preferred > next.Preferred {
+			result.RecommendedID = best.ID
+		}
 	}
 	return result, nil
 }
@@ -263,8 +291,12 @@ func alignDocument(document alignmentDocument, passages []alignmentPassage) alig
 	for i := range document.Rows {
 		row := &document.Rows[i]
 		row.Document = alignmentFind(row.Criterion, document.ID, document.Name, passages)
-		if row.Document != nil && !row.Document.Mention && row.Criterion.Kind != "preferred" {
-			document.Documented++
+		if row.Document != nil && !row.Document.Mention {
+			if row.Criterion.Kind == "preferred" {
+				document.Preferred++
+			} else {
+				document.Documented++
+			}
 		}
 		if row.Evidence != nil && row.Document != nil {
 			docWords, evidenceWords := discoveryWords(row.Document.Excerpt), discoveryWords(row.Evidence.Excerpt)
@@ -278,69 +310,215 @@ func alignDocument(document alignmentDocument, passages []alignmentPassage) alig
 	return document
 }
 
-const alignmentQueueLimit = 30
+const alignmentQueueLimit = 240
 
 type alignmentQueueResult struct {
-	ID          int64 `json:"id"`
-	Related     int   `json:"related"`
-	Mentions    int   `json:"mentions"`
-	HasCriteria bool  `json:"hasCriteria"`
+	SupportKind string `json:"supportKind,omitempty"`
+	Preferred   int    `json:"preferred"`
+	covered     int
+	ID          int64  `json:"id"`
+	Related     int    `json:"related"`
+	Mentions    int    `json:"mentions"`
+	HasCriteria bool   `json:"hasCriteria"`
+	Document    string `json:"document,omitempty"`
+	Support     string `json:"support,omitempty"`
+	Evidence    int    `json:"evidence"`
+	Open        int    `json:"open"`
+	Eligibility string `json:"eligibility,omitempty"`
+}
+
+type navigatorDocument struct {
+	resume   Resume
+	passages []alignmentPassage
+}
+
+type navigatorEvidence struct {
+	entry    CareerEvidence
+	passages []alignmentPassage
+}
+
+// Read one bounded batch through the existing observation identity. Keep the
+// caller's queue order as a stable tie-break when evidence is equal.
+func (a *App) navigatorPostings(ctx context.Context, ids []int64) (map[int64]platforms.DiscoveredPosting, error) {
+	args := make([]any, len(ids))
+	for i, id := range ids {
+		args[i] = id
+	}
+	rows, err := a.db.QueryContext(ctx, `SELECT id,posting FROM discovery_postings WHERE id IN (`+
+		strings.TrimSuffix(strings.Repeat("?,", len(args)), ",")+`)`, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	postings := make(map[int64]platforms.DiscoveredPosting, len(ids))
+	for rows.Next() {
+		var id int64
+		var raw []byte
+		if err := rows.Scan(&id, &raw); err != nil {
+			return nil, err
+		}
+		var posting platforms.DiscoveredPosting
+		if err := json.Unmarshal(raw, &posting); err != nil {
+			return nil, fmt.Errorf("read Discovery observation: %w", err)
+		}
+		postings[id] = posting
+	}
+	return postings, rows.Err()
+}
+
+func navigatorComparison(id int64, posting platforms.DiscoveredPosting, docs []navigatorDocument, evidence []navigatorEvidence) alignmentQueueResult {
+	result := alignmentQueueResult{ID: id}
+	criteria := alignmentCriteria(posting.Metadata.Description)
+	criteriaRows := make([]alignmentRow, 0, len(criteria))
+	for _, criterion := range criteria {
+		row := alignmentRow{Criterion: criterion}
+		for _, entry := range evidence {
+			ref := alignmentFind(criterion, entry.entry.ID, entry.entry.Title, entry.passages)
+			if ref == nil {
+				continue
+			}
+			if row.Evidence == nil || !ref.Mention {
+				row.Evidence = ref
+			}
+			if !ref.Mention {
+				break
+			}
+		}
+		criteriaRows = append(criteriaRows, row)
+	}
+	best := alignmentDocument{Rows: criteriaRows}
+	tied := false
+	for _, doc := range docs {
+		candidate := alignDocument(alignmentDocument{ID: doc.resume.ID, Name: doc.resume.Name, Rows: slices.Clone(criteriaRows)}, doc.passages)
+		if candidate.Documented > best.Documented ||
+			(candidate.Documented == best.Documented && candidate.Preferred > best.Preferred) || best.ID == 0 {
+			best, tied = candidate, false
+		} else if candidate.Documented == best.Documented && candidate.Preferred == best.Preferred {
+			tied = true
+		}
+	}
+	if best.Documented+best.Preferred > 0 && !tied {
+		result.Document = best.Name
+	}
+	result.Related, result.Preferred = best.Documented, best.Preferred
+	examples := make(map[int64]bool)
+	for _, row := range best.Rows {
+		if row.Criterion.Kind == "eligibility" {
+			if result.Eligibility == "" {
+				result.Eligibility = truncateBytesRune(row.Criterion.Text, 160)
+			}
+			continue
+		}
+		result.HasCriteria = true
+		hasDocument := row.Document != nil && !row.Document.Mention
+		hasEvidence := row.Evidence != nil && !row.Evidence.Mention
+		if row.Criterion.Kind != "preferred" && (hasDocument || hasEvidence) {
+			result.covered++
+		}
+		if row.Document != nil && !row.Document.Mention && result.Support == "" {
+			result.Support = truncateBytesRune(row.Criterion.Text, 150)
+			result.SupportKind = "posting"
+		}
+		if row.Document != nil && row.Document.Mention {
+			result.Mentions++
+		}
+		if row.Evidence != nil && !row.Evidence.Mention && (row.Document == nil || row.Document.Mention || len(row.EvidenceAdds) > 0) {
+			examples[row.Evidence.ID] = true
+			if result.Support == "" {
+				result.Support = row.Evidence.Label
+				result.SupportKind = "evidence"
+			}
+		}
+		if (!hasDocument && !hasEvidence && row.Criterion.Kind != "preferred") || row.Criterion.Verify {
+			result.Open++
+		}
+	}
+	result.Evidence = len(examples)
+	if result.Eligibility == "" {
+		result.Eligibility = posting.Location
+	}
+	return result
 }
 
 func (a *App) careerAlignmentQueueAPI(w http.ResponseWriter, r *http.Request) {
 	var input struct {
 		ResumeID   int64   `json:"resumeId"`
+		EvidenceID int64   `json:"evidenceId"`
 		PostingIDs []int64 `json:"postingIds"`
 	}
-	if !decodeOpportunityJSON(w, r, 4<<10, &input) {
+	if !decodeOpportunityJSON(w, r, 16<<10, &input) {
 		return
 	}
-	if input.ResumeID <= 0 || len(input.PostingIDs) == 0 || len(input.PostingIDs) > alignmentQueueLimit {
-		writeOpportunityError(w, http.StatusBadRequest, "Choose a résumé and up to 30 postings.")
+	if input.ResumeID < 0 || input.EvidenceID < 0 || (input.ResumeID > 0 && input.EvidenceID > 0) ||
+		len(input.PostingIDs) == 0 || len(input.PostingIDs) > alignmentQueueLimit {
+		writeOpportunityError(w, http.StatusBadRequest, "Choose one scope and up to 240 postings.")
 		return
 	}
-	resume, err := a.resumeByID(input.ResumeID)
+	resumes, err := a.allResumes()
 	if handleDiscoveryStoreError(w, err) {
 		return
 	}
-	if resume.IsMaster || resume.ArchivedAt != "" {
-		writeOpportunityError(w, http.StatusBadRequest, "Choose an active application résumé.")
+	var docs []navigatorDocument
+	for _, resume := range resumes {
+		if resume.IsMaster || resume.ArchivedAt != "" || input.EvidenceID > 0 || (input.ResumeID > 0 && input.ResumeID != resume.ID) {
+			continue
+		}
+		if len(docs) == alignmentDocumentLimit || r.Context().Err() != nil {
+			break
+		}
+		text, err := a.extractResumeText(resume)
+		if err == nil && strings.TrimSpace(text) != "" {
+			docs = append(docs, navigatorDocument{resume, alignmentPassages(text)})
+		}
+	}
+	if input.ResumeID > 0 && len(docs) == 0 {
+		writeOpportunityError(w, http.StatusUnprocessableEntity, "That résumé is unavailable or unreadable.")
 		return
 	}
-	text, err := a.extractResumeText(resume)
-	if err != nil || strings.TrimSpace(text) == "" {
-		writeOpportunityError(w, http.StatusUnprocessableEntity, "That résumé could not be read. Choose another document.")
+	reviewed, err := careerReviewedEvidence(a)
+	if handleDiscoveryStoreError(w, err) {
 		return
 	}
-	passages := alignmentPassages(text)
-	results := make([]alignmentQueueResult, 0, len(input.PostingIDs))
+	var evidence []navigatorEvidence
+	if input.ResumeID == 0 {
+		for i := len(reviewed) - 1; i >= 0 && len(evidence) < 24; i-- {
+			entry := reviewed[i]
+			if input.EvidenceID == 0 || input.EvidenceID == entry.ID {
+				evidence = append(evidence, navigatorEvidence{entry, alignmentPassages(entry.Actions)})
+			}
+		}
+	}
+	if input.EvidenceID > 0 && len(evidence) == 0 {
+		writeOpportunityError(w, http.StatusConflict, "That Career Evidence record is no longer reviewed.")
+		return
+	}
+	postings, err := a.navigatorPostings(r.Context(), input.PostingIDs)
+	if handleDiscoveryStoreError(w, err) {
+		return
+	}
+	results := make([]alignmentQueueResult, 0, len(postings))
 	for _, id := range input.PostingIDs {
 		if r.Context().Err() != nil {
 			return
 		}
-		posting, _, err := a.discoveryPosting(r.Context(), id)
-		if handleDiscoveryStoreError(w, err) {
-			return
+		posting, exists := postings[id]
+		if !exists {
+			continue
 		}
-		var rows []alignmentRow
-		for _, criterion := range alignmentCriteria(posting.Metadata.Description) {
-			rows = append(rows, alignmentRow{Criterion: criterion})
-		}
-		document := alignDocument(alignmentDocument{ID: resume.ID, Name: resume.Name, Rows: rows}, passages)
-		result := alignmentQueueResult{ID: id, Related: document.Documented}
-		for _, row := range document.Rows {
-			result.HasCriteria = result.HasCriteria || row.Criterion.Kind != "eligibility"
-			if row.Document != nil && row.Document.Mention {
-				result.Mentions++
-			}
-		}
-		results = append(results, result)
+		delete(postings, id)
+		results = append(results, navigatorComparison(id, posting, docs, evidence))
 	}
 	slices.SortStableFunc(results, func(a, b alignmentQueueResult) int {
+		if a.covered != b.covered {
+			return b.covered - a.covered
+		}
 		if a.Related != b.Related {
 			return b.Related - a.Related
 		}
-		return b.Mentions - a.Mentions
+		if a.Preferred != b.Preferred {
+			return b.Preferred - a.Preferred
+		}
+		return b.Evidence - a.Evidence
 	})
 	writeDiscoveryJSON(w, results)
 }
@@ -352,6 +530,7 @@ func (a *App) careerAlignmentAPI(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var description, location, arrangement string
+	var saved Job
 	if r.PathValue("kind") == "discovery" {
 		posting, _, lookupErr := a.discoveryPosting(r.Context(), id)
 		err = lookupErr
@@ -360,6 +539,7 @@ func (a *App) careerAlignmentAPI(w http.ResponseWriter, r *http.Request) {
 		job, lookupErr := a.jobByID(id)
 		err = lookupErr
 		description = job.Description
+		saved = job
 	} else {
 		writeOpportunityError(w, http.StatusNotFound, "Posting not found.")
 		return
@@ -370,6 +550,14 @@ func (a *App) careerAlignmentAPI(w http.ResponseWriter, r *http.Request) {
 	result, err := a.compareCareerAlignment(r.Context(), description, location, arrangement)
 	if handleDiscoveryStoreError(w, err) {
 		return
+	}
+	if saved.ID > 0 {
+		result.SelectedResumeID = saved.SelectedResumeID
+		result.Editable = !saved.IsTerminal()
+		result.Pinned, err = a.preparationReferences(r.Context(), saved.ID)
+		if handleDiscoveryStoreError(w, err) {
+			return
+		}
 	}
 	writeDiscoveryJSON(w, result)
 }

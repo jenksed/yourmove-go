@@ -458,7 +458,14 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await waitFor(() => trusted.getURL() === `${backendURL}/resumes` && !trusted.isLoadingMainFrame(), "document library");
   await fielddesk();
   await resume(applicationTitle, nextStep);
-  await waitFor(() => evalDesk("document.body.innerText.includes('3 local drafts, 1 without a saved draft')"), "switch-back question progress");
+  await waitFor(() => evalDesk(`(() => {
+    const status = document.querySelector(".preparation-status")?.innerText ?? "";
+    return status.includes("3 local drafts, 0 without a saved draft") &&
+      status.includes("1 to check on the employer site");
+  })()`), "switch-back question progress and manual item");
+  const returned = await request(job + "/questions");
+  assert.deepEqual(returned.progress, { saved: 3, open: 0, manual: 1 });
+  assert.ok(returned.questions.some(q => q.label === outstandingPrompt && q.value === ""));
   if (process.env.YOURMOVE_SCREENSHOT_DIR) {
     await toolbarView.webContents.executeJavaScript("document.querySelector('#fielddesk').click()");
     await waitFor(() => trusted.getURL() === `${backendURL}/jobs` && !trusted.isLoadingMainFrame());

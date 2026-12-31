@@ -6,7 +6,7 @@ Horizon adds a local Discovery workspace upstream of Fielddesk. An applicant can
 
 The initial checkout was M4X `d2ec450`. PR #26's content tip `15a4dcd`, M4X `d2ec450`, VT-01A `67737fb` and FC-01B `7354afb` are successive ancestors. Remote main's PR #26 merge `6a33aac` has the same tree as `15a4dcd`. Horizon joined that merge history to FC-01B with the tree-preserving merge `0cd815b194ca3301ef44bd9ad48366e1af21438d`. The development branch is `initiative/horizon` in its own worktree. The unrelated local Codex config edits in the M4X and VT-01A worktrees remained there.
 
-The FC-01B packaged owner walkthrough and VT-01A owner/package acceptance are pending. A controlled Electron qualification on both the reconciled baseline and the Horizon build reached capture, draft retention, authorized fixture Fill, existing-value protection and zero submissions. Both runs then timed out on the fixture's switch-back question-progress assertion. Treat that checkpoint and subsequent cases in that fixture as unqualified.
+The FC-01B packaged owner walkthrough and VT-01A owner/package acceptance remain pending. Horizon III reproduced the controlled Electron switch-back timeout. The fixture expected an undrafted writing task where the current classifier correctly reported a manual item. The revised fixture asserts three saved drafts, zero open writing drafts and one manual item, and checks that the manual answer is blank. The controlled switch-back and fresh-process restart passed after a retry. One run previously stopped at the toolbar draft-notice layout assertion. This evidence applies to the synthetic Electron fixture.
 
 ## Operation and authority
 
@@ -34,6 +34,16 @@ Discovery and Preparation call the same protected, local Go comparison. Discover
 Go uses the Opportunity Review requirement extractor, verified résumé byte and text extraction, and reviewed Career Evidence. It compares each detected requirement with individual résumé excerpts and reviewed action excerpts. One shared named term is displayed as a mention. Stronger wording overlap can rank a document as a starting point when it has related excerpts for at least two detected requirements and leads the other documents. Ties and missing signals withhold a recommendation. Work eligibility and thresholds such as years, credentials, or licences require the applicant's review. Role-title search relevance remains separate from the comparison.
 
 The résumé lens uses the same wording rules to sort up to 30 roles from the current queue and retains the selected résumé on the detail view. Normal comparison reads up to 16 active application documents. Master and archived résumés are excluded. The feature has no new database, external model or résumé parser. Excerpts and support counts describe the available text. They cannot verify qualifications, infer geography preferences, understand all paraphrases, or establish that a posting's requirement section was complete.
+
+## Career Navigator
+
+Horizon III starts the current review queue in Career matches. The browser submits a bounded set of existing observation IDs. Go loads those observations in one query, prepares document text and reviewed action excerpts once per request, and orders the result by supported criteria. The queue can use all compared local materials, one résumé, or one reviewed Career Evidence record. Ordinary search ordering remains available. The comparison is limited to the first 240 roles in the current search view and does not hide the remaining roles. The all-materials view uses up to 16 readable active application résumés and 24 recent reviewed evidence records. A single reviewed example can be chosen explicitly outside that window. There is no result cache or background indexing.
+
+The ranking counts a required criterion once even when both kinds of source support it. Preferred criteria and evidence examples remain separately visible. Bare skills list overlap is only a mention. Detected employer eligibility wording is shown separately from the evidence used to order the queue. Missing text, incomplete extraction, split requirements, or paraphrases can leave a role with little signal. Employment eligibility and applicant suitability remain decisions for the applicant.
+
+Preparation uses the existing job résumé writer with an expected-current selection and terminal-job guard. Explicitly kept Career Evidence is a job reference to an exact reviewed revision. Reopened or changed revisions stay visible as stale references without showing draft text. Removing a reference leaves the source material intact. These actions do not modify saved drafts or authorize transfer.
+
+Cloudflare, GitLab, Canonical and Datadog appear as opt-in board suggestions. They use the existing public Greenhouse adapter and require explicit watch selection. This widens the available catalog without changing which sources an existing applicant watches.
 
 ## Provider capability matrix
 
