@@ -6,12 +6,14 @@ import { BrowserCompanionPage } from "./features/application-workspace/BrowserCo
 import { WorkspacePage } from "./features/application-workspace/WorkspacePage";
 import { OpportunitiesPage } from "./features/opportunities/OpportunitiesPage";
 import { ResumesPage } from "./features/resumes/ResumesPage";
+import { DiscoveryPage } from "./features/discovery/DiscoveryPage";
 import { applyStoredTheme } from "./shared/theme";
 import "./shared/quiet-ink.css";
 import "./features/opportunities/opportunities.css";
 import "./features/application-workspace/workspace.css";
 import "./features/resumes/resumes.css";
 import "./features/career/career.css";
+import "./features/discovery/discovery.css";
 import "./shared/fielddesk.css";
 
 applyStoredTheme();
@@ -45,7 +47,8 @@ const legacyJobPage =
 function isJobWorkspace(p: string): boolean {
   return /^\/jobs\/\d+(?:\/)?$/.test(p);
 }
-const Page = path === "/workspace-companion" ? BrowserCompanionPage :
+const Page = path === "/discovery" || path === "/discovery/" ? DiscoveryPage :
+  path === "/workspace-companion" ? BrowserCompanionPage :
   careerDiscoveryEnabled && (path === "/career/studio" || path.startsWith("/career/studio/"))
     ? StudioPage
     : careerDiscoveryEnabled && (path === "/career" || path.startsWith("/career/"))

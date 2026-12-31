@@ -45,6 +45,12 @@ func postingURLIdentity(normalized string) string {
 	if identity, err := platforms.LinkedInPostingIdentity(normalized); err == nil {
 		return "linkedin:" + identity.PostingID
 	}
+	if identity, err := platforms.DiscoveryPostingIdentity(normalized); err == nil {
+		if identity.Provider == "personio" {
+			identity.Region = "" // Language is a view of the same position.
+		}
+		return "ats:" + strings.Join([]string{identity.Provider, identity.Region, identity.Board, identity.PostingID}, ":")
+	}
 	return normalized
 }
 

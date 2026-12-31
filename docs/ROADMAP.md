@@ -145,6 +145,10 @@ The acceptance journeys below are proposed release evidence. Use isolated synthe
 
 **Acceptance.** An intended applicant on the advertised build can work through §7 after a gap and an update, explain why an item is due, open the right historical file, ask a follow-up that refers to the role just discussed, correct a misheard date and distinguish what was saved, observed in a field, and personally reported. The direct journey also works with optional services disabled. Owner sign-off applies to the exact artifact, scope and observed limitations.
 
+### Horizon · Discover a relevant role and start preparation
+
+Horizon is an integrated Electron candidate that extends the existing Go posting architecture into federated, locally saved job discovery. A saved search runs across compatible public sources and watched employers. Results show where and when they were observed, and an explicit import opens the existing Preparation workflow. This candidate adds an upstream entry point to the roadmap without changing the release sequence or acceptance gates. The owner walkthrough and distribution qualification remain open. [Architecture and provider coverage](architecture/HORIZON_DISCOVERY.md)
+
 ## 6. Release dependencies and sequencing
 
 | What must come first | What it unlocks | Work that can proceed independently |

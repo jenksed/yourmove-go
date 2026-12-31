@@ -22,6 +22,7 @@ const desktopShellCSS = `
 `;
 const shellRoutes = {
   fielddesk: "/jobs",
+  discovery: "/discovery",
   evidence: "/career-evidence",
   writing: "/answer-library",
   documents: "/resumes",

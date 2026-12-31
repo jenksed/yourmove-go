@@ -1,3 +1,4 @@
+import type { DiscoveryBoard } from "../discovery/api";
 // Narrow React -> Go JSON transport for the Opportunities slice.
 // Go remains authoritative for validation, IDs, stages, and persistence.
 
@@ -132,7 +133,7 @@ export async function addOpportunity(
   focus = false,
   company = "",
   description = "",
-): Promise<{ id: number; added: boolean; duplicate: boolean }> {
+): Promise<{ id: number; added: boolean; duplicate: boolean; watchBoard?: DiscoveryBoard | null }> {
   const response = await fetch("/api/opportunities", {
     method: "POST",
     headers: { "Content-Type": "application/json", Accept: "application/json" },
@@ -143,6 +144,7 @@ export async function addOpportunity(
     id: number;
     added: boolean;
     duplicate: boolean;
+    watchBoard?: DiscoveryBoard | null;
   };
 }
 

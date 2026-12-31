@@ -26,6 +26,7 @@ func TeamtailorPostingIdentity(raw string) (PostingIdentity, error) {
 }
 
 type teamtailorItem struct {
+	Published   string `xml:"pubDate"`
 	Title       string `xml:"title"`
 	Description string `xml:"description"`
 	Link        string `xml:"link"`
@@ -46,8 +47,7 @@ func fetchTeamtailor(ctx context.Context, client *http.Client, raw string) (Meta
 	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
 	defer cancel()
 	for page := 0; page < 2; page++ {
-		endpoint := fmt.Sprintf("https://%s/jobs.rss?offset=%d&per_page=100", identity.Board, page*100)
-		data, err := readPublicJobFeed(ctx, client, endpoint)
+		data, err := fetchTeamtailorPage(ctx, client, identity.Board, page)
 		if err != nil {
 			return Metadata{}, err
 		}
@@ -64,38 +64,61 @@ func fetchTeamtailor(ctx context.Context, client *http.Client, raw string) (Meta
 	}
 	return Metadata{}, fmt.Errorf("Teamtailor posting absent from bounded public feed")
 }
-func extractTeamtailorMetadata(data []byte, identity PostingIdentity) (Metadata, int, bool, error) {
+func fetchTeamtailorPage(ctx context.Context, client *http.Client, board string, page int) ([]byte, error) {
+	endpoint := fmt.Sprintf("https://%s/jobs.rss?offset=%d&per_page=100", board, page*100)
+	return readPublicJobFeed(ctx, client, endpoint)
+}
+
+type teamtailorChannel struct {
+	Title string           `xml:"title"`
+	Items []teamtailorItem `xml:"item"`
+}
+
+func parseTeamtailorFeed(data []byte) (teamtailorChannel, error) {
 	if len(data) > maxPostingResponse {
-		return Metadata{}, 0, false, fmt.Errorf("Teamtailor feed exceeds limit")
+		return teamtailorChannel{}, fmt.Errorf("Teamtailor feed exceeds limit")
 	}
 	var feed struct {
-		XMLName xml.Name `xml:"rss"`
-		Channel struct {
-			Title string           `xml:"title"`
-			Items []teamtailorItem `xml:"item"`
-		} `xml:"channel"`
+		XMLName xml.Name           `xml:"rss"`
+		Channel *teamtailorChannel `xml:"channel"`
 	}
 	if err := xml.Unmarshal(data, &feed); err != nil {
+		return teamtailorChannel{}, err
+	}
+	if feed.Channel == nil {
+		return teamtailorChannel{}, fmt.Errorf("Teamtailor feed has no channel")
+	}
+	return *feed.Channel, nil
+}
+
+func extractTeamtailorMetadata(data []byte, identity PostingIdentity) (Metadata, int, bool, error) {
+	channel, err := parseTeamtailorFeed(data)
+	if err != nil {
 		return Metadata{}, 0, false, err
 	}
 	var selected *teamtailorItem
-	for i := range feed.Channel.Items {
-		item := &feed.Channel.Items[i]
+	for i := range channel.Items {
+		item := &channel.Items[i]
 		got, err := TeamtailorPostingIdentity(item.Link)
 		if err == nil && got == identity {
 			if selected != nil {
-				return Metadata{}, len(feed.Channel.Items), false, fmt.Errorf("ambiguous Teamtailor posting identity")
+				return Metadata{}, len(channel.Items), false, fmt.Errorf("ambiguous Teamtailor posting identity")
 			}
 			selected = item
 		}
 	}
-	count := len(feed.Channel.Items)
+	count := len(channel.Items)
 	if selected == nil {
 		return Metadata{}, count, false, nil
 	}
+	metadata, err := teamtailorMetadata(*selected, channel.Title, identity)
+	return metadata, count, err == nil, err
+}
+
+func teamtailorMetadata(selected teamtailorItem, company string, identity PostingIdentity) (Metadata, error) {
 	canonical := descriptionText(selected.Description)
 	if strings.TrimSpace(selected.Title) == "" || canonical == "" {
-		return Metadata{}, count, false, fmt.Errorf("Teamtailor posting lacks readable title or description")
+		return Metadata{}, fmt.Errorf("Teamtailor posting lacks readable title or description")
 	}
 	locations := []string{}
 	for _, location := range selected.Locations {
@@ -113,14 +136,14 @@ func extractTeamtailorMetadata(data []byte, identity PostingIdentity) (Metadata,
 	case "none":
 		workplace = "OnSite"
 	}
-	metadata := Metadata{Title: workablePublicText(selected.Title), Company: workablePublicText(feed.Channel.Title), Description: canonical}
+	metadata := Metadata{Title: workablePublicText(selected.Title), Company: workablePublicText(company), Description: canonical}
 	if len(metadata.Title) > 200 || len(metadata.Company) > 200 {
-		return Metadata{}, count, false, fmt.Errorf("public posting title or employer exceeds 200 bytes")
+		return Metadata{}, fmt.Errorf("public posting title or employer exceeds 200 bytes")
 	}
 	source, err := SealPostingSource(PostingSource{Version: PostingSourceFormatVersion, Identity: identity, DescriptionHTML: selected.Description, Location: strings.Join(locations, "; "), WorkplaceType: workplace}, canonical)
 	if err != nil {
-		return Metadata{}, count, false, err
+		return Metadata{}, err
 	}
 	metadata.Source = AvailablePostingSource(source)
-	return completeMetadata(metadata), count, true, nil
+	return completeMetadata(metadata), nil
 }

@@ -89,6 +89,9 @@ func New(config Config) (*App, error) {
 	if err := indexUnindexedAnswerLibraryEntries(config.DB); err != nil {
 		return nil, fmt.Errorf("initialize Answer Library search index: %w", err)
 	}
+	if err := seedDiscovery(config.DB); err != nil {
+		return nil, fmt.Errorf("initialize Discovery sources: %w", err)
+	}
 	a := &App{
 		db: config.DB, resumeDir: config.ResumeDir, resources: resources,
 		pickResume: config.PickResume, chooseExportPath: config.ChooseExportPath,

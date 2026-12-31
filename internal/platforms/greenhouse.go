@@ -56,10 +56,12 @@ func parseGreenhouseURL(rawURL string) (board, jobID string, err error) {
 }
 
 type greenhouseJob struct {
-	ID       json.RawMessage `json:"id"`
-	Title    string          `json:"title"`
-	Content  json.RawMessage `json:"content"`
-	Location json.RawMessage `json:"location"`
+	Updated   string          `json:"updated_at"`
+	Published string          `json:"first_published"`
+	ID        json.RawMessage `json:"id"`
+	Title     string          `json:"title"`
+	Content   json.RawMessage `json:"content"`
+	Location  json.RawMessage `json:"location"`
 }
 
 func fetchGreenhouse(ctx context.Context, client *http.Client, board, jobID string) (Metadata, error) {
@@ -77,6 +79,10 @@ func extractGreenhouseMetadata(data []byte, board, requestedID string) (Metadata
 	if err := json.Unmarshal(data, &posting); err != nil {
 		return Metadata{}, fmt.Errorf("decode Greenhouse posting: %w", err)
 	}
+	return greenhouseMetadata(posting, board, requestedID)
+}
+
+func greenhouseMetadata(posting greenhouseJob, board, requestedID string) (Metadata, error) {
 	if strings.TrimSpace(posting.Title) == "" {
 		return Metadata{}, fmt.Errorf("Greenhouse posting has no title")
 	}
