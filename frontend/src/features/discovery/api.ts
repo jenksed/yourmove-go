@@ -42,6 +42,7 @@ export interface DiscoveryProvider {
 export interface DiscoveryMatch {
   searchId: number;
   reasons: string[];
+  relevance: number;
   firstMatched: string;
 }
 
@@ -207,11 +208,12 @@ export async function reviewDiscoveryResult(id: number, review: string): Promise
 
 export async function importDiscoveryResult(
   id: number,
-): Promise<{ opportunityId: number; duplicate: boolean }> {
+  focus: boolean,
+): Promise<{ opportunityId: number; duplicate: boolean; attention: "focus" | "saved" | "history" }> {
   const response = await fetch("/api/discovery/import", {
     method: "POST",
     headers: jsonHeaders(),
-    body: JSON.stringify({ id }),
+    body: JSON.stringify({ id, focus }),
   });
-  return readJson<{ opportunityId: number; duplicate: boolean }>(response);
+  return readJson<{ opportunityId: number; duplicate: boolean; attention: "focus" | "saved" | "history" }>(response);
 }

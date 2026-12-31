@@ -229,6 +229,8 @@ export function OpportunitiesPage(): React.JSX.Element {
         setStage("closed");
       } else if (window.location.hash === "#focus") {
         setAttention("focus");
+      } else if (window.location.hash === "#saved") {
+        setAttention("saved");
       }
     };
     applyPlacementHash();

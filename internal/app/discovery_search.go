@@ -234,3 +234,39 @@ func (s discoverySearch) matches(posting platforms.DiscoveredPosting, first, now
 	}
 	return reasons, ""
 }
+
+// Rank the strongest persisted role evidence. Match reasons are read here to
+// support existing match rows without rewriting applicant searches or reviews.
+func discoveryRoleRelevance(title string, reasons []string) int {
+	title = discoveryWords(title)
+	role := strings.TrimSpace(title)
+	for {
+		word, rest, found := strings.Cut(role, " ")
+		switch word {
+		case "senior", "sr", "junior", "jr", "staff", "principal", "lead", "associate":
+			if found {
+				role = rest
+				continue
+			}
+		}
+		break
+	}
+	role = " " + role + " "
+	score := 0
+	for _, reason := range reasons {
+		if term, ok := strings.CutPrefix(reason, "Title: "); ok {
+			phrase := discoveryWords(term)
+			switch {
+			case title == phrase:
+				return 4
+			case strings.HasPrefix(role, phrase):
+				score = max(score, 3)
+			case strings.Contains(title, phrase):
+				score = max(score, 2)
+			}
+		} else if strings.HasPrefix(reason, "Description: ") {
+			score = max(score, 1)
+		}
+	}
+	return score
+}

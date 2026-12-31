@@ -98,9 +98,9 @@
   border-color: var(--color-border-strong);
 }
 .discovery-toolbar { display: flex; flex-wrap: wrap; gap: 7px; }
-.discovery-toolbar input { flex: 1 1 230px; }
+.discovery-toolbar input[type="search"] { flex: 1 1 230px; }
 .discovery-toolbar select { flex: 0 1 auto; }
-.discovery-toolbar :is(input, select), .discovery-search-bar select {
+.discovery-toolbar :is(input[type="search"], select), .discovery-search-bar select {
   min-width: 0;
   min-height: 36px;
   background: var(--color-surface);
@@ -208,3 +208,17 @@
 .discovery-run-source > span { color: var(--color-muted); }
 .discovery-run-source > .discovery-error-text { color: var(--color-danger); }
 .discovery-run-source > ul { margin-top: 4px; }
+
+.discovery-review-tabs button span {
+  margin-inline-start: 4px;
+  font-weight: 550;
+  color: var(--color-muted);
+  font-variant-numeric: tabular-nums;
+}
+.discovery-match-strength { color: var(--color-primary); font-weight: 660; }
+.discovery-today { padding-inline: 4px; min-height: 36px; white-space: nowrap; }
+.discovery-review-notice { margin: 0 0 8px; font-size: 13px; color: var(--color-muted); }
+.discovery-review-notice:empty { margin: 0; }
+.discovery-fielddesk-links { display: flex; flex-wrap: wrap; gap: 8px 14px; margin-inline-start: auto; font-size: 13px; }
+.discovery-placement { padding-top: 8px; }
+.discovery-placement-status { color: var(--color-primary); font-weight: 680; font-size: 13px; }

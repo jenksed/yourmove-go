@@ -15,7 +15,7 @@ import {
   type RefreshResult,
 } from "./api";
 
-type ReviewFilter = "active" | "new" | "all" | "unreviewed" | "shortlisted" | "dismissed";
+type ReviewFilter = "queue" | "dismissed" | "all";
 type SortKey = "relevance" | "firstObserved" | "publishedAt" | "updatedAt" | "lastObserved";
 
 interface SearchForm {
@@ -107,6 +107,26 @@ function criteriaSummary(search: DiscoverySearch): string {
   return parts.length > 0 ? parts.join(" · ") : "No criteria yet";
 }
 
+function reviewLane(result: DiscoveryResult): "queue" | "dismissed" | "fielddesk" {
+  if (result.opportunityId) return "fielddesk";
+  if (result.review === "dismissed") return "dismissed";
+  return "queue";
+}
+
+function strongestMatch(result: DiscoveryResult, searchId: number): number {
+  return result.matches.reduce((best, match) =>
+    !searchId || match.searchId === searchId ? Math.max(best, match.relevance ?? 0) : best, -1);
+}
+
+function relevanceLabel(score: number): string {
+  if (score === 4) return "Exact title";
+  if (score === 3) return "Title starts with role";
+  if (score === 2) return "Title phrase";
+  if (score === 1) return "Description match";
+  if (score === 0) return "Filters matched";
+  return "Outside current searches";
+}
+
 function reviewLabel(review: string): string {
   if (review === "shortlisted") return "Shortlisted";
   if (review === "dismissed") return "Dismissed";
@@ -143,13 +163,17 @@ export function DiscoveryPage(): React.JSX.Element {
   const [boardEnabled, setBoardEnabled] = useState<boolean>(true);
   const [addingBoard, setAddingBoard] = useState<boolean>(false);
   const [addingSuggestionId, setAddingSuggestionId] = useState<string>("");
-  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("active");
+  const [reviewFilter, setReviewFilter] = useState<ReviewFilter>("queue");
+  const [newOnly, setNewOnly] = useState(false);
+  const [reviewNotice, setReviewNotice] = useState("");
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [offset, setOffset] = useState(0);
   const previewRef = useRef<HTMLElement>(null);
   const [sortKey, setSortKey] = useState<SortKey>("relevance");
   const [reviewingId, setReviewingId] = useState<number | null>(null);
   const [importingId, setImportingId] = useState<number | null>(null);
+  const importPending = useRef(false);
+  const [placement, setPlacement] = useState<{ title: string; company: string; id: number; destination: string; duplicate: boolean } | null>(null);
   const dataRef = useRef<DiscoveryResponse | null>(null);
   dataRef.current = data;
 
@@ -190,42 +214,45 @@ export function DiscoveryPage(): React.JSX.Element {
 
   const providerLabels = new Map(providers.map(({ id, label }) => [id, label]));
 
-  const visibleResults = useMemo(() => results.filter((result) => {
-    if (searchFilter && !result.matches.some((match) => match.searchId === searchFilter)) return false;
+  const searchResults = useMemo(() => results.filter((result) =>
+    !searchFilter || result.matches.some((match) => match.searchId === searchFilter)), [results, searchFilter]);
+  const laneCounts = { queue: 0, fielddesk: 0, dismissed: 0, all: searchResults.length };
+  for (const result of searchResults) laneCounts[reviewLane(result)]++;
+
+  const visibleResults = useMemo(() => searchResults.filter((result) => {
     if (providerFilter && result.provider !== providerFilter) return false;
     if (sourceScope === "boards" && result.external) return false;
     if (sourceScope === "feed" && !result.external) return false;
     const query = resultQuery.trim().toLocaleLowerCase();
     if (query && ![result.title, result.company, result.location, result.workplace, result.salary]
       .some((value) => value?.toLocaleLowerCase().includes(query))) return false;
-    if (reviewFilter === "new") return result.review === "unreviewed" && firstFoundToday(result);
-    if (reviewFilter === "active") return result.review !== "dismissed";
-    return reviewFilter === "all" || result.review === reviewFilter;
+    if (reviewFilter === "queue" && newOnly && !firstFoundToday(result)) return false;
+    return reviewFilter === "all" || reviewLane(result) === reviewFilter;
   }).sort((a, b) => {
     if (sortKey === "relevance") {
-      const score = (result: DiscoveryResult) => (result.matches ?? []).reduce((total, match) =>
-        total + (searchFilter && match.searchId !== searchFilter ? 0 : (match.reasons ?? []).reduce((sum, reason) => sum + (reason.startsWith("Title:") ? 3 : reason.startsWith("Description:") ? 1 : 0), 0)), 0);
-      return score(b) - score(a) || dateValue(b.publishedAt) - dateValue(a.publishedAt) || dateValue(b.firstObserved) - dateValue(a.firstObserved);
+      return strongestMatch(b, searchFilter) - strongestMatch(a, searchFilter) ||
+        dateValue(b.publishedAt) - dateValue(a.publishedAt) ||
+        dateValue(b.firstObserved) - dateValue(a.firstObserved) || b.id - a.id;
     }
     return dateValue(b[sortKey]) - dateValue(a[sortKey]) || b.id - a.id;
   }),
-  [results, searchFilter, providerFilter, sourceScope, resultQuery, reviewFilter, sortKey]);
+  [searchResults, searchFilter, providerFilter, sourceScope, resultQuery, reviewFilter, sortKey, newOnly]);
 
   useEffect(() => {
     setOffset(0);
     setSelectedId(null);
-  }, [searchFilter, providerFilter, sourceScope, resultQuery, reviewFilter, sortKey]);
+  }, [searchFilter, providerFilter, sourceScope, resultQuery, reviewFilter, sortKey, newOnly]);
 
   const pageSize = 20;
   const currentOffset = Math.min(offset, Math.max(0, Math.floor((visibleResults.length - 1) / pageSize) * pageSize));
   const pageResults = visibleResults.slice(currentOffset, currentOffset + pageSize);
   const selected = pageResults.find((result) => result.id === selectedId) ?? pageResults[0];
   const activeSearch = searchById.get(searchFilter);
-  const hasSearchResults = results.some((result) => !searchFilter || result.matches.some((match) => match.searchId === searchFilter));
+  const hasSearchResults = searchResults.length > 0;
 
   useEffect(() => {
     if (previewRef.current) previewRef.current.scrollTop = 0;
-  }, [selected?.id]);
+  }, [selected?.id, placement]);
   const sourceProblems = [...boards.filter((board) => board.enabled && board.error),
     ...providers.filter((provider) => provider.mode === "feed" && provider.error).map((provider) => ({ ...provider, name: provider.label }))];
 
@@ -269,7 +296,10 @@ export function DiscoveryPage(): React.JSX.Element {
     setSearchFilter(searchId);
     setRefreshResult(null);
     setMutationError("");
-    setReviewFilter("active");
+    setReviewFilter("queue");
+    setNewOnly(false);
+    setReviewNotice("");
+    setPlacement(null);
     setProviderFilter("");
     setSourceScope("all");
     setResultQuery("");
@@ -359,31 +389,69 @@ export function DiscoveryPage(): React.JSX.Element {
 
   const handleReview = (result: DiscoveryResult, review: string) => {
     void runMutation(async () => {
+      const index = visibleResults.findIndex((item) => item.id === result.id);
       setReviewingId(result.id);
+      setReviewNotice("");
       try {
         await reviewDiscoveryResult(result.id, review);
+        await reload();
+        if (reviewFilter !== "all") {
+          const next = visibleResults[index + 1] ?? visibleResults[index - 1];
+          setSelectedId(next?.id ?? null);
+          if (next) setOffset(Math.floor(Math.min(index, visibleResults.length - 2) / pageSize) * pageSize);
+          previewRef.current?.focus({ preventScroll: true });
+        }
+        setReviewNotice(review === "dismissed" ? `Dismissed ${result.title}.` : `Returned ${result.title} to the queue.`);
       } finally {
         setReviewingId(null);
       }
-    });
+    }, false);
   };
 
-  const handleImport = (result: DiscoveryResult) => {
+  const handleImport = (result: DiscoveryResult, focus: boolean) => {
+    if (importPending.current) return;
+    importPending.current = true;
     void (async () => {
       setMutationError("");
+      setReviewNotice("");
       setImportingId(result.id);
       try {
-        const imported = await importDiscoveryResult(result.id);
-        if (!imported.opportunityId) {
-          throw new Error("Import did not return an opportunity to open.");
+        const imported = await importDiscoveryResult(result.id, focus);
+        if (!imported.opportunityId) throw new Error("The posting could not be opened in Fielddesk.");
+        const destination = { focus: "Focus", saved: "Saved for Later", history: "History" }[imported.attention];
+        const index = visibleResults.findIndex((item) => item.id === result.id);
+        setPlacement({ title: result.title, company: result.company, id: imported.opportunityId, destination, duplicate: imported.duplicate });
+        await reload();
+        if (reviewFilter === "queue") {
+          const next = visibleResults[index + 1] ?? visibleResults[index - 1];
+          setSelectedId(next?.id ?? null);
+          if (next) setOffset(Math.floor(Math.min(index, visibleResults.length - 2) / pageSize) * pageSize);
         }
-        window.location.assign(`/jobs/${imported.opportunityId}?preparation`);
       } catch (error) {
+        setMutationError(error instanceof Error ? error.message : "This result could not be saved.");
+      } finally {
+        importPending.current = false;
         setImportingId(null);
-        setMutationError(error instanceof Error ? error.message : "This result could not be imported.");
       }
     })();
   };
+
+  const placementReceipt = placement && (
+    <div className="discovery-placement">
+      <p className="discovery-placement-status" role="status">
+        {placement.duplicate ? "Already in Fielddesk" : "Saved to Fielddesk"} · {placement.destination}
+      </p>
+      <h3>{placement.title}</h3>
+      <p>{placement.company}</p>
+      <div className="discovery-review-actions">
+        {selected && <button className="button button-primary" type="button" onClick={() => {
+          setPlacement(null);
+          previewRef.current?.focus({ preventScroll: true });
+        }}>{reviewFilter === "queue" ? "Review next" : "Back to results"}</button>}
+        <a className="button button-secondary" href={`/jobs/${placement.id}?preparation`}>Open in Fielddesk</a>
+      </div>
+    </div>
+  );
 
   return (
     <div className="app-shell fielddesk-shell discovery-page">
@@ -430,7 +498,7 @@ export function DiscoveryPage(): React.JSX.Element {
               <section className="discovery-searches" aria-labelledby="discovery-searches-title">
                 <div className="discovery-search-bar">
                   <label htmlFor="discovery-filter-search" id="discovery-searches-title">Saved search</label>
-                  <select id="discovery-filter-search" value={searchFilter} disabled={refreshing || savingSearch}
+                  <select id="discovery-filter-search" value={searchFilter} disabled={refreshing || savingSearch || importingId !== null}
                     onChange={(event) => focusSearch(Number(event.target.value))}>
                     <option value={0}>All searches</option>
                     {searches.map((search) => <option key={search.id} value={search.id}>
@@ -605,8 +673,10 @@ export function DiscoveryPage(): React.JSX.Element {
               <section className="discovery-results-panel" aria-labelledby="discovery-results-title">
                 <div className="discovery-results-heading">
                   <div>
-                    <h2 id="discovery-results-title">Role matches</h2>
-                    <span>{visibleResults.length} {visibleResults.length === 1 ? "role" : "roles"}</span>
+                    <h2 id="discovery-results-title">Review jobs</h2>
+                    <span>{visibleResults.length === laneCounts[reviewFilter]
+                      ? `${visibleResults.length} ${visibleResults.length === 1 ? "role" : "roles"}`
+                      : `${visibleResults.length} of ${laneCounts[reviewFilter]} shown`}</span>
                     {refreshResult && <span className="discovery-refresh-result" role="status">
                       {`${refreshResult.checks.filter((check) => check.state === "live").length} live · ${refreshResult.checks.filter((check) => check.state === "cached").length} cached`}
                       {refreshResult.failures > 0 && ` · ${refreshResult.failures} with issues`}
@@ -623,12 +693,17 @@ export function DiscoveryPage(): React.JSX.Element {
                 <div className="discovery-result-controls">
                   <div className="discovery-review-tabs" aria-label="Review filters">
                     {([
-                      ["active", "Active"], ["new", "Found today"], ["shortlisted", "Shortlisted"],
-                      ["dismissed", "Dismissed"], ["all", "All"],
+                      ["queue", "Queue"], ["dismissed", "Dismissed"], ["all", "All roles"],
                     ] as const).map(([value, label]) => (
                       <button type="button" key={value} aria-pressed={reviewFilter === value}
-                        onClick={() => setReviewFilter(value)}>{label}</button>
+                        disabled={reviewingId !== null || importingId !== null} onClick={() => { setReviewFilter(value); setReviewNotice(""); setPlacement(null); }}>
+                        {label} <span>{laneCounts[value]}</span>
+                      </button>
                     ))}
+                    <nav className="discovery-fielddesk-links" aria-label="Open Fielddesk lists">
+                      <a href="/jobs#focus">Fielddesk Focus</a>
+                      <a href="/jobs#saved">Saved for Later</a>
+                    </nav>
                   </div>
                   <div className="discovery-toolbar">
                     <input aria-label="Filter loaded results" type="search" placeholder="Filter title, employer or location"
@@ -643,8 +718,12 @@ export function DiscoveryPage(): React.JSX.Element {
                       {providers.filter((provider) => provider.mode === "board" || provider.mode === "feed").map((provider) =>
                         <option key={provider.id} value={provider.id}>{provider.label}</option>)}
                     </select>
+                    {reviewFilter === "queue" && <label className="discovery-check discovery-today">
+                      <input type="checkbox" checked={newOnly} onChange={(event) => setNewOnly(event.target.checked)} />
+                      Found today
+                    </label>}
                     <select aria-label="Sort results" value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)}>
-                      <option value="relevance">Best title match</option>
+                      <option value="relevance">Best role match</option>
                       <option value="firstObserved">First found</option>
                       <option value="lastObserved">Last seen</option>
                       <option value="publishedAt">Recently published</option>
@@ -652,18 +731,24 @@ export function DiscoveryPage(): React.JSX.Element {
                     </select>
                   </div>
                 </div>
-                {visibleResults.length === 0 ? (
+                <p className="discovery-review-notice" role="status">{reviewNotice}</p>
+                {visibleResults.length === 0 && placementReceipt ? (
+                  <div className="discovery-empty">{placementReceipt}</div>
+                ) : visibleResults.length === 0 ? (
                   <div className="discovery-empty">
                     <h3>{refreshing ? "Checking sources" : searches.length === 0 ? "Start with a role search" :
                       activeSearch && !activeSearch.enabled ? "This search is paused" :
                       mutationError ? "Search could not run" : refreshResult?.failures ? "Source check incomplete" :
-                      hasSearchResults ? "No roles in this view" : refreshResult ? "No roles matched" : "No roles found yet"}</h3>
+                      hasSearchResults ? (laneCounts[reviewFilter] === 0 && reviewFilter === "queue" ? "Queue is clear" : "No roles in this view") : refreshResult ? "No roles matched" : "No roles found yet"}</h3>
                     <p>{refreshing ? "Matches will appear here when the check finishes." :
                       searches.length === 0 ? "Try a few related titles, separated by commas. You can narrow by location or work arrangement." :
                       activeSearch && !activeSearch.enabled ? "Edit the search and enable it to check for matches." :
                       mutationError ? "Use the message above to resolve the issue before retrying." :
                       refreshResult?.failures ? "Open Latest search to see which sources failed and what could still be checked." :
-                      hasSearchResults ? "Try another review filter, clear the text filter, or select all sources." :
+                      hasSearchResults ? (laneCounts[reviewFilter] === 0 ?
+                        reviewFilter === "queue" ? "Run a live search for new roles or open your Fielddesk lists." :
+                        "Review a role in the queue to move it here." :
+                        "Clear the result filters to see more roles in this view.") :
                       refreshResult ? zeroResultSummary(refreshResult) :
                       "Run a saved search to check its sources for current openings."}</p>
                   </div>
@@ -673,8 +758,9 @@ export function DiscoveryPage(): React.JSX.Element {
                       <ul className="discovery-list">
                         {pageResults.map((result) => (
                           <li key={result.id}>
-                            <button type="button" className="discovery-role" aria-pressed={result.id === selected.id}
-                              onClick={() => {
+                            <button type="button" className="discovery-role" aria-pressed={!placement && result.id === selected.id}
+                              disabled={importingId !== null} onClick={() => {
+                                setPlacement(null);
                                 setSelectedId(result.id);
                                 if (window.matchMedia("(max-width: 760px)").matches) {
                                   previewRef.current?.focus({ preventScroll: true });
@@ -685,6 +771,7 @@ export function DiscoveryPage(): React.JSX.Element {
                               <span className="discovery-role-company">{[result.company, result.location || result.workplace].filter(Boolean).join(" · ")}</span>
                               <span className="discovery-role-source">
                                 {providerLabels.get(result.provider) ?? result.provider}
+                                <span className="discovery-match-strength">{relevanceLabel(strongestMatch(result, searchFilter))}</span>
                                 {result.publishedAt && <span>Published {formatDate(result.publishedAt)}</span>}
                                 {firstFoundToday(result) && <span className="discovery-new">Found today</span>}
                                 {result.review !== "unreviewed" && <span>{reviewLabel(result.review)}</span>}
@@ -696,15 +783,16 @@ export function DiscoveryPage(): React.JSX.Element {
                       </ul>
                       {visibleResults.length > pageSize && (
                         <nav className="discovery-pagination" aria-label="Result pages">
-                          <button type="button" className="button button-secondary" disabled={currentOffset === 0}
+                          <button type="button" className="button button-secondary" disabled={currentOffset === 0 || importingId !== null}
                             onClick={() => setOffset(currentOffset - pageSize)}>Previous</button>
                           <span>{currentOffset + 1}–{currentOffset + pageResults.length} of {visibleResults.length}</span>
-                          <button type="button" className="button button-secondary" disabled={currentOffset + pageSize >= visibleResults.length}
+                          <button type="button" className="button button-secondary" disabled={currentOffset + pageSize >= visibleResults.length || importingId !== null}
                             onClick={() => setOffset(currentOffset + pageSize)}>Next</button>
                         </nav>
                       )}
                     </div>
-                    <article className="discovery-preview" ref={previewRef} tabIndex={-1} aria-labelledby="discovery-preview-title">
+                    <article className="discovery-preview" ref={previewRef} tabIndex={-1} aria-label={placement ? "Fielddesk save result" : undefined} aria-labelledby={placement ? undefined : "discovery-preview-title"}>
+                    {placementReceipt ?? <>
                       <div className="discovery-preview-heading">
                         <p className="discovery-preview-company">{selected.company || "Employer not reported"}</p>
                         <h3 id="discovery-preview-title">{selected.title}</h3>
@@ -724,22 +812,21 @@ export function DiscoveryPage(): React.JSX.Element {
                           ) : selected.opportunityId ? (
                             <a className="button button-primary" href={`/jobs/${selected.opportunityId}?preparation`}>Open opportunity</a>
                           ) : (
-                            <button className="button button-primary" type="button" disabled={importingId !== null || refreshing}
-                              onClick={() => handleImport(selected)}>
-                              {importingId === selected.id ? "Saving…" : "Save & open opportunity"}
-                            </button>
+                            <>
+                              <button className="button button-primary" type="button" disabled={importingId !== null || reviewingId !== null || refreshing}
+                                onClick={() => handleImport(selected, true)}>
+                                {importingId === selected.id ? "Saving…" : "Add to Focus"}
+                              </button>
+                              <button className="button button-secondary" type="button" disabled={importingId !== null || reviewingId !== null || refreshing}
+                                onClick={() => handleImport(selected, false)}>Save for later</button>
+                            </>
                           )}
-                          {selected.review === "unreviewed" ? (
-                            <button className="button button-secondary" type="button" disabled={reviewingId !== null || refreshing}
-                              onClick={() => handleReview(selected, "shortlisted")}>Shortlist</button>
-                          ) : (
-                            <button className="button button-secondary" type="button" disabled={reviewingId !== null || refreshing}
-                              onClick={() => handleReview(selected, "unreviewed")}>
-                              {selected.review === "shortlisted" ? "Remove from shortlist" : "Restore"}
-                            </button>
+                          {!selected.opportunityId && selected.review === "dismissed" && (
+                            <button className="button button-secondary" type="button" disabled={reviewingId !== null || importingId !== null || refreshing}
+                              onClick={() => handleReview(selected, "unreviewed")}>Return to queue</button>
                           )}
-                          {selected.review !== "dismissed" && (
-                            <button className="button button-secondary" type="button" disabled={reviewingId !== null || refreshing}
+                          {!selected.opportunityId && selected.review !== "dismissed" && (
+                            <button className="button button-secondary" type="button" disabled={reviewingId !== null || importingId !== null || refreshing}
                               onClick={() => handleReview(selected, "dismissed")}>Dismiss</button>
                           )}
                         </div>
@@ -748,7 +835,7 @@ export function DiscoveryPage(): React.JSX.Element {
                         <h4>Why it matched</h4>
                         <ul className="discovery-match-list">
                           {selected.matches.filter((match) => !searchFilter || match.searchId === searchFilter).map((match) => (
-                            <li key={match.searchId}><strong>{searchById.get(match.searchId)?.name}</strong>
+                            <li key={match.searchId}><strong>{searchById.get(match.searchId)?.name} · {relevanceLabel(match.relevance ?? 0)}</strong>
                               <span>{match.reasons.join(" · ")}</span>
                             </li>
                           ))}
@@ -769,6 +856,7 @@ export function DiscoveryPage(): React.JSX.Element {
                           <div><dt>Last successful check</dt><dd>{formatWhen(selected.lastSourceCheck)}</dd></div>
                         </dl>
                       </section>
+                    </>}
                     </article>
                   </div>
                 )}

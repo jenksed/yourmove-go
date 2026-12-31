@@ -49,6 +49,7 @@ type discoveryResult struct {
 type discoveryMatch struct {
 	SearchID     int64    `json:"searchId"`
 	Reasons      []string `json:"reasons"`
+	Relevance    int      `json:"relevance"`
 	FirstMatched string   `json:"firstMatched"`
 }
 
@@ -235,7 +236,10 @@ func discoveryResults(ctx context.Context, tx *sql.Tx, searches []discoverySearc
 		}
 		if len(out) == 0 || out[len(out)-1].ID != result.ID {
 			result.URL, result.Title, result.Company = posting.URL, posting.Metadata.Title, posting.Metadata.Company
-			result.Location, result.Workplace, result.Salary = posting.Location, posting.Workplace, posting.Metadata.SalaryText
+			result.Location, result.Workplace = posting.Location, posting.Workplace
+			if posting.Metadata.SalaryOrigin != "description" {
+				result.Salary = posting.Metadata.SalaryText
+			}
 			result.Description = posting.Metadata.Description
 			result.External = posting.ExternalID != ""
 			result.OpportunityID = index[key]
@@ -250,7 +254,7 @@ func discoveryResults(ctx context.Context, tx *sql.Tx, searches []discoverySearc
 		}
 		if len(reasons) > 0 {
 			last := &out[len(out)-1]
-			last.Matches = append(last.Matches, discoveryMatch{SearchID: searchID.Int64, Reasons: reasons, FirstMatched: firstMatched.String})
+			last.Matches = append(last.Matches, discoveryMatch{SearchID: searchID.Int64, Reasons: reasons, Relevance: discoveryRoleRelevance(posting.Metadata.Title, reasons), FirstMatched: firstMatched.String})
 		}
 	}
 	return out, rows.Err()
@@ -376,7 +380,8 @@ func (a *App) discoveryReviewAPI(w http.ResponseWriter, r *http.Request) {
 
 func (a *App) discoveryImportAPI(w http.ResponseWriter, r *http.Request) {
 	var input struct {
-		ID int64 `json:"id"`
+		ID    int64 `json:"id"`
+		Focus bool  `json:"focus"`
 	}
 	if !decodeOpportunityJSON(w, r, 4<<10, &input) {
 		return
@@ -393,13 +398,17 @@ func (a *App) discoveryImportAPI(w http.ResponseWriter, r *http.Request) {
 		discoveryInternalError(w, fmt.Errorf("invalid saved Discovery posting: %w", err))
 		return
 	}
-	id, duplicate, err := a.savePosting(r.Context(), posting.URL, "", "", "", false, &discoveryIntake{
+	id, duplicate, err := a.savePosting(r.Context(), posting.URL, "", "", "", input.Focus, &discoveryIntake{
 		metadata: posting.Metadata, observed: observed,
 	})
 	if handleDiscoveryStoreError(w, err) {
 		return
 	}
-	writeDiscoveryJSON(w, map[string]any{"opportunityId": id, "duplicate": duplicate})
+	job, err := a.jobByID(id)
+	if handleDiscoveryStoreError(w, err) {
+		return
+	}
+	writeDiscoveryJSON(w, map[string]any{"opportunityId": id, "duplicate": duplicate, "attention": job.Attention()})
 }
 
 func handleDiscoveryStoreError(w http.ResponseWriter, err error) bool {

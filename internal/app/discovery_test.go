@@ -102,19 +102,20 @@ func TestDiscoveryRefreshImportAndRestart(t *testing.T) {
 	discoveryTestRequest(t, a, "POST", "/api/discovery/review", fmt.Sprintf(`{"id":%d,"review":"shortlisted"}`, discovered.ID), 200, nil)
 	importBody := fmt.Sprintf(`{"id":%d}`, discovered.ID)
 	var imported struct {
-		OpportunityID int64 `json:"opportunityId"`
+		OpportunityID int64  `json:"opportunityId"`
+		Attention     string `json:"attention"`
 		Duplicate     bool
 	}
 	discoveryTestRequest(t, a, "POST", "/api/discovery/import", importBody, 200, &imported)
-	if imported.OpportunityID == 0 || imported.Duplicate {
+	if imported.OpportunityID == 0 || imported.Duplicate || imported.Attention != "saved" {
 		t.Fatalf("unexpected first import %+v", imported)
 	}
 	opportunityID := imported.OpportunityID
 	if _, err := a.db.Exec("UPDATE jobs SET title=? WHERE id=?", "My renamed opportunity", opportunityID); err != nil {
 		t.Fatal(err)
 	}
-	discoveryTestRequest(t, a, "POST", "/api/discovery/import", importBody, 200, &imported)
-	if !imported.Duplicate || imported.OpportunityID != opportunityID {
+	discoveryTestRequest(t, a, "POST", "/api/discovery/import", fmt.Sprintf(`{"id":%d,"focus":true}`, discovered.ID), 200, &imported)
+	if !imported.Duplicate || imported.OpportunityID != opportunityID || imported.Attention != "saved" {
 		t.Fatalf("unexpected repeat import %+v", imported)
 	}
 	job, err := a.jobByID(opportunityID)
@@ -288,4 +289,23 @@ func TestDiscoveryJobicyCacheRetriesFailureAndReportsReuse(t *testing.T) {
 	}
 	fail = false
 	run(false, "live", 4)
+}
+
+func TestDiscoveryRoleRelevanceUsesStrongestTitleEvidence(t *testing.T) {
+	for _, tc := range []struct {
+		title   string
+		reasons []string
+		want    int
+	}{
+		{"Software Engineer", []string{"Title: software engineer"}, 4},
+		{"Sr. Software Engineer, Privacy", []string{"Title: software engineer"}, 3},
+		{"Executive Assistant to Software Engineer", []string{"Title: software engineer"}, 2},
+		{"Engineering Team Coordinator", []string{"Description: engineering"}, 1},
+		{"Software Engineer", []string{"Location: New York"}, 0},
+		{"Senior Platform Engineer, Developer Tools", []string{"Title: developer", "Title: platform engineer"}, 3},
+	} {
+		if got := discoveryRoleRelevance(tc.title, tc.reasons); got != tc.want {
+			t.Errorf("%q / %v ranked %d, want %d", tc.title, tc.reasons, got, tc.want)
+		}
+	}
 }
