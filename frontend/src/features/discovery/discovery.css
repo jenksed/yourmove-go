@@ -12,9 +12,9 @@
 /* Daily radar strip: compact derived counts. */
 .discovery-radar {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   flex-wrap: wrap;
-  gap: 8px 18px;
+  gap: 8px 14px;
   padding: 12px 0;
   margin-bottom: 16px;
   border-block: 1px solid var(--color-border);
@@ -22,9 +22,20 @@
   font-size: 13px;
 }
 .discovery-radar h2 { font-size: 15px; color: var(--color-text); margin: 0; }
-.discovery-radar button { color: var(--color-primary); background: transparent; border: 1px solid var(--color-border); border-radius: 6px; padding: 5px 8px; min-height: 32px; text-align: left; }
-.discovery-radar strong { margin-inline-start: 4px; font-variant-numeric: tabular-nums; }
-.discovery-radar button[aria-pressed=true] { background: var(--color-primary-soft); border-color: var(--color-primary); }
+.discovery-radar button {
+  color: var(--color-primary);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px 8px;
+  min-height: 36px;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.35;
+  text-align: left;
+}
+.discovery-radar strong { display: block; margin-top: 2px; font-size: 11px; font-weight: 550; color: var(--color-muted); font-variant-numeric: tabular-nums; }
+.discovery-radar button[aria-pressed=true] { background: var(--color-primary-soft); border-color: var(--color-border); }
 .discovery-row-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .discovery-coverage > summary { cursor: pointer; font-weight: 700; color: var(--color-text); }
 .discovery-field small { color: var(--color-muted); }

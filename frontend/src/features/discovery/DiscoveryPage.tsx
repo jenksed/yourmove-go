@@ -83,7 +83,7 @@ function criteriaSummary(search: DiscoverySearch): string {
     const phrases = search.include.split(",").map((phrase) => phrase.trim().replace(/^(title|keyword):/i, ""));
     const extra = phrases.length > 3 ? ` +${phrases.length - 3} more` : "";
     parts.push(phrases.slice(0, 3).join(", ") + extra);
-  }
+  } else parts.push("Any role");
   if (search.exclude) parts.push(`Excludes “${search.exclude}”`);
   if (search.location) parts.push(search.location);
   if (search.remote && search.remote !== "any") parts.push(search.remote);
@@ -382,7 +382,7 @@ export function DiscoveryPage(): React.JSX.Element {
                 {searches.filter((search) => search.enabled).map((search) => (
                   <button className="text-link" type="button" key={search.id} aria-pressed={searchFilter === search.id}
                     onClick={() => setSearchFilter(searchFilter === search.id ? 0 : search.id)}>
-                    {search.name} <strong>{search.newToday} new today</strong>
+                    {search.name} <strong>{search.newToday} first matched today</strong>
                   </button>
                 ))}
               </section>
@@ -446,24 +446,24 @@ export function DiscoveryPage(): React.JSX.Element {
                       />
                     </div>
                     <div className="discovery-field">
-                      <label htmlFor="discovery-search-include">Include titles or keywords</label>
+                      <label htmlFor="discovery-search-include">Include terms (any match)</label>
                       <input
                         id="discovery-search-include"
                         aria-describedby="discovery-include-help"
                         value={form.include}
                         onChange={(event) => setForm({ ...form, include: event.target.value })}
                       />
-                      <small id="discovery-include-help">Comma-separated. Use title: before a phrase to search only titles.</small>
+                      <small id="discovery-include-help">Comma-separated alternatives. Plain terms match title or description; use title: for title only. Leave blank to match any role.</small>
                     </div>
                     <div className="discovery-field">
-                      <label htmlFor="discovery-search-exclude">Exclude titles or keywords</label>
+                      <label htmlFor="discovery-search-exclude">Exclude terms</label>
                       <input
                         id="discovery-search-exclude"
                         aria-describedby="discovery-exclude-help"
                         value={form.exclude}
                         onChange={(event) => setForm({ ...form, exclude: event.target.value })}
                       />
-                      <small id="discovery-exclude-help">Comma-separated titles. Use keyword: to also exclude by description.</small>
+                      <small id="discovery-exclude-help">Comma-separated. Plain terms exclude title matches; use keyword: to also check descriptions.</small>
                     </div>
                     <div className="discovery-field">
                       <label htmlFor="discovery-search-remote">Remote</label>
