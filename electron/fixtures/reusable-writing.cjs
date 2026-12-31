@@ -72,8 +72,8 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
     assert.equal(retained.evidence[0].title, "Incident response evidence");
     assert.equal(retained.evidence[0].status, "reviewed");
     await waitFor(() => evaluate("Boolean(document.querySelector('.desk-references summary'))"), "writing references");
-    await evaluate("document.querySelector('.desk-references summary').click()");
-  await click("Preview full text");
+    await evaluate("const references = document.querySelector('#question-references'); if (!references.open) references.querySelector('summary').click()");
+    await click("Preview full text");
     await text(reusable);
     console.log("PASS: after Electron restart, related reusable writing, edited text, origin, evidence link, and independently saved answers were intact.");
     return;
@@ -84,7 +84,8 @@ module.exports = async ({ backendFetch, backendURL, appView, employerView, toolb
   await open(source);
   await click("Employer application");
   await click("Capture questions");
-  await text("Questions refreshed from the open application.");
+  await waitFor(() => evaluate("/application fields observed/i.test(document.querySelector('.execution-summary [role=status]')?.textContent ?? '')"), "application field capture");
+  assert.ok((await getQuestions(source)).some(q => q.label === "What project would you like to discuss?"));
   await click("Preparation");
   await waitFor(() => evaluate("Boolean(document.querySelector('.question-select-trigger'))"), "question picker");
 
