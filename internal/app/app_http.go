@@ -52,6 +52,8 @@ func newMux(app *App) http.Handler {
 	mux.HandleFunc("GET /discovery", app.serveDiscovery)
 	mux.HandleFunc("GET /discovery/{$}", app.serveDiscovery)
 	mux.HandleFunc("GET /api/discovery", app.discoveryAPI)
+	mux.HandleFunc("GET /api/alignment/{kind}/{id}", app.careerAlignmentAPI)
+	mux.HandleFunc("POST /api/alignment/queue", app.careerAlignmentQueueAPI)
 	mux.HandleFunc("POST /api/discovery/search", app.discoverySearchAPI)
 	mux.HandleFunc("POST /api/discovery/board", app.discoveryBoardAPI)
 	mux.HandleFunc("POST /api/discovery/refresh", app.discoveryRefreshAPI)

@@ -27,6 +27,14 @@ The FC-01B packaged owner walkthrough and VT-01A owner/package acceptance are pe
 - Latest search reports each compatible source as live, cached or failed, along with received postings, evaluated retained observations and the first rejection reason per excluded posting and search. The report describes the current run and is kept in the open Discovery view.
 - External searches use the first include phrase and applicable location and arrangement filters. Indeed and LinkedIn receive those terms only when the applicant opens the external search link.
 
+## Career alignment
+
+Discovery and Preparation call the same protected, local Go comparison. Discovery retrieves the stored observation by ID. Preparation reads the canonical opportunity and its current description. This recomputes from current document versions and reviewed Career Evidence after handoff, so the application does not need a parallel dossier or stale persisted score. The existing intake and résumé selection writers keep their authority.
+
+Go uses the Opportunity Review requirement extractor, verified résumé byte and text extraction, and reviewed Career Evidence. It compares each detected requirement with individual résumé excerpts and reviewed action excerpts. One shared named term is displayed as a mention. Stronger wording overlap can rank a document as a starting point when it has related excerpts for at least two detected requirements and leads the other documents. Ties and missing signals withhold a recommendation. Work eligibility and thresholds such as years, credentials, or licences require the applicant's review. Role-title search relevance remains separate from the comparison.
+
+The résumé lens uses the same wording rules to sort up to 30 roles from the current queue and retains the selected résumé on the detail view. Normal comparison reads up to 16 active application documents. Master and archived résumés are excluded. The feature has no new database, external model or résumé parser. Excerpts and support counts describe the available text. They cannot verify qualifications, infer geography preferences, understand all paraphrases, or establish that a posting's requirement section was complete.
+
 ## Provider capability matrix
 
 | Provider | Existing posting intake | Horizon discovery, access and dates |

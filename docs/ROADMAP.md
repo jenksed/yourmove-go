@@ -149,6 +149,8 @@ The acceptance journeys below are proposed release evidence. Use isolated synthe
 
 Horizon is an integrated Electron candidate that extends the existing Go posting architecture into federated, locally saved job discovery. A saved search runs across compatible public sources and watched employers. Results show where and when they were observed, and an explicit import opens the existing Preparation workflow. This candidate adds an upstream entry point to the roadmap without changing the release sequence or acceptance gates. The owner walkthrough and distribution qualification remain open. [Architecture and provider coverage](architecture/HORIZON_DISCOVERY.md)
 
+Horizon II adds local career alignment to the Discovery review queue and Preparation. Applicants can compare active résumés against explicit posting requirements, inspect reviewed Career Evidence, and start from a résumé to sort a bounded slice of their queue. The comparison shows excerpts and unanswered checks. It leaves choices about documents, qualifications, and applications with the applicant. [Career alignment architecture](architecture/HORIZON_DISCOVERY.md#career-alignment)
+
 ## 6. Release dependencies and sequencing
 
 | What must come first | What it unlocks | Work that can proceed independently |

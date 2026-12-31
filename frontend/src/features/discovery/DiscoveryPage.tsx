@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { compareQueue, queueComparisonLabel, type QueueComparison } from "../career-alignment/queueComparison";
+import { fetchResumes, type ResumeItem } from "../resumes/api";
+import { AlignmentPanel } from "../career-alignment/AlignmentPanel";
 import { DiscoveryRunDetails, zeroResultSummary } from "./DiscoveryRunDetails";
 import { AppNavigation, AppTopbar } from "../../shared/AppNavigation";
 import {
@@ -144,6 +147,14 @@ function SourceStatus({ lastSuccess, lastAttempt, error }: Pick<DiscoveryBoard, 
 }
 
 export function DiscoveryPage(): React.JSX.Element {
+  const [previewMode, setPreviewMode] = useState<"alignment" | "posting">("alignment");
+  const [resumeOptions, setResumeOptions] = useState<ResumeItem[]>([]);
+  const [lensOpen, setLensOpen] = useState(false);
+  const [resumeLens, setResumeLens] = useState(0);
+  const [lensResults, setLensResults] = useState<QueueComparison[] | null>(null);
+  const [lensError, setLensError] = useState("");
+  const [lensBusy, setLensBusy] = useState(false);
+  const lensRequest = useRef<AbortController | null>(null);
   const [data, setData] = useState<DiscoveryResponse | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [loadError, setLoadError] = useState<string>("");
@@ -219,7 +230,7 @@ export function DiscoveryPage(): React.JSX.Element {
   const laneCounts = { queue: 0, fielddesk: 0, dismissed: 0, all: searchResults.length };
   for (const result of searchResults) laneCounts[reviewLane(result)]++;
 
-  const visibleResults = useMemo(() => searchResults.filter((result) => {
+  const sortedResults = useMemo(() => searchResults.filter((result) => {
     if (providerFilter && result.provider !== providerFilter) return false;
     if (sourceScope === "boards" && result.external) return false;
     if (sourceScope === "feed" && !result.external) return false;
@@ -238,10 +249,39 @@ export function DiscoveryPage(): React.JSX.Element {
   }),
   [searchResults, searchFilter, providerFilter, sourceScope, resultQuery, reviewFilter, sortKey, newOnly]);
 
+  const lensByPosting = new Map(lensResults?.map((result) => [result.id, result]));
+  const resultById = new Map(sortedResults.map((result) => [result.id, result]));
+  const visibleResults = lensResults ? lensResults.flatMap((match) => {
+    const result = resultById.get(match.id);
+    return result ? [result] : [];
+  }) : sortedResults;
+
+  const clearLens = useCallback(() => {
+    lensRequest.current?.abort();
+    setLensResults(null);
+    setLensBusy(false);
+    setLensError("");
+  }, []);
+
   useEffect(() => {
     setOffset(0);
     setSelectedId(null);
-  }, [searchFilter, providerFilter, sourceScope, resultQuery, reviewFilter, sortKey, newOnly]);
+    clearLens();
+  }, [searchFilter, providerFilter, sourceScope, resultQuery, reviewFilter, sortKey, newOnly, clearLens]);
+
+  useEffect(() => {
+    if (!lensOpen) return;
+    let cancelled = false;
+    void fetchResumes().then((data) => {
+      if (!cancelled) setResumeOptions(data.resumes.filter((resume) => !resume.archived && !resume.isMaster).slice(0, 16));
+    }).catch(() => {
+      if (!cancelled) setLensError("Could not load local résumés.");
+    });
+    return () => { cancelled = true; };
+  }, [lensOpen]);
+
+  useEffect(() => () => lensRequest.current?.abort(), []);
+
 
   const pageSize = 20;
   const currentOffset = Math.min(offset, Math.max(0, Math.floor((visibleResults.length - 1) / pageSize) * pageSize));
@@ -266,6 +306,27 @@ export function DiscoveryPage(): React.JSX.Element {
     return [...groups.entries()];
   }, [links]);
 
+  const compareWithResume = async () => {
+    const request = new AbortController();
+    lensRequest.current?.abort();
+    lensRequest.current = request;
+    setLensBusy(true);
+    setLensError("");
+    try {
+      const result = await compareQueue(resumeLens, sortedResults.slice(0, 30).map((role) => role.id), request.signal);
+      if (request.signal.aborted) return;
+      setLensResults(result);
+      setOffset(0);
+      setSelectedId(null);
+      setPlacement(null);
+      setPreviewMode("alignment");
+    } catch (error) {
+      if (!request.signal.aborted) setLensError(error instanceof Error ? error.message : "Could not compare this queue.");
+    } finally {
+      if (!request.signal.aborted) setLensBusy(false);
+    }
+  };
+
   const runMutation = async (action: () => Promise<void>, reloadAfter = true) => {
     setMutationError("");
     try {
@@ -277,6 +338,7 @@ export function DiscoveryPage(): React.JSX.Element {
   };
 
   const checkSources = async (searchId?: number, force = false) => {
+    clearLens();
     setRefreshing(true);
     setRefreshResult(null);
     try {
@@ -705,6 +767,26 @@ export function DiscoveryPage(): React.JSX.Element {
                       <a href="/jobs#saved">Saved for Later</a>
                     </nav>
                   </div>
+                  {reviewFilter === "queue" && <details className="discovery-resume-lens" open={lensOpen} onToggle={(event) => {
+                    setLensOpen(event.currentTarget.open);
+                    if (!event.currentTarget.open) clearLens();
+                  }}>
+                    <summary>Explore with a résumé</summary>
+                    <div className="discovery-lens-controls">
+                      <label>Résumé
+                        <select value={resumeLens} onChange={(event) => { clearLens(); setResumeLens(Number(event.target.value)); }}>
+                          <option value={0}>Choose a document</option>
+                          {resumeOptions.map((resume) => <option key={resume.id} value={resume.id}>{resume.name}</option>)}
+                        </select>
+                      </label>
+                      <button type="button" className="button button-secondary" disabled={!resumeLens || !sortedResults.length || lensBusy || refreshing || importingId !== null}
+                        onClick={() => void compareWithResume()}>{lensBusy ? "Comparing…" : "Compare queue"}</button>
+                      {lensResults && <button type="button" className="button button-secondary" onClick={clearLens}>Clear comparison</button>}
+                    </div>
+                    <p className="small-muted" role="status">{lensError || (lensResults ?
+                      `Compared ${lensResults.length} of ${sortedResults.length} queued roles. Sorted by résumé excerpts.` :
+                      "Compare up to 30 roles from the current queue using one résumé.")}</p>
+                  </details>}
                   <div className="discovery-toolbar">
                     <input aria-label="Filter loaded results" type="search" placeholder="Filter title, employer or location"
                       value={resultQuery} onChange={(event) => setResultQuery(event.target.value)} />
@@ -722,13 +804,13 @@ export function DiscoveryPage(): React.JSX.Element {
                       <input type="checkbox" checked={newOnly} onChange={(event) => setNewOnly(event.target.checked)} />
                       Found today
                     </label>}
-                    <select aria-label="Sort results" value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)}>
+                    {!lensResults && <select aria-label="Sort results" value={sortKey} onChange={(event) => setSortKey(event.target.value as SortKey)}>
                       <option value="relevance">Best role match</option>
                       <option value="firstObserved">First found</option>
                       <option value="lastObserved">Last seen</option>
                       <option value="publishedAt">Recently published</option>
                       <option value="updatedAt">Recently updated</option>
-                    </select>
+                    </select>}
                   </div>
                 </div>
                 <p className="discovery-review-notice" role="status">{reviewNotice}</p>
@@ -771,7 +853,8 @@ export function DiscoveryPage(): React.JSX.Element {
                               <span className="discovery-role-company">{[result.company, result.location || result.workplace].filter(Boolean).join(" · ")}</span>
                               <span className="discovery-role-source">
                                 {providerLabels.get(result.provider) ?? result.provider}
-                                <span className="discovery-match-strength">{relevanceLabel(strongestMatch(result, searchFilter))}</span>
+                                <span className="discovery-match-strength">{lensResults && lensByPosting.has(result.id)
+                                  ? queueComparisonLabel(lensByPosting.get(result.id)!) : relevanceLabel(strongestMatch(result, searchFilter))}</span>
                                 {result.publishedAt && <span>Published {formatDate(result.publishedAt)}</span>}
                                 {firstFoundToday(result) && <span className="discovery-new">Found today</span>}
                                 {result.review !== "unreviewed" && <span>{reviewLabel(result.review)}</span>}
@@ -831,6 +914,11 @@ export function DiscoveryPage(): React.JSX.Element {
                           )}
                         </div>
                       </div>
+                      <div className="discovery-preview-modes" aria-label="Opportunity review">
+                        <button type="button" aria-pressed={previewMode === "alignment"} onClick={() => setPreviewMode("alignment")}>Career alignment</button>
+                        <button type="button" aria-pressed={previewMode === "posting"} onClick={() => setPreviewMode("posting")}>Posting &amp; search match</button>
+                      </div>
+                      {previewMode === "alignment" ? <AlignmentPanel key={selected.id} kind="discovery" id={selected.id} resumeId={lensResults ? resumeLens : undefined} /> : <>
                       {selected.matches.length > 0 && <section className="discovery-reasons" aria-label="Why it matched">
                         <h4>Why it matched</h4>
                         <ul className="discovery-match-list">
@@ -856,6 +944,7 @@ export function DiscoveryPage(): React.JSX.Element {
                           <div><dt>Last successful check</dt><dd>{formatWhen(selected.lastSourceCheck)}</dd></div>
                         </dl>
                       </section>
+                      </>}
                     </>}
                     </article>
                   </div>

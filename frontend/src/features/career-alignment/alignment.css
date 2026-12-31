@@ -1,0 +1,37 @@
+.alignment-workbench { min-width: 0; font-size: .9rem; }
+.alignment-workbench :is(h4, p, figure, blockquote) { margin: 0; }
+.alignment-decision {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(165px, 1fr); gap: 14px;
+  padding: 11px 13px; background: var(--color-primary-soft); border-radius: 8px;
+}
+.alignment-decision h4 { color: var(--color-primary); margin-bottom: 4px; }
+.alignment-decision p, .alignment-review-heading p, .alignment-claim-body p {
+  font-size: 12px; color: var(--color-muted); margin-top: 6px; line-height: 1.47;
+}
+.alignment-picker { display: grid; min-width: 0; gap: 5px; align-content: center; font-size: 12px; font-weight: 650; }
+.alignment-picker select {
+  width: 100%; min-width: 0; padding: 8px; border: 1px solid var(--color-border-strong); border-radius: 6px;
+  color: var(--color-text); background: var(--color-surface);
+}
+.alignment-brief { margin: 0; padding: 8px 0; border-bottom: 1px solid var(--color-border); font-size: 12px; }
+.alignment-brief div { display: grid; grid-template-columns: minmax(100px, auto) 1fr; gap: 6px; padding: 3px 0; }
+.alignment-brief dt { font-weight: 680; }
+.alignment-brief dd { margin: 0; color: var(--color-muted); }
+.alignment-review-heading { margin: 14px 0 6px; }
+.alignment-criteria { margin: 0; padding: 0; list-style: none; }
+.alignment-criteria li { border-top: 1px solid var(--color-border); }
+.alignment-criteria summary { cursor: pointer; padding: 9px 1px 9px 0; }
+.alignment-claim-state { color: var(--color-muted); font-size: 12px; font-weight: 650; }
+.alignment-claim-state[data-evidence=true] { color: var(--color-primary); }
+.alignment-claim-state[data-kind=eligibility] { color: var(--color-danger); }
+.alignment-employer-text { display: block; margin: 4px 0 0 11px; font-size: 13px; line-height: 1.4; }
+.alignment-claim-body { display: grid; gap: 8px; padding: 0 0 10px 11px; }
+.alignment-citation { border-inline-start: 2px solid var(--color-primary); padding: 6px 10px; background: var(--color-surface-muted); }
+.alignment-citation figcaption { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px; font-size: 12px; font-weight: 650; }
+.alignment-citation figcaption span { font-weight: 450; color: var(--color-muted); }
+.alignment-citation blockquote { margin-top: 5px; font-size: 13px; overflow-wrap: anywhere; }
+.alignment-state { padding: 10px 0; font-size: 13px; color: var(--color-muted); }
+.alignment-state p { margin: 4px 0; }
+.alignment-preparation { padding: 12px; margin: 10px 0; border: 1px solid var(--color-border); border-radius: 7px; }
+.alignment-preparation > summary { cursor: pointer; margin-bottom: 4px; font-weight: 650; }
+@media (max-width: 780px) { .alignment-decision { grid-template-columns: minmax(0, 1fr); } }

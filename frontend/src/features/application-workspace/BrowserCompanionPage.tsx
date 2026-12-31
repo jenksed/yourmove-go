@@ -4,6 +4,7 @@ import { fetchWorkspace, type WorkspaceSnapshot } from "./api";
 import { browserAction, fetchContinuation, type ContinuationSnapshot } from "./continuationApi";
 import { ContinuationSection } from "./ContinuationSection";
 import { yourmoveDesktop, type ObservedWritingPrompt } from "../../shared/yourmoveDesktop";
+import { PreparationAlignment } from "../career-alignment/AlignmentPanel";
 import { OpportunityReview } from "./OpportunityReview";
 import { questionId, triageOf, WritingSection, type PreparationRequest } from "./WritingSection";
 import { CompanionQuestion, hasQuestionReferences } from "./CompanionQuestion";
@@ -472,6 +473,7 @@ function ApplicationDesk({ workspace, continuation, onDraftChange, draftDirty, c
             </div>
           </section>
         )}
+        {activity === "preparation" && <PreparationAlignment key={id} id={id} />}
         <WritingSection jobId={id} destination={url} active={activity === "preparation"}
           readOnly={!workspace.answerEditingAllowed}
           capturedSnapshot={capturedSnapshot} discoveryStatus={discoveryStatus} onRetryDiscovery={loadPublishedQuestions}
