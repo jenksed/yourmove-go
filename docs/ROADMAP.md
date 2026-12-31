@@ -153,6 +153,8 @@ Horizon II adds local career alignment to the Discovery review queue and Prepara
 
 Horizon III opens the Discovery queue in Career matches and compares up to 240 loaded roles from the applicant's search scope. An applicant can prioritize by their local materials, one résumé, one reviewed example, or ordinary search matching. Preparation can explicitly select a résumé and retain references to reviewed evidence revisions on the existing opportunity. Opt-in employer boards extend support, implementation and customer engineering coverage. This work is qualified in a local Electron candidate. It does not change release sequence, owner acceptance, signing, upgrade qualification or publication decisions. [Navigator architecture](architecture/HORIZON_DISCOVERY.md#career-navigator)
 
+The consolidation candidate uses Electron for local daily builds. Watched employer boards can be paused and resumed without discarding collected results. Go and SQLite still own discovery, document selection, reviewed evidence and application records. Local verification covered a live search, explicit material selection and restart in a copied synthetic workspace, plus authorized transfer and question recovery on a controlled employer fixture. Real workspace upgrades and successor release acceptance remain open. [Build and workspace recovery](TRY_IT.md)
+
 ## 6. Release dependencies and sequencing
 
 | What must come first | What it unlocks | Work that can proceed independently |
