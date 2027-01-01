@@ -4,6 +4,8 @@
 
 [January 2027 proposal · A personal AI career agent](roadmaps/2027-01-01-proposed-roadmap.md) · Pending owner review. The adopted milestones below remain in effect.
 
+[GLM 5.3 project brief and delivery plan](planning/career-agent/README.md) · Proposed implementation sequence and evaluation protocol.
+
 ## 1. Product thesis
 
 Keep the signature week. An applicant prepares two related applications, submits personally, hears back about the first, and returns to the exact material and commitment that matter today. This gives every surface a reason to exist. The strongest product hypothesis is that an applicant tailoring several applications will return for the connection between preparation and hiring progress. It still needs observation with intended users.
