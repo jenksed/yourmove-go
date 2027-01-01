@@ -2,7 +2,7 @@
 
 **Status:** Adopted November 20, 2026 as the strategic product direction for an Apple Silicon Mac product. This document is the canonical roadmap. It establishes product direction and release sequence only: individual release scope, implementation and publication each require separate owner authorization, and a roadmap milestone is not a task assignment. Execution work is tracked in Linear (see [`AGENTS.md`](../AGENTS.md) and [`docs/BACKLOG.md`](BACKLOG.md)). The October 23, 2026 initial release roadmap is preserved as a historical document at [`docs/roadmaps/archive/2026-10-23-initial-release-roadmap.md`](roadmaps/archive/2026-10-23-initial-release-roadmap.md).
 
-[January 2027 proposed sequence after the Electron review](roadmaps/2027-01-01-proposed-roadmap.md) · Pending owner review. The adopted milestones below remain in effect.
+[January 2027 proposal · A personal AI career agent](roadmaps/2027-01-01-proposed-roadmap.md) · Pending owner review. The adopted milestones below remain in effect.
 
 ## 1. Product thesis
 
