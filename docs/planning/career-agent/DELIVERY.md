@@ -18,6 +18,10 @@ GLM 5.3 owns sequencing, integration and demonstrations. The owner controls scop
 
 Check NEW-21 for the restricted Capture/Fill qualification boundary, NEW-22 for the private module dependency and NEW-23 for Questions CI history before diagnosing related failures. Archived backlogs and v0.2 packaging plans are historical evidence. A closed posting, a local declaration, a hiring outcome and a Fielddesk destination each have different meanings.
 
+## Parallel MCP delivery
+
+[Collaboration packages C0–C5](MCP.md) bring interoperability into the proposed sequence. Start the contract audit with P0, deliver one scoped read alongside Pathfinder and prove concurrent review after R1. Add discovery and scheduled work only as the underlying desktop capabilities pass their gates. This proposal reopens the MCP deferral in the adopted plan for owner review.
+
 ## First 90 active days
 
 ### Days 1–14 · Discover one missed role

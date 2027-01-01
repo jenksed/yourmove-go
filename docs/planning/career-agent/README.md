@@ -7,6 +7,10 @@ A support engineer wants fewer night shifts and more time building software. The
 
 **The product promise is a defensible next move.** A person should leave a session with a worthwhile opportunity, an experiment that could unlock one, or a reason to stop chasing the wrong thing. All three outcomes save time. The first audience is experienced people crossing from support and web operations into implementation, customer engineering or software. Expand by evidence of demand.
 
+## Work from any authorized AI client
+
+[The YourMove MCP project](MCP.md) lets a person delegate research and preparation, review changes in Fielddesk and work alongside multiple assistants. Start with a shared question, a concurrent edit and a safe handoff. The proposed design moves MCP forward from the adopted roadmap’s deferred list.
+
 ## Where to compete
 
 Public product descriptions establish the competitive baseline. This is a workflow comparison, not a hands-on benchmark. Recheck the sources before making marketing claims.

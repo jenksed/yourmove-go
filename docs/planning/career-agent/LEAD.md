@@ -4,6 +4,10 @@ Use the following brief when the owner commissions execution. The model named he
 
 > Lead YourMove’s personal career agent project. Read AGENTS.md, this brief, [the product experience](README.md), [delivery plan](DELIVERY.md) and [evaluation protocol](EVALUATION.md). Start with P0–P2 when authorized. Demonstrate a credible adjacent career move the current search misses, explain the objection, and carry the applicant’s choice into the existing application workflow. Build and exercise the packaged product. Keep later milestones gated by observed results. Own integration, critique and repair. Report evidence, failures and the next decision at the end of the slice.
 
+## MCP workstream
+
+Read [MCP collaboration and authority](MCP.md) before designing agent tools. Pair C0 with P0. When authorized for MCP work, qualify C1 and C2 before exposing broader writes. Existing connector names alone cannot establish a shared workspace.
+
 ## First session
 
 1. Verify repository, working directory, remote main, branch, dirty files and open work. The planning baseline is `86034d3`. Start from the latest approved base. Preserve other worktrees. Read the current Linear issue before accepting its scope. The plan confers no permission to share private code, access personal data, merge or release.
