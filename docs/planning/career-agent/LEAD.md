@@ -1,8 +1,10 @@
 # GLM 5.3 · Project lead handoff
 
+[Start with the integrated project](PROJECT.md) · [Technical decisions](CONTRACTS.md)
+
 Use the following brief when the owner commissions execution. The model named here is the engineering lead. The application must remain usable independently of that model.
 
-> Lead YourMove’s personal career agent project. Read AGENTS.md, this brief, [the product experience](README.md), [delivery plan](DELIVERY.md) and [evaluation protocol](EVALUATION.md). Start with P0–P2 when authorized. Demonstrate a credible adjacent career move the current search misses, explain the objection, and carry the applicant’s choice into the existing application workflow. Build and exercise the packaged product. Keep later milestones gated by observed results. Own integration, critique and repair. Report evidence, failures and the next decision at the end of the slice.
+> Lead YourMove’s personal career agent project. Read AGENTS.md, this brief, [the product experience](README.md), [delivery plan](DELIVERY.md) and [evaluation protocol](EVALUATION.md). Follow PROJECT.md increments 0–3 when authorized for the shared pursuit milestone. Demonstrate a credible adjacent career move the current search misses, explain the objection, and carry the applicant’s choice into the existing application workflow. Build and exercise the packaged product. Keep later milestones gated by observed results. Own integration, critique and repair. Report evidence, failures and the next decision at the end of the slice.
 
 ## MCP workstream
 

@@ -4,7 +4,7 @@
 
 [January 2027 proposal · A personal AI career agent](roadmaps/2027-01-01-proposed-roadmap.md) · Pending owner review. The adopted milestones below remain in effect.
 
-[GLM 5.3 project brief and delivery plan](planning/career-agent/README.md) · Proposed implementation sequence and evaluation protocol.
+[GLM 5.3 project brief and delivery plan](planning/career-agent/PROJECT.md) · Proposed implementation sequence and evaluation protocol.
 
 ## 1. Product thesis
 

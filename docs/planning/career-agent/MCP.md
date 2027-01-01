@@ -1,5 +1,7 @@
 # YourMove MCP · Let an agent work alongside you
 
+[Start with the integrated project](PROJECT.md) · [Technical decisions](CONTRACTS.md)
+
 **Proposed product and engineering specification** · [Project](README.md) · [Lead brief](LEAD.md) · [Delivery plan](DELIVERY.md)
 
 Imagine saying this to the AI client you already use.
@@ -101,7 +103,7 @@ Use opaque resource references such as `yourmove://pursuits/p_84/questions/q_7`.
 
 ## 6. Concurrent work and recovery
 
-**One question, two writers.** An agent reads the saved answer at revision 7. The person starts typing. The agent returns a suggestion. Show “Assistant suggestion available” alongside the editor and keep the person’s cursor and text intact. If the person saves revision 8, the suggestion is now based on an older answer. Show the base, current answer and proposal. Offer to rework the proposal against revision 8 or let the person copy a sentence. Never silently merge factual claims.
+**One question, two writers.** An agent reads the saved answer at revision 7. The person starts typing. The agent returns a suggestion. Show “Assistant suggestion available” alongside the editor and keep the person’s cursor and text intact. If the person saves revision 8, the suggestion is now based on an older answer. Show the base revision, current answer and proposal. Offer to rework the proposal against revision 8 or let the person copy a sentence. Never silently merge factual claims.
 
 - Use stable object identities and opaque basis tokens covering relevant revisions, destination, question identity and source access. Require compare-and-set on both desktop and agent writers. A lost race returns a conflict. Always revalidate when applying a proposal, including after a form recapture.
 - An unsaved editor is invisible to a remote reader. Use proposal-only writes for shared text. Optionally publish a short-lived editing indicator without draft text. The indicator improves coordination and cannot establish correctness.

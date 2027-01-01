@@ -1,5 +1,7 @@
 # Can YourMove change a decision for the better?
 
+[Start with the integrated project](PROJECT.md) · [Technical decisions](CONTRACTS.md)
+
 [Delivery plan](DELIVERY.md) · [Lead instructions](LEAD.md)
 
 This is a proposed evaluation protocol. All examples below are synthetic. They are designed to expose errors, not to establish current performance.
@@ -66,3 +68,18 @@ sh electron/scripts/launch-packaged.sh "$workspace"
 The controlled suite and packaged walkthrough prove different things. Record skipped tests, first failures and reruns. Exercise trusted workspace recovery separately. Prior review saw intermittent reusable-writing and toolbar failures, plus a distinct unsaved-draft timeout in the recovery fixture. Keep those observations visible until reproduced and resolved.
 
 **Result record:** revision and executable hash · case · source snapshot · consent scope · baseline · observed outcome · user decision and rationale · latency and spend · counterexample · pass, fail or unverified · next change.
+
+## Shared pursuit release tests
+
+These cases extend A–L. Execute against synthetic workspaces only. Retain before and after counts, scoped response field names, visible UI states and the exact build. Never log payload text or grants.
+
+| Case | Procedure | Required evidence |
+| --- | --- | --- |
+| M · Scope | Create two workspaces with overlapping numeric IDs. Share one posting, one excerpt and one manual question from A. Try another record, a malformed reference, a B reference and an expired session. | No presence leak, private fields, cross-workspace result or unexpected network request. The allowed passage opens in the app. |
+| N · Concurrent edit | Start at answer revision 7. Create an alternate suggestion. Keep a dirty human buffer while another suggestion arrives. Save the human edit as 8. Attempt acceptance against 7. Rebase by requesting a fresh proposal against 8 and accept from the clean desktop. | Buffer and focus survive. Stale acceptance changes zero rows. Exactly one new accepted answer at 9. Source and proposal references match after restart. |
+| O · Retry and crash | Drop a response after commit, repeat the same key, then change the payload. Force failure between answer update and receipt insertion. Delete and recreate a question with the same wording. | Identical replay returns the same receipt. Changed input fails. Forced failure rolls back both writes. No old proposal binds to the new question. |
+| P · Revocation | Revoke while paused immediately before commit, repeat after commit, restart the host, restore a backup, then try old credentials and a stale cursor. | Revocation that wins the commit race prevents the write. Prior commits stay visible. Re-pairing and resync required. No duplicate work or restored permissions. |
+
+**Hidden-corpus fixture for A:** ensure the integration role is retained, unreviewed and absent from every saved match. Record its observation ID. Prove the ordinary queue excludes it and the temporary preview finds it without changing saved matches. Repeat with a source-only listing and verify the product requests an employer URL. Repeat with a missing source and distinguish noncoverage from ranking failure.
+
+**Legacy parity:** compare saved-search IDs, criteria, review states, dates and match membership before and after preview. Exercise explicit strict filters and unknown values. Test legacy all-material, résumé-only and evidence-only requests. Preserve rejection of combined selectors on the legacy endpoint. The new selection must exclude every unselected document and reviewed story.

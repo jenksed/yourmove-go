@@ -1,5 +1,7 @@
 # Delivery plan · One decision at a time
 
+[Start with the integrated project](PROJECT.md) · [Technical decisions](CONTRACTS.md)
+
 [Brief](README.md) · [Lead instructions](LEAD.md) · [Acceptance cases](EVALUATION.md)
 
 GLM 5.3 owns sequencing, integration and demonstrations. The owner controls scope adoption and release. These references identify proposed work packages, not filed Linear issues. Use Linear for execution once assigned. Estimates are time boxes for an active team, subject to recalibration after the first demo.
@@ -20,7 +22,7 @@ Check NEW-21 for the restricted Capture/Fill qualification boundary, NEW-22 for 
 
 ## Parallel MCP delivery
 
-[Collaboration packages C0–C5](MCP.md) bring interoperability into the proposed sequence. Start the contract audit with P0, deliver one scoped read alongside Pathfinder and prove concurrent review after R1. Add discovery and scheduled work only as the underlying desktop capabilities pass their gates. This proposal reopens the MCP deferral in the adopted plan for owner review.
+[Collaboration packages C0–C5](MCP.md) bring interoperability into the proposed sequence. Start the contract audit with P0, deliver one scoped read alongside Pathfinder and prove concurrent review after the R1 editor and restore checks required by increment 3. Add discovery and scheduled work only as the underlying desktop capabilities pass their gates. This proposal reopens the MCP deferral in the adopted plan for owner review.
 
 ## First 90 active days
 

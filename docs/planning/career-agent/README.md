@@ -1,5 +1,7 @@
 # YourMove · Find a move worth making
 
+[Start with the integrated project](PROJECT.md) · [Technical decisions](CONTRACTS.md)
+
 **Project brief for GLM 5.3 · January 2027 · Proposed**
 [Lead instructions](LEAD.md) · [Delivery plan](DELIVERY.md) · [Evaluation](EVALUATION.md)
 
