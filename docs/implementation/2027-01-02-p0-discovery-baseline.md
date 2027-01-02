@@ -1,0 +1,66 @@
+# P0 · Discovery baseline record
+
+**Date:** 2027-01-02 · **Source revision:** `5f82d6c` (`horizon/p0-baseline`, tree clean at run time) · **Mode:** local browser host (`go run .`), synthetic workspace `/tmp/yourmove-p0-baseline` (`YOURMOVE_DATA_DIR`) · **Protocol:** `docs/planning/career-agent/DELIVERY.md` P0, acceptance cases per `EVALUATION.md`
+
+## Setup
+
+- Three synthetic résumés imported via `POST /api/resumes/import` (support, integration, design — the deliberate vocabulary trap included). Reviewed/unreviewed stories **NOT YET RECORDED**.
+- Saved search 1 · "P0 baseline technical support engineer" — include `technical support engineer`, no location/exclude filters, all providers.
+- Saved search 2 · "P0 comparative support engineer" — include `support engineer`, otherwise identical.
+
+## Cohort capture (first live refresh)
+
+| Metric | Value |
+| --- | --- |
+| Sources checked | 11 (Greenhouse×5, Ashby×4, Lever×1, Jobicy feed×1) |
+| Requests / failures | 15 / **0** |
+| Observations retained | **735** |
+| Elapsed (cold, live) | 3.5 s |
+| Elapsed (second, cached) | 1.6 s |
+| Cohort composition | Jobicy feed 500 (~68%), watched employer boards 235 |
+
+Cohort snapshot stored in `discovery_postings` with `first_observed`/`last_observed` stamps; per-source receipt in the refresh report (state `live`, per-search evaluated/matched/rejected counts).
+
+## Baseline finding · ordinary title search returns zero
+
+Saved search 1 ("technical support engineer" — the title an applicant would actually type) matched **0 of 735** postings; every source rejected the full cohort as `role_mismatch`.
+
+Meanwhile the raw cohort contains at least 20 support-titled postings (Support Engineer ×4 Kinsta, Senior Support Engineer ×3 Sanity, Customer Support Engineer — Vercel, Senior IT Support Engineer — Pantheon, …) and 202 postings with "engineer" in the title.
+
+**Root cause (traced):** include terms are exact substring matches against the normalized title (`internal/app/discovery_search.go` `matches()`, via `discoveryTerm` default scope `title:`). A multi-word phrase only matches titles containing the full phrase as a substring. "Support Engineer" does not contain "technical support engineer".
+
+**Classification per the P0 decision gate:** postings are **present but excluded by the matching layer** — not a source-coverage failure (retrieval was complete, 0 failures) and not an ordering problem (the queue never received the candidates). This is the "present but buried" branch; the fix belongs in match semantics, not agents and not source selection.
+
+## Comparative top ten · "support engineer" (2 words)
+
+1. Web Integrations Support Engineer — Smartling (USA) · USD 90–110k · jobicy.com/jobs/173774
+2. L1 Support Engineer, Spanish Bilingual — Instructure (USA) · USD 18–21/h · jobicy.com/jobs/174486
+3. Support Engineer, EMEA FTC — Kinsta (Prague) · jobs.lever.co/kinsta/1131121f
+4. Support Engineer, APAC FTC — Kinsta (Manila) · jobs.lever.co/kinsta/018871d3
+5. Support Engineer, AMERS FTC — Kinsta (Mexico City) · jobs.lever.co/kinsta/50efeea5
+6. Support Engineer — Kinsta (Mexico City) · jobs.lever.co/kinsta/4ccea588
+7. Customer Support Engineer — Vercel (Remote, Australia) · greenhouse.io/vercel/jobs/6230763004
+8. Senior Support Engineer, NORAM — Sanity (Remote US/Canada) · jobs.ashbyhq.com/sanity/319b30b0
+9. Senior Support Engineer — Sanity (Remote UK) · jobs.ashbyhq.com/sanity/996c77df
+10. Senior IT Support Engineer — Pantheon (Vancouver) · greenhouse.io/pantheon/jobs/8279043
+
+## Cold return (case D, browser-mode slice)
+
+Quit the serving process, relaunched the same source revision against the same `YOURMOVE_DATA_DIR`. Verified: both saved searches, all 735 postings, all 3 résumé rows, and the identical 10-match result set survived. No reseed. **PASS** for this slice; the packaged-executable and Electron-session dimensions remain untested (see below).
+
+## Blind spots recorded
+
+- No location constraint was applied to these searches, so the top ten includes Prague, Manila and Australia roles despite the synthetic applicant's firm US constraint; the applicant's constraint lives in the search spec, not in the profile, so nothing enforces it.
+- Pay is unknown on most board postings; `includeUnknownPay: true` was required to avoid a `pay_unknown` sweep.
+- The Jobicy feed alone is ~68% of the cohort — title-vocabulary conclusions are weighted toward one aggregator.
+- The 3-word natural-title failure generalizes: any applicant phrasing that isn't a literal substring of posted titles yields an empty queue with no explanation surfaced (rejection reasons are stored but not shown as guidance).
+
+## NOT VERIFIED
+
+- Packaged Electron executable (this run used the local browser host) and the full case-D restart contract on the packaged app.
+- Cases A–D acceptance runs (hidden-corpus fixture, constraint conflict, design trap) — the stories and constraints are not yet recorded in the workspace.
+- A second live refresh on a later date to measure cohort drift and `newToday` behavior.
+
+## Next change
+
+P1 direction work should treat title matching as the demonstrated blocker: activity-term proposals must be evaluated against the same substring rule until match semantics are widened (e.g. all-terms-in-any-order or `keyword:`-style expansion) behind explicit, reviewable search terms. Do not add agents on top of the current matching rule.
