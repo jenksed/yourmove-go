@@ -46,7 +46,7 @@ Meanwhile the raw cohort contains at least 20 support-titled postings (Support E
 
 ## Cold return (case D, browser-mode slice)
 
-Quit the serving process, relaunched the same source revision against the same `YOURMOVE_DATA_DIR`. Verified: both saved searches, all 735 postings, all 3 résumé rows, and the identical 10-match result set survived. No reseed. **PASS** for this slice; the packaged-executable and Electron-session dimensions remain untested (see below).
+Quit the serving process, relaunched the same source revision against the same `YOURMOVE_DATA_DIR`. Verified: both saved searches, all 735 postings, all 3 résumé rows, and the identical 10-match result set survived. No reseed. **PASS** for this slice; the packaged-executable dimension is verified below, and the broader packaged acceptance cases (A–D, employer sessions) and the Wails-host dimension remain untested.
 
 ## Blind spots recorded
 
@@ -57,20 +57,19 @@ Quit the serving process, relaunched the same source revision against the same `
 
 ## Packaged-executable verification (2027-01-02, agent-observed)
 
-**Mode:** packaged Electron app built from `be03b4c` on `horizon/p0-baseline` (tree clean at build time; worktree `/Users/jenksed/Projects/worktrees/yourmove-go-horizon`). Backend binary SHA-256 `d36ddf8d59ad84aa…`, built 2027-01-02 01:39. Launched via `electron/scripts/launch-packaged.sh /tmp/yourmove-p0-baseline` (same synthetic workspace as the browser-mode run, no reseed). All interactions performed through the native window via accessibility automation (cua-driver 0.92.1); no direct HTTP calls to the app server (direct requests are refused without the desktop host credential, as designed).
+**Mode:** packaged Electron app built from the `be03b4c` tree on `horizon/p0-baseline` (tree clean at build time; worktree `/Users/jenksed/Projects/worktrees/yourmove-go-horizon`). Backend binary SHA-256 `d36ddf8d59ad84aa…`, built 2027-01-02 01:39. The docs-only commits added to this branch later that day (`f94e727` and later) do not change the binary; the Case A and Case B records below ran the same executable. Launched via `electron/scripts/launch-packaged.sh /tmp/yourmove-p0-baseline` (same synthetic workspace as the browser-mode run, no reseed). All interactions performed through the native window via accessibility automation (cua-driver 0.92.1); no direct HTTP calls to the app server (direct requests are refused without the desktop host credential, as designed).
 
 - **Title search:** selecting saved search "P0 baseline technical support engineer" in the packaged app showed **13 roles** (matches the browser-mode re-run). Choosing **Run live search** re-evaluated live from the packaged binary: report showed "11 live · 0 cached", 11 sources, **13 roles**, with the support-titled postings visible in the queue (L1 Support Engineer — Instructure, Sr. Director Technical Support & Integrations — iSpot, Support Systems Engineer — CareDx, Technical Support Specialist II — Smartsheet, Web Integrations Support Engineer — Smartling, Customer Support Engineer — Vercel, Senior IT Support Engineer — Pantheon, Senior Support Engineer — Sanity). **PASS.**
 - **Cold return:** quit the app (process exit confirmed), relaunched the same executable (same backend SHA-256) on the same `/tmp/yourmove-p0-baseline` workspace without reseeding. Both saved searches persisted; "P0 baseline technical support engineer" again showed **13 roles** from persisted state (no live run after relaunch); the comparative search also selectable. **PASS** for the packaged case-D slice.
-- One renderer blank-content glitch occurred mid-session after mis-aimed background clicks (automation error, not app behavior); a same-executable relaunch recovered it. Not treated as an app defect; noted for transparency.
+- A content-view blanking glitch recurred across packaged sessions (three occurrences; see `2027-01-02-case-b-false-friend.md`), twice after in-page navigations and once swallowing an explicit Run-live-search action that never reached the backend. Initially attributed to automation mis-aims; the recurrence and swallowed actions are stronger than that first attribution, so it is recorded as an **unresolved stability observation under owner review**, not dismissed as automation error.
 
 ## NOT VERIFIED
 
-- Cases A–D acceptance runs (hidden-corpus fixture, constraint conflict, design trap) — the stories and constraints are not yet recorded in the workspace.
-- Cases A–D acceptance runs (hidden-corpus fixture, constraint conflict, design trap) — the stories and constraints are not yet recorded in the workspace.
-- A second live refresh on a later date to measure cohort drift and `newToday` behavior.
+- Cases C–D acceptance runs (constraint conflict, design trap); Cases A and B are recorded in `2027-01-02-case-a-hidden-corpus.md` and `2027-01-02-case-b-false-friend.md`, each with its own residual NOT VERIFIED items (Case A's explore half, Case B's constraint-conflict evaluation).
+- A second live refresh on a later date to measure cohort drift and `newToday` behavior. (An interim drift is already visible: the baseline cohort of 735 grew to 738 postings after a 06:49Z refresh during later fixture work on a copy workspace — the baseline workspace itself was not modified.)
 
 ## Next change
 
 P1 direction work should treat title matching as the demonstrated blocker: activity-term proposals must be evaluated against the same substring rule until match semantics are widened (e.g. all-terms-in-any-order or `keyword:`-style expansion) behind explicit, reviewable search terms. Do not add agents on top of the current matching rule.
 
-**Addressed in this branch** (`internal/app/discovery_search.go`): a multi-word include term now matches when at least two of its words appear in the title, in any order; a term wrapped in double quotes still requires the exact phrase; `keyword:` scope and exclude terms keep their stricter behavior. Re-verification against the same 735-posting cohort: search 1 returned 13 matches (was 0), including every support-titled posting recorded above. The live re-run used the local browser host; packaged-executable verification remains NOT VERIFIED.
+**Addressed in commit `be03b4c`** (on `main` and on this branch; `internal/app/discovery_search.go`): a multi-word include term now matches when at least two of its words appear in the title, in any order; a term wrapped in double quotes still requires the exact phrase; `keyword:` scope and exclude terms keep their stricter behavior. Re-verification against the baseline cohort: search 1 returned 13 matches (was 0), including every support-titled posting recorded above. The live re-run used the local browser host; packaged-executable verification is recorded above.
