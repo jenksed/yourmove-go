@@ -55,9 +55,17 @@ Quit the serving process, relaunched the same source revision against the same `
 - The Jobicy feed alone is ~68% of the cohort — title-vocabulary conclusions are weighted toward one aggregator.
 - The 3-word natural-title failure generalizes: any applicant phrasing that isn't a literal substring of posted titles yields an empty queue with no explanation surfaced (rejection reasons are stored but not shown as guidance).
 
+## Packaged-executable verification (2027-01-02, agent-observed)
+
+**Mode:** packaged Electron app built from `be03b4c` on `horizon/p0-baseline` (tree clean at build time; worktree `/Users/jenksed/Projects/worktrees/yourmove-go-horizon`). Backend binary SHA-256 `d36ddf8d59ad84aa…`, built 2027-01-02 01:39. Launched via `electron/scripts/launch-packaged.sh /tmp/yourmove-p0-baseline` (same synthetic workspace as the browser-mode run, no reseed). All interactions performed through the native window via accessibility automation (cua-driver 0.92.1); no direct HTTP calls to the app server (direct requests are refused without the desktop host credential, as designed).
+
+- **Title search:** selecting saved search "P0 baseline technical support engineer" in the packaged app showed **13 roles** (matches the browser-mode re-run). Choosing **Run live search** re-evaluated live from the packaged binary: report showed "11 live · 0 cached", 11 sources, **13 roles**, with the support-titled postings visible in the queue (L1 Support Engineer — Instructure, Sr. Director Technical Support & Integrations — iSpot, Support Systems Engineer — CareDx, Technical Support Specialist II — Smartsheet, Web Integrations Support Engineer — Smartling, Customer Support Engineer — Vercel, Senior IT Support Engineer — Pantheon, Senior Support Engineer — Sanity). **PASS.**
+- **Cold return:** quit the app (process exit confirmed), relaunched the same executable (same backend SHA-256) on the same `/tmp/yourmove-p0-baseline` workspace without reseeding. Both saved searches persisted; "P0 baseline technical support engineer" again showed **13 roles** from persisted state (no live run after relaunch); the comparative search also selectable. **PASS** for the packaged case-D slice.
+- One renderer blank-content glitch occurred mid-session after mis-aimed background clicks (automation error, not app behavior); a same-executable relaunch recovered it. Not treated as an app defect; noted for transparency.
+
 ## NOT VERIFIED
 
-- Packaged Electron executable (this run used the local browser host) and the full case-D restart contract on the packaged app.
+- Cases A–D acceptance runs (hidden-corpus fixture, constraint conflict, design trap) — the stories and constraints are not yet recorded in the workspace.
 - Cases A–D acceptance runs (hidden-corpus fixture, constraint conflict, design trap) — the stories and constraints are not yet recorded in the workspace.
 - A second live refresh on a later date to measure cohort drift and `newToday` behavior.
 
