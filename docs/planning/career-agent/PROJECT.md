@@ -19,7 +19,7 @@
 | Ranking the existing queue cannot discover everything. | Search observed postings outside saved matches before ranking. A source that was never retrieved requires a separate refresh. Treat these as different failures. |
 | Some existing tools save answers and create pursuits directly. | First shared write is an alternate proposal for one existing manual question. The desktop owns acceptance. Advertise no direct draft writer until its semantics are separately demonstrated. |
 | Background intelligence was promised alongside an app-bound server. | Deliver interactive execution first. A later scheduler must prove exclusive writer ownership and expiring consent before running while the app is closed. |
-| The adopted roadmap defers MCP. Linear contains older branch-specific instructions. | This is a proposal to change sequencing. Keep NEW-24 separate. Map its behaviors to the current host and obtain a baseline decision before implementing that issue. |
+| The adopted roadmap defers MCP. Linear contains older branch-specific instructions. | This is a proposal to change sequencing. Keep NEW-24 separate. Map its behaviors to the current host and obtain a baseline decision before implementing that issue. Owner decision 2027-01-02: the deferral stands — this proposal is retained as reference, not filed work. |
 
 ## Increments and merge boundaries
 
