@@ -22,7 +22,7 @@ Check NEW-21 for the restricted Capture/Fill qualification boundary, NEW-22 for 
 
 ## Parallel MCP delivery
 
-[Collaboration packages C0–C5](MCP.md) bring interoperability into the proposed sequence. Start the contract audit with P0, deliver one scoped read alongside Pathfinder and prove concurrent review after the R1 editor and restore checks required by increment 3. Add discovery and scheduled work only as the underlying desktop capabilities pass their gates. This proposal reopens the MCP deferral in the adopted plan for owner review.
+[Collaboration packages C0–C5](MCP.md) bring interoperability into the proposed sequence. Start the contract audit with P0, deliver one scoped read alongside Pathfinder and prove concurrent review after the R1 editor and restore checks required by increment 3. Add discovery and scheduled work only as the underlying desktop capabilities pass their gates. Owner decision, 2027-01-02: reviewed and the MCP deferral stands — interoperability stays unplanned through v1.0, revisited after the S3 pilot or on a concrete external trigger. Packages C0–C5 remain proposed reference work, not filed issues.
 
 ## First 90 active days
 

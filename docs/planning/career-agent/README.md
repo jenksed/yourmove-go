@@ -11,7 +11,7 @@ A support engineer wants fewer night shifts and more time building software. The
 
 ## Work from any authorized AI client
 
-[The YourMove MCP project](MCP.md) lets a person delegate research and preparation, review changes in Fielddesk and work alongside multiple assistants. Start with a shared question, a concurrent edit and a safe handoff. The proposed design moves MCP forward from the adopted roadmap’s deferred list.
+[The YourMove MCP project](MCP.md) lets a person delegate research and preparation, review changes in Fielddesk and work alongside multiple assistants. Start with a shared question, a concurrent edit and a safe handoff. The proposed design moves MCP forward from the adopted roadmap’s deferred list; reviewed 2027-01-02 — the deferral stands, and this document remains a reference design rather than filed work.
 
 ## Where to compete
 
