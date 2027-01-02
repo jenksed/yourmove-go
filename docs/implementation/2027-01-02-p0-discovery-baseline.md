@@ -64,3 +64,5 @@ Quit the serving process, relaunched the same source revision against the same `
 ## Next change
 
 P1 direction work should treat title matching as the demonstrated blocker: activity-term proposals must be evaluated against the same substring rule until match semantics are widened (e.g. all-terms-in-any-order or `keyword:`-style expansion) behind explicit, reviewable search terms. Do not add agents on top of the current matching rule.
+
+**Addressed in this branch** (`internal/app/discovery_search.go`): a multi-word include term now matches when at least two of its words appear in the title, in any order; a term wrapped in double quotes still requires the exact phrase; `keyword:` scope and exclude terms keep their stricter behavior. Re-verification against the same 735-posting cohort: search 1 returned 13 matches (was 0), including every support-titled posting recorded above. The live re-run used the local browser host; packaged-executable verification remains NOT VERIFIED.

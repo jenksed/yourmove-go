@@ -196,6 +196,41 @@ func TestDiscoverySearchFreshnessAndPay(t *testing.T) {
 	}
 }
 
+func TestDiscoveryIncludeWordsMatchAcrossTitleVariants(t *testing.T) {
+	now := time.Now()
+	s := discoverySearch{Include: "technical support engineer", Freshness: "any"}
+	variant := platforms.DiscoveredPosting{Metadata: platforms.Metadata{Title: "Support Engineer"}}
+	if reasons, rejected := s.matches(variant, now, now); rejected != "" || len(reasons) == 0 {
+		t.Fatalf("expected two shared words to match a variant title: reasons=%v rejected=%q", reasons, rejected)
+	}
+	reordered := platforms.DiscoveredPosting{Metadata: platforms.Metadata{Title: "Engineer, Technical Support"}}
+	if _, rejected := s.matches(reordered, now, now); rejected != "" {
+		t.Fatalf("expected word-order independence, rejected=%q", rejected)
+	}
+	unrelated := platforms.DiscoveredPosting{Metadata: platforms.Metadata{Title: "Integration Engineer"}}
+	if _, rejected := s.matches(unrelated, now, now); rejected != discoveryRoleMismatch {
+		t.Fatalf("expected one shared word to stay unmatched, got %q", rejected)
+	}
+	quoted := s
+	quoted.Include = `"technical support engineer"`
+	if _, rejected := quoted.matches(variant, now, now); rejected != discoveryRoleMismatch {
+		t.Fatalf("quoted term kept phrase semantics, rejected=%q", rejected)
+	}
+	exact := platforms.DiscoveredPosting{Metadata: platforms.Metadata{Title: "Senior Technical Support Engineer"}}
+	if reasons, rejected := quoted.matches(exact, now, now); rejected != "" || len(reasons) == 0 {
+		t.Fatalf("quoted term should match its phrase: reasons=%v rejected=%q", reasons, rejected)
+	}
+}
+
+func TestDiscoveryRoleRelevanceScoresWordMatches(t *testing.T) {
+	if score := discoveryRoleRelevance("Support Engineer", []string{"Title: technical support engineer"}); score != 2 {
+		t.Fatalf("expected two shared words to score 2, got %d", score)
+	}
+	if score := discoveryRoleRelevance("Technical Support Specialist", []string{"Title: technical support engineer"}); score != 2 {
+		t.Fatalf("expected two shared words to score 2, got %d", score)
+	}
+}
+
 func TestDiscoverySaveAndTargetedRefreshMaterializeSharedMatches(t *testing.T) {
 	a, _ := testWorkspace(t)
 	discoveryTestRequest(t, a, "POST", "/api/discovery/search",

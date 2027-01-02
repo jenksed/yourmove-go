@@ -108,18 +108,51 @@ func discoveryWords(value string) string {
 	return " " + strings.Join(words, " ") + " "
 }
 
-// Included role terms default to title-only. Searching a full description is
-// opt-in with keyword:, since descriptions commonly mention adjacent roles.
-func discoveryTerm(raw string, include bool) (string, string) {
-	term := strings.TrimSpace(raw)
+// discoveryTermSpec resolves a comma-separated search term. Role matching
+// defaults to the posting title; keyword: opts into description matching.
+// Surrounding double quotes request the literal phrase instead of the
+// word-level rule (at least two of the term's words).
+func discoveryTermSpec(raw string) (term, scope string, quoted bool) {
+	term = strings.TrimSpace(raw)
 	for _, prefix := range []string{"title:", "keyword:"} {
 		if strings.HasPrefix(strings.ToLower(term), prefix) {
-			return strings.TrimSpace(term[len(prefix):]), prefix
+			scope = prefix
+			term = strings.TrimSpace(term[len(prefix):])
+			break
 		}
 	}
-	// Role matching defaults to the posting title. Description matching is
-	// available only when a search explicitly prefixes a term with keyword:.
-	return term, "title:"
+	if len(term) >= 2 && strings.HasPrefix(term, `"`) && strings.HasSuffix(term, `"`) {
+		return strings.TrimSpace(term[1 : len(term)-1]), scope, true
+	}
+	return term, scope, false
+}
+
+func discoveryTerm(raw string, include bool) (string, string) {
+	term, scope, _ := discoveryTermSpec(raw)
+	return term, scope
+}
+
+// discoveryIncludeMatches applies the include rule to one resolved term.
+// A single word stays a word-boundary substring; a multi-word term matches
+// when at least two of its words appear in the text, so an applicant typing
+// "technical support engineer" still reaches "Support Engineer" postings
+// while unrelated roles sharing one word stay out. A quoted term requires
+// the exact phrase.
+func discoveryIncludeMatches(text, phrase string, quoted bool) bool {
+	if quoted {
+		return strings.Contains(text, phrase)
+	}
+	words := strings.Fields(strings.TrimSpace(phrase))
+	if len(words) < 2 {
+		return strings.Contains(text, phrase)
+	}
+	hits := 0
+	for _, word := range words {
+		if strings.Contains(text, " "+word+" ") {
+			hits++
+		}
+	}
+	return hits >= 2
 }
 
 type discoveryRejection string
@@ -186,19 +219,23 @@ func (s discoverySearch) matches(posting platforms.DiscoveredPosting, first, now
 	if s.Include != "" {
 		matched := false
 		for _, raw := range discoveryTerms(s.Include) {
-			term, scope := discoveryTerm(raw, true)
+			term, scope, quoted := discoveryTermSpec(raw)
 			phrase := discoveryWords(term)
 			if phrase == "  " {
 				continue
 			}
-			switch {
-			case strings.Contains(title, phrase):
-				reasons = append(reasons, "Title: "+strings.TrimSpace(term))
-			case scope == "keyword:" && strings.Contains(description, phrase):
-				reasons = append(reasons, "Description: "+strings.TrimSpace(term))
-			default:
+			text := title
+			if scope == "keyword:" {
+				text = description
+			}
+			if !discoveryIncludeMatches(text, phrase, quoted) {
 				continue
 			}
+			reason := "Title: " + strings.TrimSpace(term)
+			if scope == "keyword:" {
+				reason = "Description: " + strings.TrimSpace(term)
+			}
+			reasons = append(reasons, reason)
 			matched = true
 		}
 		if !matched {
@@ -263,6 +300,16 @@ func discoveryRoleRelevance(title string, reasons []string) int {
 				score = max(score, 3)
 			case strings.Contains(title, phrase):
 				score = max(score, 2)
+			default:
+				// Word-level matches no longer imply substring containment.
+				// Score by how many of the term's words the title shares.
+				hits := 0
+				for _, word := range strings.Fields(strings.TrimSpace(phrase)) {
+					if strings.Contains(title, " "+word+" ") {
+						hits++
+					}
+				}
+				score = max(score, min(hits, 2))
 			}
 		} else if strings.HasPrefix(reason, "Description: ") {
 			score = max(score, 1)

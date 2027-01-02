@@ -606,7 +606,7 @@ export function DiscoveryPage(): React.JSX.Element {
                         value={form.include}
                         onChange={(event) => setForm({ ...form, include: event.target.value })}
                       />
-                      <small id="discovery-include-help">Enter role titles, separated by commas. Any title can match. Add keyword: only when a phrase should also match the description.</small>
+                      <small id="discovery-include-help">Enter role titles, separated by commas. A multi-word title matches when at least two of its words appear in the posting title, in any order. Wrap a term in quotes to require the exact phrase. Add keyword: only when a phrase should also match the description.</small>
                       {!form.include.trim() && <small className="discovery-filter-note">No role terms means every posting passing the other filters is included.</small>}
                     </div>
                     <div className="discovery-field">
